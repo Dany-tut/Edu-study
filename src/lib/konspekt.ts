@@ -198,13 +198,19 @@ function splitPrompt(rest: string): [string, string] | null {
   return null
 }
 
-/** Заголовки разделов для оглавления: [id абзаца, номер блока, текст]. */
-export function konspektToc(paragraphs: { id: string; text: string; image?: string }[]): { id: string; text: string }[] {
-  const out: { id: string; text: string }[] = []
+export type TocItem = { id: string; text: string; subs?: { id: string; text: string }[] }
+
+/** Заголовки разделов для оглавления: разделы (##) и их подразделы (###).
+ *  Подраздел до первого раздела урока в оглавление не попадает. */
+export function konspektToc(paragraphs: { id: string; text: string; image?: string }[]): TocItem[] {
+  const out: TocItem[] = []
   for (const p of paragraphs) {
     if (p.image) continue
     const blocks = parseKonspekt(p.text)
-    blocks?.forEach((b, i) => { if (b.k === 'h2') out.push({ id: headingId(p.id, i), text: b.text }) })
+    blocks?.forEach((b, i) => {
+      if (b.k === 'h2') out.push({ id: headingId(p.id, i), text: b.text })
+      else if (b.k === 'h3' && out.length) (out[out.length - 1].subs ??= []).push({ id: headingId(p.id, i), text: b.text })
+    })
   }
   return out
 }

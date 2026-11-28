@@ -1434,9 +1434,19 @@ input[type="range"]:not(.video-volume)::-moz-range-thumb {
 .konspekt-col > .k-wide { max-width: none; }
 .konspekt-col > .k-h2 { max-width: 32em; } /* 32 × 1.25em = 40em колонки */
 .konspekt-col .k-h2 + * { margin-top: -4px; }
-.konspekt-col .k-h2 { scroll-margin-top: 96px; }
+.konspekt-col .k-h2, .konspekt-col .k-h3 { scroll-margin-top: 96px; }
 .k-meta { display: grid; grid-template-columns: 8em minmax(0, 1fr); column-gap: 1em; }
 .konspekt-toc { display: none; }
+/* Оглавление «В уроке» по мотивам Grokipedia (Figma стр. 33, выбор Дани 29.11):
+   тонкий рельс слева, текущий пункт — акцентная полоска и жирный текст без
+   заливки; подразделы раскрыты только у раздела, который читают. */
+.k-toc-rail { display: flex; flex-direction: column; border-left: 1px solid var(--color-border-soft); }
+.k-toc-item { position: relative; display: block; width: 100%; text-align: left; border: 0; background: transparent; cursor: pointer; font-family: inherit; padding: 6px 8px 6px 14px; font-size: 14px; line-height: 1.4; color: var(--color-text-3); transition: color .15s ease; }
+.k-toc-item.is-sub { padding-left: 26px; font-size: 13px; }
+.k-toc-item.is-path { color: var(--color-text-2); }
+.k-toc-item.is-on { color: var(--color-text); font-weight: 600; }
+.k-toc-item.is-on::before { content: ''; position: absolute; left: -1px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--color-accent); }
+@media (hover: hover) { .k-toc-item:hover { color: var(--color-text); } }
 /* Шапка конспекта в сетке текста: заголовок и кнопка в одной ячейке, на ПК
    с оглавлением кнопка уходит в колонку «В уроке» и встаёт по её левому краю. */
 .konspekt-layout.k-headrow { align-items: center; }
@@ -1453,7 +1463,7 @@ input[type="range"]:not(.video-volume)::-moz-range-thumb {
 @media (max-width: 1023px) {
   .k-meta { grid-template-columns: minmax(0, 1fr); }
   /* Под стеклянными таблетками шапки урока (MOBILE_TOP_INSET + 40). */
-  .konspekt-col .k-h2 { scroll-margin-top: 128px; }
+  .konspekt-col .k-h2, .konspekt-col .k-h3 { scroll-margin-top: 128px; }
 }
 
 /* ── Иконка копирования → галочка (components/icons/CopyCheckIcon) ──

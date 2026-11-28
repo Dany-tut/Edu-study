@@ -67,7 +67,7 @@ function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anc
     case 'h2':
       return <h2 id={anchor} className="k-h2" style={{ margin: '0.6em 0 0', fontSize: '1.25em', lineHeight: 1.4, fontWeight: 700, color: 'var(--color-text)' }}>{b.text}</h2>
     case 'h3':
-      return <h3 className="k-h3" style={{ margin: '0.25em 0 0', fontSize: '1em', lineHeight: 1.5, fontWeight: 650, color: 'var(--color-text)' }}>{b.text}</h3>
+      return <h3 id={anchor} className="k-h3" style={{ margin: '0.25em 0 0', fontSize: '1em', lineHeight: 1.5, fontWeight: 650, color: 'var(--color-text)' }}>{b.text}</h3>
     case 'text':
       return <>{rt(b.text, k)}</>
     case 'quote':
@@ -190,5 +190,5 @@ function PromptCard({ text, note, rt, k }: { text: string; note: string; rt: Ren
 
 /** Абзац конспекта, разобранный на блоки. Заголовки получают якорь для оглавления. */
 export default function KonspektPara({ pid, blocks, rt }: { pid: string; blocks: KBlock[]; rt: RenderText }) {
-  return <>{blocks.map((b, i) => <Block key={i} b={b} rt={rt} k={`${pid}-${i}`} anchor={b.k === 'h2' ? headingId(pid, i) : undefined} />)}</>
+  return <>{blocks.map((b, i) => <Block key={i} b={b} rt={rt} k={`${pid}-${i}`} anchor={b.k === 'h2' || b.k === 'h3' ? headingId(pid, i) : undefined} />)}</>
 }
