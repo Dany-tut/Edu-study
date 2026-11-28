@@ -60,7 +60,8 @@ export default function TestlyFrame({ src, title, onClose, onDone, platform }: {
     : feed ? `${t('Отвечено')} ${state.answered ?? 0} ${t('из')} ${state.total}`
     : state.info ? t('Текст к заданиям')
     : `${state.n ?? ''} ${t('из')} ${state.total}`
-  const savedLine = !state?.frame ? null
+  // «Сохранено» — только во время прохождения: на входе и после сдачи сохранять нечего.
+  const savedLine = !live ? null
     : state.saving === 'offline' ? <span className="testly-frame__saved is-offline"><CloudOff size={13} />{t('Нет связи')}</span>
     : state.saving === 'saving' ? <span className="testly-frame__saved">{t('Сохраняем…')}</span>
     : <span className="testly-frame__saved"><Check size={13} className="testly-frame__ok" />{t('Сохранено')}</span>
