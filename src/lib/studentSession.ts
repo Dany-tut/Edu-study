@@ -26,6 +26,16 @@ export function setStudentSession(s: StudentSession) {
   localStorage.setItem(KEY, JSON.stringify(s))
 }
 
+/** Событие смены карточки без перезагрузки страницы (переключатель предмета). */
+export const STUDENT_SESSION_EVENT = 'iskra:student-session'
+
+/** Сменить карточку ученика на лету: кабинет пересобирается, данные
+ *  перечитываются, страница не перезагружается. */
+export function switchStudentSession(s: StudentSession) {
+  setStudentSession(s)
+  window.dispatchEvent(new Event(STUDENT_SESSION_EVENT))
+}
+
 export function clearStudentSession() {
   localStorage.removeItem(KEY)
 }

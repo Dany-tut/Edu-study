@@ -5,7 +5,7 @@ import { ICON_GAP } from '../lib/subjects'
 import { ChevronDown, Check } from './icons/appIcons'
 import ScrollFade from './ScrollFade'
 import { supabase } from '../lib/supabase'
-import { getStudentSession, setStudentSession } from '../lib/studentSession'
+import { getStudentSession, switchStudentSession } from '../lib/studentSession'
 import { getSessionUser } from '../lib/owner'
 import { t, tc } from '../lib/i18n'
 import { getSubject } from '../lib/subjects'
@@ -144,22 +144,20 @@ export function useSubjectCards() {
     ? cards.find(c => c.id === activeOwner) ?? cards.find(c => c.groupId === session.groupId) ?? cards[0] ?? null
     : null
 
-  // Возврат false = перезагрузки не было (та же карточка), вызвавшему остаётся
-  // просто закрыть свою оболочку.
+  // Смена карточки — БЕЗ перезагрузки страницы (Даня 28.11: «криво, страница
+  // обновляется целиком, иногда жму английский, а он не включается»). Раньше
+  // reload заново запускал первую загрузку, и она по «последнему курсу» новой
+  // карточки перебивала только что выбранный курс. Теперь курс ставится сразу,
+  // сессия меняется на лету, App пересобирает кабинет и перечитывает данные
+  // не первой загрузкой — выбранный курс никто не трогает.
+  // Возвращает false: перезагрузки нет, вызвавший сам закрывает свою оболочку.
   function switchTo(card: Card) {
     if (!session) return false
-    // Сначала курс: он сохраняется в localStorage (persist дашборда) и
-    // переживает перезагрузку ниже, F5 и перезапуск приложения.
     const target = courseForCard(useStudentData.getState().subjects, card)
     if (target) useDashboard.getState().setActiveSubject(target.id)
-    if (card.groupId === session.groupId) return false
-    setStudentSession({ id: card.id, name: session.name, groupId: card.groupId })
-    // Full reload so App's data-load effect re-runs against the new card
-    // (same reasoning as JoinPage / StudentLoginPage — a bare hash change
-    // wouldn't re-fire load()).
-    window.location.hash = '#/'
-    window.location.reload()
-    return true
+    if (card.groupId === session.groupId && card.id === session.id) return false
+    switchStudentSession({ id: card.id, name: session.name, groupId: card.groupId })
+    return false
   }
 
   // Переключать нечего, пока карточка одна.

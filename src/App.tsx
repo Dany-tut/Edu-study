@@ -43,7 +43,7 @@ const GuestTrainerPage = lazy(() => retryImport(() => import('./pages/GuestTrain
 const OAuthConsentPage = lazy(() => retryImport(() => import('./pages/teacher/OAuthConsentPage')))
 const ParentReportPage = lazy(() => retryImport(() => import('./pages/ParentReportPage')))
 import { supabase } from './lib/supabase'
-import { getStudentSession } from './lib/studentSession'
+import { getStudentSession, STUDENT_SESSION_EVENT } from './lib/studentSession'
 import { initAnalytics, trackPath } from './lib/analytics'
 import ConsentOverlay, { hasStudentConsent } from './components/ConsentOverlay'
 const StickerRevealGate = lazy(() => retryImport(() => import('./components/StickerRevealGate')))
@@ -137,6 +137,14 @@ function AppRoutes() {
   const [recovery, setRecovery] = useState(false)
   const [consented, setConsented] = useState(hasStudentConsent())
   const loadStudentData = useStudentData(s => s.load)
+  // Карточка ученика (смена предмета в профиле идёт без перезагрузки): по ней
+  // кабинет пересобирается, а эффекты загрузки перезапускаются.
+  const [studentCard, setStudentCard] = useState(() => { const s = getStudentSession(); return s ? `${s.id}:${s.groupId}` : '' })
+  useEffect(() => {
+    const onSwitch = () => { const s = getStudentSession(); setStudentCard(s ? `${s.id}:${s.groupId}` : '') }
+    window.addEventListener(STUDENT_SESSION_EVENT, onSwitch)
+    return () => window.removeEventListener(STUDENT_SESSION_EVENT, onSwitch)
+  }, [])
   const progressScope = useStudentData(s => s.scopeStudentIds.join(','))
   const studentWorkspace = isStudentWorkspaceRoute(hash, window.location.pathname)
   const directJournalRoute = hash.split('?')[0] === '#/teacher/gradebook'
@@ -364,7 +372,7 @@ function AppRoutes() {
       window.clearInterval(attendanceTimer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [loadStudentData, studentWorkspace, holdRoot])
+  }, [loadStudentData, studentWorkspace, holdRoot, studentCard])
 
   // One person can own several student rows. Subscribe only in their cabinet.
   useEffect(() => {
@@ -392,7 +400,7 @@ function AppRoutes() {
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.error('[realtime] lesson_progress subscription:', status)
     })
     return () => { void supabase.removeChannel(channel) }
-  }, [loadStudentData, progressScope, studentWorkspace, holdRoot])
+  }, [loadStudentData, progressScope, studentWorkspace, holdRoot, studentCard])
 
   // Supabase Auth redirects MCP clients to the app's consent path (without a
   // hash fragment). Keep this route independent from the cabinet hash router.
@@ -512,7 +520,7 @@ function AppRoutes() {
   // behind it) so a fault in the gate can never blank the app.
   return (
     <>
-      <Chunk><DashboardPage /></Chunk>
+      <Chunk><DashboardPage key={studentCard} /></Chunk>
       {!consented && <ConsentOverlay onAccept={() => setConsented(true)} />}
       {/* Install banner shows only once consent is given (student) */}
       {consented && <InstallPrompt />}
