@@ -23,6 +23,8 @@ import { useT, useTc } from '../../lib/i18n'
 import type { Student } from '../../data/teacherMockData'
 import { DEMO_GROUPS, isDemoId } from '../../data/teacherDevDemo'
 import { DEMO_FINANCE_STUDENTS, DEMO_FINANCE_SUMMARY, demoPaymentsFor } from '../../data/teacherFinanceDemo'
+import { type Billing, useBilling, planLine, billingStatus } from '../../lib/billing'
+import { TrackStrip, StatusChip, MoveDecision, BillingPlanModal, StudentJournalModal } from '../../components/teacher/finance/BillingParts'
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -55,18 +57,20 @@ function getStatus(s: Student): PaymentStatus {
   return 'ok'
 }
 
-type FilterTab = 'all' | 'overdue' | 'soon' | 'paid'
+type FilterTab = 'all' | 'overdue' | 'soon' | 'paid' | 'decide' | 'debt' | 'unset'
 
 // ── AddPaymentModal ────────────────────────────────────────────────────────────
 
-export function AddPaymentModal({ student, students, onClose, onSaved }: {
+export function AddPaymentModal({ student, students, onClose, onSaved, v2 = false }: {
   student: Student | null; students: Student[]; onClose: () => void; onSaved: () => void
+  /** Финансы v2: платёж — это деньги; занятия не вводятся. */
+  v2?: boolean
 }) {
   const t = useT()
   const { tn } = useTc()
   const [studentId, setStudentId] = useState(student?.id ?? '')
   const [amount, setAmount] = useState(student?.paymentAmount ? String(student.paymentAmount) : '')
-  const [lessons, setLessons] = useState('4')
+  const [lessons, setLessons] = useState(v2 ? '0' : '4')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const action = useAsyncTask()
@@ -94,9 +98,9 @@ export function AddPaymentModal({ student, students, onClose, onSaved }: {
       <label style={{ display: 'grid', gap: 6 }}>{t('Сумма, ₽')}
         <input style={field} type="text" inputMode="numeric" placeholder="4 500" value={amount} onChange={e => setAmount(e.target.value)} disabled={action.busy} />
       </label>
-      <label style={{ display: 'grid', gap: 6 }}>{t('Занятий оплачено')}
+      {!v2 && <label style={{ display: 'grid', gap: 6 }}>{t('Занятий оплачено')}
         <input style={field} type="text" inputMode="numeric" placeholder="4" value={lessons} onChange={e => setLessons(e.target.value)} disabled={action.busy} />
-      </label>
+      </label>}
       <label style={{ display: 'grid', gap: 6 }}>{t('Заметка (необязательно)')}
         <input style={field} placeholder={t('Перевод на карту...')} value={note} onChange={e => setNote(e.target.value)} disabled={action.busy} />
       </label>
@@ -115,6 +119,10 @@ function StudentRow({
   expanded,
   onToggle,
   onChanged,
+  v2 = false,
+  billing,
+  onTrack,
+  onSetup,
 }: {
   student: Student
   groupName: string
@@ -123,6 +131,11 @@ function StudentRow({
   expanded: boolean
   onToggle: () => void
   onChanged: () => void
+  /** Финансы v2: тариф, трек и статус из billing_overview. */
+  v2?: boolean
+  billing?: Billing
+  onTrack?: () => void
+  onSetup?: () => void
 }) {
   const t = useT()
   const { tn } = useTc()
@@ -179,15 +192,20 @@ function StudentRow({
             <FadeText>{tn(student.name).split(' ').slice(0, 2).join(' ')}</FadeText>
             <FadeText style={{ fontSize: 11, color: 'var(--color-text-3)', fontWeight: 400 }}>{groupName}</FadeText>
           </div>
+          {v2 ? <div style={{ fontSize: 12, marginTop: 1, color: billing?.kind ? 'var(--color-text-2)' : 'var(--color-amber-text)' }}><FadeText>{planLine(billing)}</FadeText></div> :
           <div style={{ fontSize: 11, color: statusColor, marginTop: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
             {status === 'overdue' && <><AlertCircle size={12} /> {t('просрочено')} {Math.abs(diffDays(student.paymentDue!))} {t('дн.')}</>}
             {status === 'soon'    && <><Clock size={12} /> {t('через')} {diffDays(student.paymentDue!)} {t('дн.')}</>}
             {status === 'pending' && <><Clock size={12} /> {t('до')} {fmtDate(student.paymentDue!)}</>}
             {status === 'ok'     && balance > 0 && <><CheckCircle2 size={12} /> {t('баланс')} {balance} {t('зан.')}</>}
             {status === 'ok'     && balance <= 0 && '—'}
-          </div>
+          </div>}
         </div>
 
+        {v2 ? <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: compact ? 'wrap' : 'nowrap', minWidth: 0, gridColumn: compact ? 2 : undefined, gridRow: compact ? 2 : undefined, flex: compact ? undefined : '0 1 auto' }}>
+          <TrackStrip billing={billing} onOpen={() => onTrack?.()} />
+          <span style={{ marginLeft: compact ? 'auto' : 12 }}><StatusChip {...billingStatus(billing)} /></span>
+        </div> :
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: compact ? 'wrap' : 'nowrap', minWidth: 0, gridColumn: compact ? 2 : undefined, gridRow: compact ? 2 : undefined }}>
         {/* Balance chip */}
         <div style={{
@@ -209,27 +227,27 @@ function StudentRow({
           </div>
         ) : null}
 
-        </div>
+        </div>}
         {/* Pay button */}
         <motion.button data-hover="layer"
           whileTap={{ scale: 0.95 }}
-          onClick={e => { e.stopPropagation(); onPay(student) }}
+          onClick={e => { e.stopPropagation(); if (v2 && !billing?.kind) onSetup?.(); else onPay(student) }}
           style={{
             padding: '6px 12px', borderRadius: 9, minHeight: 44, gridColumn: compact ? 3 : undefined, gridRow: compact ? 2 : undefined,
-            background: status === 'overdue' || status === 'soon'
+            background: (v2 ? !billing?.kind || (billing?.debt ?? 0) > 0 : status === 'overdue' || status === 'soon')
               ? 'var(--grad-purple)'
               : 'var(--color-bg-3)',
-            border: status === 'overdue' || status === 'soon'
+            border: (v2 ? !billing?.kind || (billing?.debt ?? 0) > 0 : status === 'overdue' || status === 'soon')
               ? 'none'
               : '1px solid var(--color-border)',
-            color: status === 'overdue' || status === 'soon'
+            color: (v2 ? !billing?.kind || (billing?.debt ?? 0) > 0 : status === 'overdue' || status === 'soon')
               ? '#fff'
               : 'var(--color-text-2)',
             fontSize: 12, fontWeight: 600,
             cursor: 'pointer', flexShrink: 0,
           } as React.CSSProperties}
         >
-          <OpticalText as="iskra-button-label">{t('Оплачено')}</OpticalText>
+          <OpticalText as="iskra-button-label">{v2 ? (billing?.kind ? t('Платёж') : t('Настроить')) : t('Оплачено')}</OpticalText>
         </motion.button>
 
         {/* Expand toggle */}
@@ -312,6 +330,24 @@ export default function TeacherFinancesPage() {
   const [reloadKey, setReloadKey] = useState(0)
 
   const liveSummary = useFinanceSummary(reloadKey)
+  const billing = useBilling(reloadKey)
+  const v2 = !demo && billing.rows !== null && billing.ready
+  const [journalFor, setJournalFor] = useState<Student | null>(null)
+  const [setupFor, setSetupFor] = useState<Student | null>(null)
+  const subjectOf = (s: Student) => groups.find(g => g.id === s.groupId)?.name || s.subject || ''
+  const bill = (s: Student) => billing.rows?.get(s.id)
+  const moves = useMemo(() => {
+    const seen = new Map<string, { move: NonNullable<ReturnType<typeof bill>>['pendingMoves'][number]; names: string[] }>()
+    for (const s of students) for (const m of bill(s)?.pendingMoves ?? []) {
+      const e = seen.get(m.id) ?? { move: m, names: [] }
+      e.names.push(s.name.split(' ').slice(0, 2).join(' ')); seen.set(m.id, e)
+    }
+    return [...seen.values()]
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [students, billing.rows])
+  const owedTotal = useMemo(() => students.reduce((n, s) => n + (bill(s)?.owedLessons ?? 0), 0),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [students, billing.rows])
   const summary = demo ? DEMO_FINANCE_SUMMARY : liveSummary
   function handlePaid() {
     setReloadKey(k => k + 1)
@@ -323,18 +359,32 @@ export default function TeacherFinancesPage() {
   , [students])
 
   const filtered = useMemo(() => {
+    if (v2) {
+      if (filter === 'decide') return students.filter(x => (bill(x)?.pendingMoves.length ?? 0) > 0 || bill(x)?.track.some(c => c.state === 'move'))
+      if (filter === 'debt') return students.filter(x => (bill(x)?.debt ?? 0) > 0)
+      if (filter === 'paid') return students.filter(x => bill(x)?.kind && !(bill(x)?.debt))
+      if (filter === 'unset') return students.filter(x => !bill(x)?.kind)
+      return students
+    }
     const s = studentsWithDue
     if (filter === 'all')     return s
     if (filter === 'overdue') return s.filter(x => getStatus(x) === 'overdue')
     if (filter === 'soon')    return s.filter(x => getStatus(x) === 'soon' || getStatus(x) === 'pending')
     if (filter === 'paid')    return students.filter(x => !x.paymentDue && (x.lessonBalance ?? 0) >= 0)
     return s
-  }, [studentsWithDue, students, filter])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentsWithDue, students, filter, v2, billing.rows])
 
   const overdueCount = useMemo(() => studentsWithDue.filter(s => getStatus(s) === 'overdue').length, [studentsWithDue])
   const soonCount    = useMemo(() => studentsWithDue.filter(s => getStatus(s) === 'soon' || getStatus(s) === 'pending').length, [studentsWithDue])
 
-  const tabs: { id: FilterTab; label: string; count?: number }[] = [
+  const tabs: { id: FilterTab; label: string; count?: number }[] = v2 ? [
+    { id: 'all', label: t('Все'), count: students.length },
+    { id: 'decide', label: t('Требует решения'), count: moves.length || undefined },
+    { id: 'debt', label: t('Долги'), count: students.filter(x => (bill(x)?.debt ?? 0) > 0).length || undefined },
+    { id: 'paid', label: t('Оплачено') },
+    { id: 'unset', label: t('Не настроено'), count: students.filter(x => !bill(x)?.kind).length || undefined },
+  ] : [
     { id: 'all',     label: t('Все') },
     { id: 'overdue', label: t('Просрочено'), count: overdueCount },
     { id: 'soon',    label: t('На подходе'),  count: soonCount },
@@ -358,7 +408,7 @@ export default function TeacherFinancesPage() {
               variant="filter" value={filter} onChange={setFilter}
               items={tabs.map(tab => ({
                 id: tab.id, title: tab.label,
-                label: tab.label, count: tab.count, countTone: tab.id === 'overdue' ? 'danger' as const : 'accent' as const,
+                label: tab.label, count: tab.count, countTone: tab.id === 'overdue' || tab.id === 'debt' ? 'danger' as const : 'accent' as const,
               }))}
             />
           </HScrollFade>
@@ -373,18 +423,23 @@ export default function TeacherFinancesPage() {
             { label: t('Получено'),  value: fmt(summary.received),  color: 'var(--color-green-text)', icon: <CheckCircle2 size={14} /> },
             { label: t('Ожидается'), value: fmt(summary.expected),  color: 'var(--color-text)',        icon: <Clock size={14} /> },
             { label: t('Долг'),      value: fmt(summary.debt),      color: 'var(--color-red-text)',    icon: <AlertCircle size={14} /> },
-            { label: t('Прогноз'),   value: fmt(summary.forecast),  color: 'var(--color-text)',        icon: <TrendingUp size={14} /> },
-          ].map(item => (
+            v2 ? { label: t('Должны уроков'), value: String(owedTotal), color: 'var(--color-purple-text)', icon: <Clock size={14} />, unit: '' }
+              : { label: t('Прогноз'),   value: fmt(summary.forecast),  color: 'var(--color-text)',        icon: <TrendingUp size={14} /> },
+          ].map((item: { label: string; value: string; color: string; icon: React.ReactNode; unit?: string }) => (
             <div key={item.label}>
               <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--color-text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                 {item.icon} <FadeText>{item.label}</FadeText>
               </div>
               <div style={{ fontSize: 18, fontWeight: 800, color: item.color, marginTop: 4, letterSpacing: '-0.5px' }}>
-                <FadeText>{`${item.value} ₽`}</FadeText>
+                <FadeText>{`${item.value}${item.unit ?? ' ₽'}`}</FadeText>
               </div>
             </div>
           ))}
         </div>
+
+        {v2 && moves.length > 0 && <div style={{ display: 'grid', gap: 8 }}>
+          {moves.map(m => <MoveDecision key={m.move.id} move={m.move} who={m.names.join(', ')} onDone={handlePaid} />)}
+        </div>}
 
         {/* Student list */}
         <div className="finance-card">
@@ -409,6 +464,10 @@ export default function TeacherFinancesPage() {
                   compact={!desktop}
                   onPay={setPaying}
                   onChanged={handlePaid}
+                  v2={v2}
+                  billing={bill(s)}
+                  onTrack={() => setJournalFor(s)}
+                  onSetup={() => setSetupFor(s)}
                   expanded={expandedId === s.id}
                   onToggle={() => setExpandedId(expandedId === s.id ? null : s.id)}
                 />
@@ -425,12 +484,23 @@ export default function TeacherFinancesPage() {
       <AnimatePresence>
         {paying !== undefined && (
           <AddPaymentModal
+            v2={v2}
             student={paying}
             students={students}
             onClose={() => setPaying(undefined)}
             onSaved={handlePaid}
           />
         )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {journalFor && <StudentJournalModal key="j" studentId={journalFor.id} studentName={journalFor.name} subject={subjectOf(journalFor)}
+          onClose={() => setJournalFor(null)} onChanged={handlePaid}
+          onPay={() => { setPaying(journalFor); setJournalFor(null) }}
+          onSettings={() => { setSetupFor(journalFor); setJournalFor(null) }} />}
+      </AnimatePresence>
+      <AnimatePresence>
+        {setupFor && <BillingPlanModal key="p" studentId={setupFor.id} studentName={setupFor.name} subject={subjectOf(setupFor)}
+          billing={bill(setupFor)} onClose={() => setSetupFor(null)} onSaved={handlePaid} />}
       </AnimatePresence>
     </>
   )

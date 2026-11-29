@@ -231,8 +231,15 @@ async function call(fn: string, args: Record<string, unknown>): Promise<Result> 
   return data as Result
 }
 
-export const scheduleMove = (id: string, date: string, time: string | null, notify = true) =>
-  call('schedule_move', { p_id: id, p_date: date, p_time: time, p_notify: notify })
+// Перенос из интерфейса помечается для «Финансов»: учитель решит, как считать
+// урок (billing_v2). Без миграции — прежний schedule_move.
+export const scheduleMove = async (id: string, date: string, time: string | null, notify = true) => {
+  const args = { p_id: id, p_date: date, p_time: time, p_notify: notify }
+  const { data, error } = await supabase.rpc('schedule_move_tracked', args)
+  if (!error) return data as Result
+  if (error.code === 'PGRST202' || /schedule_move_tracked/.test(error.message)) return call('schedule_move', args)
+  throw new Error(error.message)
+}
 
 export const scheduleShift = (id: string, notify = true) =>
   call('schedule_shift', { p_id: id, p_notify: notify })

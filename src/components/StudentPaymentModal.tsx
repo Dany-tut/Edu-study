@@ -12,6 +12,8 @@ import { paymentAmount, paymentLessons } from '../lib/paymentInput'
 import { useAsyncTask } from '../lib/useAsyncTask'
 import { useT } from '../lib/i18n'
 import { getStudentSession } from '../lib/studentSession'
+import { type Billing, fetchBilling, rub as rubB, shortDate as shortB, trackSummary } from '../lib/billing'
+import { TrackSquare } from './teacher/finance/BillingParts'
 import {
   useMyPayment, claimPayment, cancelPaymentClaim, rub, monthName, claimTime, shortDate,
   type MyPaymentInfo,
@@ -109,7 +111,7 @@ export default function StudentPaymentModal({ studentId, onClose }: { studentId:
           <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--color-text-3)', fontSize: 14 }}>{t('Загружаем…')}</div>
         ) : (
           <div style={{ display: 'grid', gap: 14 }}>
-            <BalanceLine balance={info.balance} />
+            <BillingOrBalance studentId={studentId} balance={info.balance} />
 
             {info.invoice && (
               <div style={{ borderRadius: 14, padding: '12px 14px', background: 'var(--color-bg-3)', display: 'grid', gap: 4 }}>
@@ -204,6 +206,41 @@ export default function StudentPaymentModal({ studentId, onClose }: { studentId:
       </Modal>
       {viewReceipt && receipt && <PhotoGallery photos={[receipt]} initialIndex={0} onClose={() => setViewReceipt(false)} />}
     </>
+  )
+}
+
+/** Финансы v2: долг перед преподавателем и уроки периода; без тарифа — старый счётчик. */
+function BillingOrBalance({ studentId, balance }: { studentId: string; balance: number }) {
+  const t = useT()
+  const [b, setB] = useState<Billing | null | undefined>(undefined)
+  useEffect(() => {
+    let alive = true
+    void fetchBilling(studentId).then(rows => { if (alive) setB(rows?.[0] ?? null) })
+    return () => { alive = false }
+  }, [studentId])
+  if (b === undefined) return null
+  if (!b?.kind) return <BalanceLine balance={balance} />
+  const debt = b.debt > 0
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ padding: '14px 16px', borderRadius: 18, background: debt ? 'var(--color-red-soft)' : 'var(--color-green-soft)' }}>
+        <div style={{ fontSize: 12, fontWeight: 500, color: debt ? 'var(--color-red-text)' : 'var(--color-green-text)' }}>
+          {debt ? t('Задолженность перед преподавателем') : t('Задолженности нет')}
+        </div>
+        <div style={{ fontSize: 28, fontWeight: 800, color: debt ? 'var(--color-red-text)' : 'var(--color-green-text)' }}>
+          {debt ? rubB(b.debt) : b.paidUntil ? `${t('Оплачено до')} ${shortB(b.paidUntil)}` : t('Всё оплачено')}
+        </div>
+      </div>
+      <div style={{ padding: '12px 14px', borderRadius: 18, background: 'var(--color-bg-3)', display: 'grid', gap: 8 }}>
+        <div style={{ fontSize: 13, fontWeight: 600 }}>{t('Уроки этого периода')}</div>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{b.track.map(c => <TrackSquare key={c.scheduleId} state={c.state} />)}</div>
+        <div style={{ fontSize: 12, color: 'var(--color-text-2)' }}>{trackSummary(b, b.track)}</div>
+      </div>
+      {b.kind === 'subscription' && b.nextDue && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+        <span style={{ color: 'var(--color-text-3)' }}>{t('Следующая оплата')}</span>
+        <span style={{ fontWeight: 600 }}>{shortB(b.nextDue)} · {rubB(b.amount ?? 0)}</span>
+      </div>}
+    </div>
   )
 }
 
