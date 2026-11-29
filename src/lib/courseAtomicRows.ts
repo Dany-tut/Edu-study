@@ -44,6 +44,8 @@ export function courseAtomicRows(c: CourseEdData, courseDbId: string, editorModu
       // «Конспект» у ученика. Пустой конспект пишем как {}, чтобы не затирать
       // содержимое, заведённое другим путём, пустым массивом абзацев.
       content: {
+        // Монтаж записи (склейка, подрезка, вырезки) — правило плеера, ролики не трогаем.
+        ...(lesson.edit ? { edit: lesson.edit } : {}),
         ...(lesson.transcript && (lesson.keepTranscript || lesson.transcript.source === (lesson.videoUrl?.trim() || '')) ? { transcript: lesson.transcript } : {}),
         ...(lesson.theory?.trim() || lesson.recapParagraphs?.length
         ? {

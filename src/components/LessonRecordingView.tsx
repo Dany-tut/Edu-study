@@ -11,7 +11,7 @@ import { MOBILE_PILL_H, MOBILE_TOP_INSET } from '../lib/mobileTokens'
 import SoftEdge from './SoftEdge'
 
 type PlayerProps = ComponentProps<typeof LessonVideoPlayer>
-type RecordingProps = Pick<PlayerProps, 'source' | 'title' | 'badge' | 'durationLabel' | 'montage'> & {
+type RecordingProps = Pick<PlayerProps, 'source' | 'title' | 'badge' | 'durationLabel' | 'montage' | 'clips'> & {
   recordingKey: string
   timecodes: NonNullable<PlayerProps['timecodes']>
   playerRef: RefObject<LessonVideoHandle | null>
@@ -34,7 +34,7 @@ function formatClock(totalSeconds: number) {
 
 /** The student's actual recording UI, shared with the teacher's read-only preview. */
 export default function LessonRecordingView({ recordingKey, source, title, badge, durationLabel,
-  timecodes, playerRef, watch, onPersist, onTime, videoTime, videoDuration, montage, progressFooter,
+  timecodes, playerRef, watch, onPersist, onTime, videoTime, videoDuration, montage, clips, progressFooter,
 }: RecordingProps) {
   const t = useT()
   const playing = videoDuration > 0
@@ -115,6 +115,7 @@ export default function LessonRecordingView({ recordingKey, source, title, badge
             onPersist={onPersist}
             onTime={onTime}
             montage={montage}
+            clips={clips}
           />
         </div>
 
@@ -244,7 +245,7 @@ export default function LessonRecordingView({ recordingKey, source, title, badge
 }
 
 /** Local-only viewing session: never writes student progress or teacher edits. */
-export function LessonRecordingPreview(props: Pick<RecordingProps, 'recordingKey' | 'source' | 'title' | 'timecodes' | 'montage' | 'badge'>) {
+export function LessonRecordingPreview(props: Pick<RecordingProps, 'recordingKey' | 'source' | 'title' | 'timecodes' | 'montage' | 'clips' | 'badge'>) {
   const playerRef = useRef<LessonVideoHandle>(null)
   const [watch, setWatch] = useState(emptyWatch)
   const [videoTime, setVideoTime] = useState(0)

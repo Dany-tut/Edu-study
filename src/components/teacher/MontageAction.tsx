@@ -9,7 +9,7 @@ import type { RecapControl } from './LessonRecapPanel'
 // Окно тяжёлое (шкала, волна, списки) и нужно только по кнопке — свой чанк.
 const LessonMontageEditor = lazy(() => import('./LessonMontageEditor'))
 
-/** Кнопка «Монтаж записи» в инструментах расшифровки и само окно. Результат —
+/** Кнопка «Разбор» (паузы и голоса) в инструментах расшифровки и само окно. Результат —
  *  в черновик расшифровки (говорящие, реплики, решения по паузам); в урок он
  *  попадает обычной кнопкой «Сохранить». Видео не перекодируется. */
 export default function MontageAction({ draft, change, disabled, file, token, trend, recap, recapSignal, corrected }: { draft: LocalDraft; change: (value: LocalDraft) => void; disabled?: boolean; file?: File | null; token?: string
@@ -55,9 +55,9 @@ export default function MontageAction({ draft, change, disabled, file, token, tr
     if (named.length) void localRequest('/voices', token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voices: named }) }).catch(() => {})
   }
   return <>
-    <button data-hover="layer" type="button" aria-label="Монтаж записи" title="Монтаж записи: паузы и голоса" disabled={disabled} onClick={() => setOpen(true)}><SlidersHorizontal size={16} /></button>
+    <button data-hover="layer" type="button" aria-label="Разбор записи" title="Разбор: паузы и голоса" disabled={disabled} onClick={() => setOpen(true)}><SlidersHorizontal size={16} /></button>
     <Suspense fallback={null}>
-      <AnimatePresence>{open && <LessonMontageEditor key="montage" title="Монтаж записи" duration={duration} voices={voices} lines={lines}
+      <AnimatePresence>{open && <LessonMontageEditor key="montage" title="Разбор" duration={duration} voices={voices} lines={lines}
         quiet={montage?.quiet ?? []} chapters={draft.timecodes} levelAt={levelAt} initial={initial} missingAudio={!montage} video={video} floor={montage?.floor}
         onApply={(_result, state) => {
           for (const line of state.lines) { const before = lines.find(x => x.id === line.id); if (before && before.text !== line.text) corrected?.(before.text, line) }

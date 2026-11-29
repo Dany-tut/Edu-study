@@ -227,6 +227,10 @@ interface Props {
    * свой. Этим колбэком только рисуют; сохраняет по-прежнему onPersist.
    */
   onWatchTick?(w: VideoWatch): void
+  /** Склеенная запись (монтаж урока): файлы идут подряд на общей шкале. Только
+   *  для своих файлов (R2, mp4) — первый совпадает с source. Время, главы,
+   *  монтаж и прогресс — по общей шкале, файлы переключаются сами. */
+  clips?: { url: string; duration: number }[]
 }
 
 // ── Загрузчик YouTube IFrame API (один на страницу) ─────────────────────────
@@ -265,7 +269,7 @@ function loadYouTubeApi(): Promise<NonNullable<Window['YT']>> {
 }
 
 const LessonVideoPlayerInner = forwardRef<LessonVideoHandle, Props>(function LessonVideoPlayer(
-  { source: originalSource, title, badge, durationLabel, timecodes = [], initialWatch, onPersist, onTime, onWatchTick, montage, onTick }, ref,
+  { source: originalSource, title, badge, durationLabel, timecodes = [], initialWatch, onPersist, onTime, onWatchTick, montage, onTick, clips }, ref,
 ) {
   const t = useT()
   // Новогодний скин — только оформление; воспроизведение и учёт не меняются.
@@ -286,6 +290,18 @@ const LessonVideoPlayerInner = forwardRef<LessonVideoHandle, Props>(function Les
     ? { kind: 'file', url: driveUrl }
     : r2Cached && originalSource.kind === 'file' ? { ...originalSource, url: r2Cached } : originalSource
 
+  // ── Склеенная запись: несколько файлов на одной шкале ─────────────────────
+  const multi = originalSource.kind === 'file' && clips && clips.length > 1 ? clips : undefined
+  const clipStarts = useMemo(() => { const out: number[] = []; let acc = 0; for (const c of multi ?? []) { out.push(acc); acc += c.duration } return out }, [multi])
+  const clipsTotal = multi ? multi.reduce((a, c) => a + c.duration, 0) : 0
+  const [clipIdx, setClipIdx] = useState(0)
+  const clipIdxRef = useRef(0); clipIdxRef.current = clipIdx
+  const clipOffsetRef = useRef(0); clipOffsetRef.current = multi ? clipStarts[clipIdx] ?? 0 : 0
+  /** Куда встать в файле, когда он загрузится (секунды внутри файла). */
+  const clipSeek = useRef<number | null>(null)
+  const clipLoaded = useRef(false)
+  const clipFor = useCallback((t: number) => { let i = 0; while (multi && i < multi.length - 1 && t >= clipStarts[i + 1]) i++; return i }, [multi, clipStarts])
+  const clipUrl = (i: number) => { const u = multi![i].url; return (!r2CacheBypass && r2CachedUrl(u)) || u }
   // Unknown pages stay embedded. Drive is resolved lazily into a native video
   // source through the authenticated media gateway.
   const custom = source.kind !== 'iframe'
@@ -648,8 +664,13 @@ const LessonVideoPlayerInner = forwardRef<LessonVideoHandle, Props>(function Les
     setWatch(w => ({ ...w, position: s }))
     if (source.kind === 'youtube') ytRef.current?.seekTo(s, true)
     else if (source.kind === 'rutube') { ruTime.current = s; ruSend('player:setCurrentTime', { time: s }) }
+    else if (videoRef.current && multi) {
+      const i = clipFor(s)
+      if (i !== clipIdxRef.current) { clipSeek.current = s - clipStarts[i]; setClipIdx(i) }
+      else videoRef.current.currentTime = s - clipStarts[i]
+    }
     else if (videoRef.current) videoRef.current.currentTime = s
-  }, [source.kind, duration, ruSend, cancelFrameTap])
+  }, [source.kind, duration, ruSend, cancelFrameTap, multi, clipFor, clipStarts])
 
   const applyVolume = useCallback((v: number, m: boolean) => {
     if (source.kind === 'youtube') {
@@ -856,10 +877,11 @@ const LessonVideoPlayerInner = forwardRef<LessonVideoHandle, Props>(function Les
         playing = ruPlaying.current
       } else if (videoRef.current) {
         const v = videoRef.current
-        time = v.currentTime
-        dur = v.duration || 0
+        const off = clipOffsetRef.current
+        time = off + v.currentTime
+        dur = multi ? clipsTotal : v.duration || 0
         playing = !v.paused && !v.ended
-        setBuffered(v.buffered.length ? v.buffered.end(v.buffered.length - 1) / (v.duration || 1) : 0)
+        setBuffered(v.buffered.length ? (off + v.buffered.end(v.buffered.length - 1)) / ((multi ? clipsTotal : v.duration) || 1) : 0)
       }
 
       const known = dur || duration
@@ -1360,17 +1382,25 @@ const LessonVideoPlayerInner = forwardRef<LessonVideoHandle, Props>(function Les
       {started && source.kind === 'file' && (
         <video
           ref={videoRef}
-          src={source.url}
+          src={multi ? clipUrl(clipIdx) : source.url}
           crossOrigin={originalSource.kind === 'gdrive' ? 'anonymous' : source.crossOrigin}
           playsInline
           disablePictureInPicture
           onLoadedMetadata={e => {
             expectedSeekUntil.current = performance.now() + 2500
-            e.currentTarget.currentTime = startAt
+            if (multi) {
+              // Первый запуск — с сохранённой секунды (она на общей шкале и
+              // может лежать во втором файле); дальше — куда просили перейти.
+              const target = clipSeek.current != null ? clipStarts[clipIdx] + clipSeek.current : clipLoaded.current ? clipStarts[clipIdx] : startAt
+              const i = clipFor(target)
+              if (i !== clipIdx) { clipSeek.current = target - clipStarts[i]; setClipIdx(i); return }
+              clipSeek.current = null; clipLoaded.current = true
+              e.currentTarget.currentTime = Math.max(0, target - clipStarts[i])
+            } else e.currentTarget.currentTime = startAt
             e.currentTarget.preservesPitch = true
             e.currentTarget.playbackRate = rateRef.current
             applyVolume(volume, muted)
-            setDuration(e.currentTarget.duration || 0)
+            setDuration(multi ? clipsTotal : e.currentTarget.duration || 0)
           }}
           onLoadedData={e => {
             // A delayed loadeddata must not undo an explicit Pause pressed
@@ -1403,6 +1433,12 @@ const LessonVideoPlayerInner = forwardRef<LessonVideoHandle, Props>(function Les
             }
             // Кеш записей R2 (российский VPS) не ответил: тихо повторяем с
             // исходного r2.dev с той же секунды.
+            if (multi && !r2CacheBypass && r2CachedUrl(multi[clipIdx].url)) {
+              trackEvent('video_playback_retry', { ...errorMeta, retry: 'r2-direct' })
+              clipSeek.current = Math.max(0, currentRef.current - clipStarts[clipIdx])
+              setR2CacheBypass(true)
+              return
+            }
             if (r2Cached) {
               trackEvent('video_playback_retry', { ...errorMeta, retry: 'r2-direct' })
               setStartAt(currentRef.current)
@@ -1413,8 +1449,13 @@ const LessonVideoPlayerInner = forwardRef<LessonVideoHandle, Props>(function Les
             setMediaError(true); setPaused(true)
           }}
           onPlay={() => { reportBufferEnd(); pausedRef.current = false; setPaused(false); setEnded(false) }}
-          onPause={() => { reportBufferEnd(); pausedRef.current = true; persist(); setPaused(true) }}
+          onPause={e => {
+            // Конец файла посреди склейки — не пауза: дальше играет следующий.
+            if (multi && e.currentTarget.ended && clipIdxRef.current < multi.length - 1) return
+            reportBufferEnd(); pausedRef.current = true; persist(); setPaused(true)
+          }}
           onEnded={() => {
+            if (multi && clipIdxRef.current < multi.length - 1) { clipSeek.current = 0; setClipIdx(clipIdxRef.current + 1); return }
             // Конец ролика — самый надёжный признак просмотра. Если длительность
             // не прочиталась (duration 0/NaN — бывает у прокси Диска, .mov и на
             // мобильных), обычное покрытие 0.9 недостижимо, и зачёт без этого
@@ -1426,6 +1467,10 @@ const LessonVideoPlayerInner = forwardRef<LessonVideoHandle, Props>(function Les
           }}
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none', background: '#000' }}
         />
+      )}
+      {/* Склейка: следующий файл подгружаем заранее, чтобы шов прошёл без ожидания. */}
+      {started && multi && clipIdx < multi.length - 1 && current - clipStarts[clipIdx] > multi[clipIdx].duration - 45 && (
+        <video key={clipIdx} src={clipUrl(clipIdx + 1)} preload="auto" muted playsInline aria-hidden style={{ display: 'none' }} />
       )}
 
       {started && source.kind === 'youtube' && (

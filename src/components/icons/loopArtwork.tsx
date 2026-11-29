@@ -223,6 +223,8 @@ export const LoopArtworkCaptions = <><path d="m3 5 27-2-1 25-26 1zM7 20l6-1M18 1
 
 export const LoopArtworkClapperboard = <><g transform="translate(0.26154 0.73846) scale(0.95385)"><path d="m2 7 27-5 2 7-28 6zM4 15l25-5-1 19-24 1zM9 6l5 6M19 4l6 6" fill="none"/><path d="m10 23 10-1" fill="none" stroke="var(--loop-detail, #F4A55A)"/></g></>
 
+export const LoopArtworkScissors = <><path d="M9 10q-6-2-6 3t6 3q5-1 3-5-1-2-3-1zM9 22q-6 0-5 4t6 2q4-2 2-5-1-1-3-1zM12 12q8 4 17 13M12 21q8-5 17-15" fill="none"/><path d="m26 8 3-2" fill="none" stroke="var(--loop-detail, #F4A55A)"/></>
+
 export const LoopArtworkEar = <><g transform="translate(-0.25468 0.73221) scale(0.92884)"><path d="M8 17Q0 5 13 2q18-3 17 13-1 9-11 11-3 8-8 4M12 15q-4-7 4-8 10 0 8 8l-5 5" fill="none"/><path d="m11 25 2 2" fill="none" stroke="var(--loop-detail, #F4A55A)"/></g></>
 
 export const LoopArtworkHeadphones = <><path d="M3 18Q0 0 17 3q14 1 12 15M4 14l7 1-1 14-7-2zM23 15l6-1-1 13-7 2z" fill="none"/><path d="m3 20 0 5" fill="none" stroke="var(--loop-detail, #F4A55A)"/></>

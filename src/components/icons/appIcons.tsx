@@ -117,6 +117,7 @@ import { LoopArtworkAudioLines } from './loopArtwork'
 import { LoopArtworkCamera } from './loopArtwork'
 import { LoopArtworkCaptions } from './loopArtwork'
 import { LoopArtworkClapperboard } from './loopArtwork'
+import { LoopArtworkScissors } from './loopArtwork'
 import { LoopArtworkEar } from './loopArtwork'
 import { LoopArtworkHeadphones } from './loopArtwork'
 import { LoopArtworkImage } from './loopArtwork'
@@ -369,6 +370,7 @@ export const AudioLines = /* @__PURE__ */ createLoopIcon('AudioLines', LoopArtwo
 export const Camera = /* @__PURE__ */ createLoopIcon('Camera', LoopArtworkCamera)
 export const Captions = /* @__PURE__ */ createLoopIcon('Captions', LoopArtworkCaptions)
 export const Clapperboard = /* @__PURE__ */ createLoopIcon('Clapperboard', LoopArtworkClapperboard)
+export const Scissors = /* @__PURE__ */ createLoopIcon('Scissors', LoopArtworkScissors)
 export const Ear = /* @__PURE__ */ createLoopIcon('Ear', LoopArtworkEar)
 export const Headphones = /* @__PURE__ */ createLoopIcon('Headphones', LoopArtworkHeadphones)
 export const Image = /* @__PURE__ */ createLoopIcon('Image', LoopArtworkImage)

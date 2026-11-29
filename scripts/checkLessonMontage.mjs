@@ -89,3 +89,71 @@ const part = participation([{ stats: sum }, { stats: { ...sum, speakers: [{ labe
 assert.equal(part.lessons, 2)
 assert.deepEqual(part.students, [{ label: 'Аня', spoke: 1 }, { label: 'Боря', spoke: 1 }])
 console.log('Lesson montage: course trend passed')
+
+// ── Монтаж записи до разбора: склейка, подрезка, вырезки (lib/lessonEdit) ──
+{
+  const E = await import('../src/lib/lessonEdit.ts')
+  const base = E.initialEdit(' https://x/1.mp4 ', 100)
+  assert.equal(base.clips[0].url, 'https://x/1.mp4')
+  assert.equal(E.editWorthSaving(base), false, 'нетронутый монтаж не пишем')
+  const two = E.appendClip(base, 'https://x/2.mp4', 50)
+  assert.equal(E.editTotal(two), 150)
+  assert.deepEqual(E.clipOffsets(two), [0, 100])
+  const trimmed = E.setTrim(two, 5, 10)
+  assert.deepEqual(trimmed.trim, [5, 10])
+  const cut = E.addCut(trimmed, 40, 60)
+  assert.deepEqual(E.editSkips(cut), [[0, 5], [40, 60], [140, 150]])
+  assert.equal(E.keptDuration(cut), 150 - 5 - 20 - 10)
+  assert.equal(E.toKeptTime(70, cut), 70 - 5 - 20, 'время ученика — без срезанного и вырезанного')
+  // Пересекающиеся вырезки сливаются, «вернуть» убирает одну.
+  const merged = E.addCut(cut, 55, 80)
+  assert.deepEqual(merged.cuts, [[40, 80]])
+  assert.equal(E.removeCut(merged, 0).cuts, undefined)
+  // План плеера: паузы разбора + монтаж, ускоренное внутри вырезанного выпадает.
+  const plan2 = E.mergePlan({ skip: [[20, 25]], fast: [[30, 70, 4]] }, cut)
+  assert.deepEqual(plan2.skip, [[0, 5], [20, 25], [40, 60], [140, 150]])
+  assert.deepEqual(plan2.fast, [[30, 40, 4], [60, 70, 4]])
+  assert.equal(E.mergePlan(undefined, base), undefined, 'без монтажа план не меняется')
+  // Убрать второй файл: его вырезки уходят, подрезка конца — тоже.
+  const withCut2 = E.addCut(cut, 110, 120)
+  const removed = E.removeClip(withCut2, 1)
+  assert.equal(removed.clips.length, 1)
+  assert.deepEqual(removed.cuts, [[40, 60]])
+  assert.deepEqual(removed.trim, [5, 0])
+  assert.equal(E.removeClip(withCut2, 0), withCut2, 'основную запись не убрать')
+  // Перестановка: вырезка едет вместе со своим файлом.
+  const three = E.addCut(E.appendClip(two, 'https://x/3.mp4', 30), 155, 160)
+  const moved = E.moveClip(three, 2, 1)
+  assert.deepEqual(moved.clips.map(c => c.url), ['https://x/1.mp4', 'https://x/3.mp4', 'https://x/2.mp4'])
+  assert.deepEqual(moved.cuts, [[105, 110]])
+  // Чтение из БД: битое — как будто монтажа нет; чужая запись — не применяется.
+  assert.equal(E.readEdit({ clips: [] }), undefined)
+  assert.equal(E.readEdit({ clips: [{ id: 'a', url: 'u', duration: -1 }] }), undefined)
+  assert.deepEqual(E.readEdit(JSON.parse(JSON.stringify(cut))), cut)
+  assert.equal(E.editFor({ videoUrl: 'https://x/other.mp4', edit: cut }), undefined)
+  assert.equal(E.editFor({ videoUrl: 'https://x/1.mp4', edit: cut }), cut)
+  assert.equal(E.playerClips(base), undefined, 'один файл — обычный плеер')
+  assert.equal(E.playerClips(two).length, 2)
+  console.log("Lesson edit: glue, trim, cuts, player plan and storage passed")
+}
+
+// ── Разбор склеенной записи: ответы модуля по файлам — на общую шкалу ─────
+{
+  const { mergePartResult } = await import('../src/lib/transcriptParts.ts')
+  const p1 = { segments: [{ start: 1, end: 2, text: 'Привет' }], chapters: [{ start: 0, title: 'Интро' }],
+    montage: { duration: 100, quiet: [{ id: 'q1', start: 10, end: 20, level: -60 }], floor: -50, levels: [-30, -40], step: 50 },
+    voices: { segments: ['v1'], voices: [{ id: 'v1', match: { label: 'Дани', role: 'teacher' } }] } }
+  const p2 = { segments: [{ start: 3, end: 4, text: 'Дальше' }, { start: 5, end: 6, text: 'Да' }], chapters: [{ start: 2, title: 'Практика' }],
+    montage: { duration: 40, quiet: [{ id: 'q1', start: 1, end: 9, level: -55 }], floor: -48, levels: [-35], step: 50 },
+    voices: { segments: ['v1', 'v2'], voices: [{ id: 'v1', match: { label: 'Дани', role: 'teacher' } }, { id: 'v2' }] } }
+  const a = mergePartResult(undefined, p1, { url: 'u1', offset: 0, duration: 100 }, 0)
+  const b = mergePartResult(a, p2, { url: 'u2', offset: 100, duration: 40 }, 1)
+  assert.deepEqual(b.segments.map(x => x.start), [1, 103, 105], 'реплики второго файла — со сдвигом')
+  assert.deepEqual(b.chapters.map(x => x.start), [0, 102])
+  assert.deepEqual(b.montage.quiet.map(q => [q.id, q.start]), [['q1', 10], ['p2-q1', 101]], 'паузы — свои id, общее время')
+  assert.equal(b.montage.duration, 140); assert.equal(b.montage.floor, -50)
+  assert.deepEqual(b.montage.levels, [-30, -40, -35])
+  assert.deepEqual(b.voices.segments, ['v1', 'v1', 'p2-v2'], 'знакомый голос сливается, новый получает свой id')
+  assert.deepEqual(b.voices.voices.map(v => v.id), ['v1', 'p2-v2'])
+  console.log('Lesson edit: glued transcription merge passed')
+}

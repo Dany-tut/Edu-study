@@ -1,6 +1,7 @@
 import { lessonNumberShift } from './lessonNumber'
 import { visibleCourseModules, type CourseVisibilityRow } from './courseVisibilityModel'
 import { readTranscript } from './localTranscription'
+import { readEdit } from './lessonEdit'
 import { resolveStudentSubjects } from './studentSubject'
 /**
  * Typed Supabase query functions for the student dashboard.
@@ -1034,6 +1035,7 @@ export async function fetchCourseStructure(rows: Array<{ id: string; groupId: st
 /** Конспект и домашка урока — то, что не нужно треку и приезжает вторым заходом. */
 export interface LessonHeavy {
   transcript?: import('./localTranscription').LessonTranscript
+  edit?: import('./lessonEdit').LessonEdit
   content?: import('../data/lessonContent').LessonContentData
   homework?: import('../data/lessonContent').AuthoredHomework
   /** Краткое описание урока. Живёт здесь, а не в скелете: на треке его никто не
@@ -1092,7 +1094,7 @@ export async function fetchLessonsHeavy(shortIds: string[]): Promise<Map<string,
 
   type Row = {
     short_id: string
-    content?: { paragraphs?: unknown[]; selfCheck?: unknown[]; transcript?: unknown } | null
+    content?: { paragraphs?: unknown[]; selfCheck?: unknown[]; transcript?: unknown; edit?: unknown } | null
     homework?: import('../data/lessonContent').AuthoredHomework | null
     description?: string | null
   }
@@ -1105,7 +1107,7 @@ export async function fetchLessonsHeavy(shortIds: string[]): Promise<Map<string,
     const content = l.content && (l.content.paragraphs?.length || l.content.selfCheck?.length)
       ? ({ paragraphs: [], ...l.content } as import('../data/lessonContent').LessonContentData)
       : undefined
-    out.set(l.short_id, { content, homework, transcript: readTranscript(l.content?.transcript), description: l.description ?? undefined })
+    out.set(l.short_id, { content, homework, transcript: readTranscript(l.content?.transcript), edit: readEdit(l.content?.edit), description: l.description ?? undefined })
   }
   return out
 }

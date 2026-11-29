@@ -43,6 +43,8 @@ export interface Lesson {
   testTasks?: TestTask[]
   /** DB-authored konspekt + homework override (from lessons.content). */
   transcript?: import('../lib/localTranscription').LessonTranscript
+  /** Монтаж записи: склейка файлов, подрезка, вырезки (lessons.content.edit). */
+  edit?: import('../lib/lessonEdit').LessonEdit
   content?: import('./lessonContent').LessonContentData
   /** Teacher-authored homework from the course editor's «Домашки» tab
    *  (lessons.homework JSONB). When set with tasks, the student homework page

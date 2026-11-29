@@ -551,6 +551,7 @@ function applyHeavy(subjects: Subject[]): Subject[] {
           ...l,
           heavyPending: false,
           transcript: found?.transcript,
+          edit: found?.edit,
           content: rec ? undefined : found?.content,
           homework: rec
             ? { hwTasks: found?.homework?.recHwTasks, hwDate: found?.homework?.recHwDate }

@@ -53,7 +53,7 @@ export default function LessonMontageStand() {
         <h2>Окислительно-восстановительные реакции</h2>
         <button type="button" className="lms-entry" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           <span className="lms-mark"><AudioLines size={22} /></span>
-          <span className="lms-copy"><strong>Монтаж записи</strong><small>{result ? `Применён: было ${clock(result.duration)}, стало ${clock(result.duration - cut(result))}` : `Найдены паузы и ${voices.length} голосов — проверьте перед публикацией`}</small></span>
+          <span className="lms-copy"><strong>Разбор записи</strong><small>{result ? `Применён: было ${clock(result.duration)}, стало ${clock(result.duration - cut(result))}` : `Найдены паузы и ${voices.length} голосов — проверьте перед публикацией`}</small></span>
           <span className="lms-action">{result ? 'Изменить' : 'Открыть'} <ChevronRight size={15} /></span>
         </button>
       </section>
@@ -79,7 +79,7 @@ export default function LessonMontageStand() {
         <details><summary>Данные монтажа (JSON)</summary><pre>{JSON.stringify({ settings: result.settings, segments: result.pauses.filter(p => p.action !== 'keep').map(p => ({ start: +p.start.toFixed(1), end: +p.end.toFixed(1), action: p.action })), speakers: result.speakers }, null, 2)}</pre></details>
       </section>}
     </main>
-    <AnimatePresence>{open && <LessonMontageEditor key={'editor-' + variant} title="Монтаж записи · урок 7" duration={fixture.duration} voices={voices}
+    <AnimatePresence>{open && <LessonMontageEditor key={'editor-' + variant} title="Разбор · урок 7" duration={fixture.duration} voices={voices}
       lines={fixture.lines} quiet={fixture.quiet} chapters={chapters} levelAt={fixture.levelAt} initial={saved?.[1]} video={video} trend={trend}
       recap={recapStand?.control} recapOpen={recapOpen}
       onApply={(...args) => setSaved(args)} onClose={() => { setOpen(false); setRecapOpen(false) }} />}</AnimatePresence>

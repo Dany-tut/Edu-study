@@ -25,6 +25,7 @@ import { transcriptionStages as textStages, transcriptionStageIndex } from '../.
 import { btn } from '../../lib/pillStyles'
 import { getOwnerId, getViewAs } from '../../lib/owner'
 import type { LessonStatsSummary } from '../../lib/lessonMontage'
+import { mergePartResult, type RawResult, type RecordingPart } from '../../lib/transcriptParts'
 import { LocalTranscriptionUnavailable, applyModuleVoices, localRequest, readTranscript, requestTranscriptionCompanionStart, transcriptTime, waitForTranscriptionCompanion, type LocalDraft } from '../../lib/localTranscription'
 
 const tokenKey = (owner: string) => 'iskra.transcription.device.' + owner
@@ -298,10 +299,16 @@ function useTimeLeft(step: string, progress: JobProgress | undefined, running: b
 }
 
 type TranscriptionMode = 'text' | 'slides'
-type Pending = { id: string; source: string; fileSignature?: string; mode?: TranscriptionMode; titleRegion?: string; failure?: string; dismissed?: boolean }
+type Pending = { id: string; source: string; fileSignature?: string; mode?: TranscriptionMode; titleRegion?: string; failure?: string; dismissed?: boolean
+  /** Склеенная запись: файлы расшифровываются по очереди, результат копится
+   *  в acc со сдвигом на начало файла — разбор ложится на общую шкалу. */
+  parts?: RecordingPart[]; part?: number; acc?: RawResult; form?: Record<string, string> }
+
 const megabytes = (bytes: number) => (bytes / 1048576).toFixed(1) + ' МБ'
 const fileSignature = (file: File) => JSON.stringify([file.name, file.size, file.lastModified])
 type Props = { owner: string; lessonKey: string; source: string; file?: File | null
+  /** Склеенная запись (монтаж урока): файлы по порядку со сдвигом на общей шкале. */
+  parts?: RecordingPart[]
   /** Тот же ролик с компьютера при уроке со ссылкой: модуль берёт его, а не
    *  скачивает с диска; расшифровка остаётся привязанной к ссылке (source). */
   localFile?: File | null; existing?: LocalDraft; published?: boolean; onApply: (draft: LocalDraft, variants?: ChapterVariants) => Promise<boolean>
@@ -573,7 +580,8 @@ function TranscriptionActionState(props: ActionProps) {
       try {
         const state = await localRequest('/jobs/' + pending.id, localStorage.getItem(tokenKey(props.owner)) || '')
         if (!alive.current) return
-        if (state.done || state.error || state.cancelled) localStorage.removeItem(storageKey)
+        const midway = state.done && pending.parts && (pending.part ?? 0) < pending.parts.length - 1
+        if ((state.done && !midway) || state.error || state.cancelled) localStorage.removeItem(storageKey)
       } catch { /* Keep an unconfirmed job attached; never replace a running job. */ }
     }
     if (!alive.current) return
@@ -654,7 +662,7 @@ function TranscriptionActionState(props: ActionProps) {
   </>
 }
 
-function Review({ owner, lessonKey, source, file, localFile, subject, lessonTitle, courseTitle, lessonText, initialMode, onSlidesReady, onReady, onClose, onFailed }: Props & { onFailed: (message: string) => void; initialMode: TranscriptionMode; onSlidesReady: (chapters: LessonTimecode[]) => void; onReady: (result: LocalDraft) => void; onClose: () => void }) {
+function Review({ owner, lessonKey, source, file, localFile, parts, subject, lessonTitle, courseTitle, lessonText, initialMode, onSlidesReady, onReady, onClose, onFailed }: Props & { onFailed: (message: string) => void; initialMode: TranscriptionMode; onSlidesReady: (chapters: LessonTimecode[]) => void; onReady: (result: LocalDraft) => void; onClose: () => void }) {
   const key = 'iskra.transcription.job.' + JSON.stringify([owner, lessonKey])
   const token = localStorage.getItem(tokenKey(owner)) || ''
   const [pending, setPending] = useState(() => readPending(owner, lessonKey, source, file))
@@ -716,8 +724,10 @@ function Review({ owner, lessonKey, source, file, localFile, subject, lessonTitl
     if (lessonTitle) form.append('lessonTitle', lessonTitle)
     if (courseTitle) form.append('courseTitle', courseTitle)
     const inputFile = selectedFile ?? file ?? localFile
+    // Склеенная запись: модуль берёт файлы по одному, начинаем с первого.
+    const glued = !inputFile && parts && parts.length > 1 ? parts : undefined
     if (inputFile) form.append('video', inputFile)
-    else form.append('link', source.trim())
+    else form.append('link', glued ? glued[0].url : source.trim())
     if (mode === 'text') for (const track of tracks) form.append('tracks', track)
     // Быстрое распознавание: русскую речь ведём через GigaAM, смешанную — whisper (auto).
     if (mode === 'text' && fastAsr) form.append('engine', 'auto')
@@ -752,7 +762,10 @@ function Review({ owner, lessonKey, source, file, localFile, subject, lessonTitl
       // lessonTitle/courseTitle — чтобы виджет очереди подписал задание названием
       // урока и дал переход в Конструктор (lessonId берётся из ключа задания).
       if (mode === 'slides') rememberRegion(owner, lessonKey, courseTitle, titleRegion)
+      const fields: Record<string, string> = {}
+      form.forEach((value, name) => { if (typeof value === 'string' && name !== 'link' && name !== 'tracks') fields[name] = value })
       const job = { id, mode, titleRegion, source: source.trim(), fileSignature: file ? fileSignature(file) : undefined,
+        ...(glued ? { parts: glued, part: 0, form: fields } : {}),
         ...(lessonTitle ? { lessonTitle } : {}), ...(courseTitle ? { courseTitle } : {}) }
       if (!mounted.current) return
       localStorage.setItem(key, JSON.stringify(job))
@@ -799,7 +812,7 @@ function Review({ owner, lessonKey, source, file, localFile, subject, lessonTitl
         const valid = incoming && Number.isFinite(incoming.current) && Number.isFinite(incoming.total)
           && incoming.current >= 0 && incoming.total >= 0
         setProgress(previous => valid ? incoming : sameStage ? previous : undefined)
-        setStage(state.stage + (state.bytes ? ' · ' + megabytes(state.bytes) : ''))
+        setStage(state.stage + (state.bytes ? ' · ' + megabytes(state.bytes) : '') + (job.parts && job.parts.length > 1 ? ` · запись ${(job.part ?? 0) + 1} из ${job.parts.length}` : ''))
         if (state.error) {
           const message = state.stage || 'Не удалось завершить обработку записи.'
           const failedJob = {...job, failure:message, dismissed:false}
@@ -808,19 +821,36 @@ function Review({ owner, lessonKey, source, file, localFile, subject, lessonTitl
           return
         }
         if (!state.done) { timer = setTimeout(() => void poll(job), 1000); return }
+        // Склейка: файл готов — копим со сдвигом и отправляем следующий.
+        let result = state
+        if (job.parts && job.parts.length > 1) {
+          const index = job.part ?? 0
+          const acc = mergePartResult(job.acc, state, job.parts[index], index)
+          if (index < job.parts.length - 1) {
+            const form = new FormData()
+            for (const [name, value] of Object.entries(job.form ?? {})) form.append(name, value)
+            form.append('link', job.parts[index + 1].url)
+            const { id } = await localRequest('/jobs', token, { method: 'POST', body: form })
+            if (!active) return
+            const next: Pending = { ...job, id, part: index + 1, acc }
+            localStorage.setItem(key, JSON.stringify(next)); setPending(next)
+            return
+          }
+          result = { ...state, ...acc }
+        }
         const memory = await readCorrections(owner, subject ?? 'other')
         if (!active) return
         if (job.mode === 'slides') {
-          if (state.mode !== 'slides' || !Array.isArray(state.chapters) || !state.chapters.length) throw new Error('Не удалось получить главы по слайдам. Текущие главы не изменены.')
-          slidesReadyRef.current(state.chapters.map((c: {start:number;title:string}) => ({seconds:c.start,time:transcriptTime(c.start),label:correctedText(sentenceTitle(c.title), 'slide-title', memory),originalTitle:c.title})))
+          if (result.mode !== 'slides' || !Array.isArray(result.chapters) || !result.chapters.length) throw new Error('Не удалось получить главы по слайдам. Текущие главы не изменены.')
+          slidesReadyRef.current(result.chapters.map((c: {start:number;title:string}) => ({seconds:c.start,time:transcriptTime(c.start),label:correctedText(sentenceTitle(c.title), 'slide-title', memory),originalTitle:c.title})))
           return
         }
         // Паузы и громкость от модуля (если он уже обновлён) — для окна монтажа.
-        const read = readTranscript({ source: job.source, segments: state.segments, montage: state.montage })
+        const read = readTranscript({ source: job.source, segments: result.segments, montage: result.montage })
         if (!read) throw new Error('Нет реплик для проверки.')
         // Голоса от модуля: реплики сразу с говорящими, узнанные — по имени.
-        const { transcript, voices } = applyModuleVoices(read, state.voices)
-        readyRef.current({ transcript: {...transcript, segments: transcript.segments.map(s => ({...s,text:correctedText(taxonCase(s.text),'speech',memory)}))}, jobId: job.id, ...(voices ? { voices } : {}), timecodes: state.chapters.map((c: { start: number; title: string }) =>
+        const { transcript, voices } = applyModuleVoices(read, result.voices)
+        readyRef.current({ transcript: {...transcript, segments: transcript.segments.map(s => ({...s,text:correctedText(taxonCase(s.text),'speech',memory)}))}, jobId: job.id, ...(voices ? { voices } : {}), timecodes: result.chapters.map((c: { start: number; title: string }) =>
           ({ seconds: c.start, time: transcriptTime(c.start), label: correctedText(sentenceTitle(c.title), 'text-title', memory) })) })
       } catch (e) {
         if (!active) return

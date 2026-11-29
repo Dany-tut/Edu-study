@@ -1,0 +1,144 @@
+/* Монтаж записи во вкладке «Запись» (RecordingMontage.tsx). Карточки — как
+   карточка «Таймкоды»: стекло 0.96, мягкая рамка, --shadow-2, радиус 24. */
+
+.rmc-steps { display: flex; align-items: center; gap: 8px; min-height: 40px; flex-wrap: wrap; }
+.rmc-step {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border-radius: 16px; border: 1px solid var(--color-border-soft); background: transparent;
+  color: var(--color-text-3); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.rmc-step small { font-size: 12px; font-weight: 500; color: var(--color-text-3); }
+.rmc-step.is-on { background: var(--color-purple-soft); border-color: transparent; color: var(--color-purple-text); }
+.rmc-step.is-on small { color: var(--color-accent); }
+.rmc-step-line { width: 24px; height: 2px; border-radius: 1px; background: var(--color-border-soft); flex-shrink: 0; }
+.rmc-next {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px;
+  border: none; border-radius: 16px; background: var(--color-green-accent, #2e8b57); color: #fff;
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+
+.rmc-strip, .rmc-clips {
+  border-radius: 24px; background: rgba(var(--glass-rgb), 0.96);
+  border: 1px solid var(--color-border-soft); box-shadow: var(--shadow-2);
+}
+.rmc-strip { padding: 14px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+.rmc-head { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+.rmc-head strong { font-weight: 700; color: var(--color-text); }
+.rmc-accent { color: var(--color-accent); }
+.rmc-semibold { font-weight: 600; }
+.rmc-muted { color: var(--color-text-3); font-size: 12px; }
+.rmc-total { margin-left: auto; font-size: 12px; color: var(--color-text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rmc-total b { font-size: 13px; color: var(--color-text); }
+
+.rmc-track { display: flex; flex-direction: column; gap: 2px; }
+.rmc-ruler { position: relative; height: 16px; margin-right: 48px; }
+.rmc-ruler span { position: absolute; top: 0; font-size: 10px; color: var(--color-text-3); font-variant-numeric: tabular-nums; padding-left: 3px; border-left: 1px solid var(--color-border-medium); line-height: 12px; }
+.rmc-lane-row { display: flex; gap: 6px; align-items: stretch; }
+.rmc-lane {
+  position: relative; flex: 1; height: 56px; border-radius: 10px; background: var(--color-bg-3);
+  touch-action: none; cursor: text; outline: none; user-select: none;
+}
+.rmc-lane:focus-visible { box-shadow: 0 0 0 2px var(--color-accent); }
+.rmc-clip {
+  position: absolute; top: 0; bottom: 0; border-radius: 8px; overflow: hidden;
+  background: repeating-linear-gradient(90deg, var(--color-purple-soft) 0 2px, transparent 2px 5px), var(--color-bg-2);
+  border: 1px solid var(--color-border-soft);
+}
+.rmc-lane.is-preview .rmc-clip { border-radius: 2px; }
+.rmc-lane.is-preview .rmc-clip:first-child { border-radius: 8px 2px 2px 8px; }
+.rmc-chip {
+  position: absolute; left: 5px; top: 5px; max-width: calc(100% - 10px); display: inline-flex; align-items: center; gap: 4px;
+  height: 18px; padding: 0 6px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 10px; font-weight: 700;
+  min-width: 0; pointer-events: none;
+}
+.rmc-chip > span { min-width: 0; white-space: nowrap; }
+.rmc-chip i { font-style: normal; font-weight: 500; opacity: .85; }
+.rmc-trimmed { position: absolute; top: 0; bottom: 0; background: var(--color-bg); opacity: .78; pointer-events: none; }
+.rmc-cut {
+  position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
+  background: var(--color-red-soft); border-inline: 2px solid var(--color-red-text); color: var(--color-red-text);
+  min-width: 4px; pointer-events: none; overflow: hidden;
+}
+.rmc-sel { position: absolute; top: -2px; bottom: -2px; border-radius: 4px; background: color-mix(in srgb, var(--color-accent) 24%, transparent); box-shadow: inset 0 0 0 2px var(--color-accent); pointer-events: none; }
+.rmc-handle {
+  position: absolute; top: -3px; bottom: -3px; width: 10px; border-radius: 5px; cursor: ew-resize;
+  background: #fff; box-shadow: var(--shadow-2), 0 0 0 1px var(--color-border-medium); z-index: 2;
+}
+.rmc-handle::before { content: ''; position: absolute; left: 4px; top: 50%; width: 2px; height: 16px; margin-top: -8px; border-radius: 1px; background: #717178; }
+.rmc-handle::after { content: ''; position: absolute; inset: -6px -12px; }  /* зона касания ≥ 44 pt на айпаде */
+.rmc-handle.is-r { transform: translateX(-10px); }
+.rmc-handle.is-on, .rmc-handle:hover { background: var(--color-accent); }
+.rmc-handle.is-on::before, .rmc-handle:hover::before { background: #fff; }
+.rmc-joint {
+  position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -10px; border-radius: 9px; z-index: 1;
+  display: flex; align-items: center; justify-content: center; background: var(--color-bg-2);
+  box-shadow: 0 0 0 1.5px var(--color-accent), var(--shadow-2); color: var(--color-accent); pointer-events: none;
+}
+.rmc-seam { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--color-accent); pointer-events: none; }
+.rmc-playhead { position: absolute; top: -8px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--color-text); border-radius: 1px; pointer-events: none; z-index: 3; }
+.rmc-playhead::before { content: ''; position: absolute; top: -2px; left: -4px; width: 10px; height: 10px; border-radius: 5px; background: var(--color-text); }
+.rmc-slot {
+  width: 42px; flex-shrink: 0; border-radius: 10px; border: 1.5px dashed color-mix(in srgb, var(--color-accent) 60%, transparent);
+  background: transparent; color: var(--color-accent); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+
+.rmc-under { position: relative; min-height: 34px; margin-right: 48px; }
+.rmc-under > small { display: block; padding-top: 6px; }
+.rmc-tip, .rmc-cut-chip, .rmc-tools { position: absolute; top: 6px; transform: translateX(-50%); white-space: nowrap; }
+.rmc-tip { left: 50%; height: 22px; line-height: 22px; padding: 0 8px; border-radius: 7px; background: var(--color-text); color: var(--color-bg); font-size: 11px; font-weight: 700; }
+.rmc-cut-chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 6px; border: none;
+  background: var(--color-red-soft); color: var(--color-red-text); font: inherit; font-size: 10px; font-weight: 700; cursor: pointer;
+}
+.rmc-tools {
+  display: flex; gap: 4px; padding: 4px; border-radius: 12px; z-index: 4;
+  background: rgba(var(--glass-rgb), 0.98); border: 1px solid var(--color-border-soft); box-shadow: var(--shadow-2);
+}
+.rmc-tools button, .rmc-toggle button {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: none; border-radius: 9px;
+  background: transparent; color: var(--color-text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.rmc-tools button:first-child, button.rmc-danger { background: var(--color-red-soft) !important; color: var(--color-red-text) !important; }
+
+.rmc-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rmc-actions button:disabled { opacity: .55; cursor: default; }
+.rmc-toggle { margin-left: auto; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--color-bg-3); }
+.rmc-toggle button { color: var(--color-text-3); height: 26px; border-radius: 8px; }
+.rmc-toggle button.is-on { background: var(--color-bg-2); color: var(--color-text); box-shadow: var(--shadow-2); }
+.rmc-toggle button.is-on:last-child { color: var(--color-accent); }
+
+/* «Записи урока» */
+.rmc-clips { width: 320px; flex-shrink: 0; padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; align-self: flex-start; }
+.rmc-clips > header { display: flex; align-items: center; gap: 8px; padding: 0 4px 4px; }
+.rmc-clips > header strong { font-size: 14px; color: var(--color-text); }
+.rmc-clips > header small { margin-left: auto; font-size: 11px; color: var(--color-text-3); }
+.rmc-clips ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rmc-clips li {
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 4px; border-radius: 12px; background: var(--color-bg-3);
+  border: 1.5px solid transparent;
+}
+.rmc-clips li.is-over { border-color: var(--color-accent); }
+.rmc-clips li.is-drag { opacity: .5; }
+.rmc-clips li > button { margin-left: auto; width: 28px; height: 28px; border: none; border-radius: 9px; background: transparent; color: var(--color-text-3); cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rmc-grip { color: var(--color-text-3); cursor: grab; display: flex; flex-shrink: 0; }
+.rmc-grip.is-fixed { opacity: .3; cursor: default; }
+.rmc-clip-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--color-purple-soft); color: var(--color-accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rmc-clip-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; text-align: left; }
+.rmc-clip-text b { font-size: 12px; color: var(--color-text); white-space: nowrap; }
+.rmc-clip-text small { font-size: 11px; color: var(--color-text-3); white-space: nowrap; }
+.rmc-add {
+  display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 12px;
+  border: 1.5px dashed color-mix(in srgb, var(--color-accent) 60%, transparent); background: transparent;
+  color: var(--color-accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.rmc-add:disabled { cursor: progress; opacity: .7; }
+.rmc-add-menu { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 14px; background: var(--color-bg-3); }
+.rmc-add-menu > small { font-size: 11px; font-weight: 700; color: var(--color-text-3); padding: 2px 4px 4px; }
+.rmc-add-menu > button, .rmc-add-menu form {
+  display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 10px; border: none; background: transparent;
+  font: inherit; color: var(--color-text); cursor: pointer;
+}
+.rmc-add-menu input { flex: 1; min-width: 0; height: 32px; border: none; border-radius: 9px; padding: 0 10px; background: var(--color-bg-2); color: var(--color-text); font: inherit; font-size: 12px; }
+.rmc-add-menu .rmc-menu-close { justify-content: center; color: var(--color-text-3); font-size: 12px; font-weight: 700; }
+.rmc-hint, .rmc-error { margin: 0; padding: 0 4px; font-size: 11px; line-height: 1.45; color: var(--color-text-3); }
+.rmc-error { color: var(--color-red-text); }

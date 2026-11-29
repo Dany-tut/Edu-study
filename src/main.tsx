@@ -149,6 +149,8 @@ const StudentTrackStand = window.location.pathname.replace(/\/+$/, '') === '/stu
 const StudentWidgetStand = window.location.pathname.replace(/\/+$/, '') === '/student-widget-stand'
   ? lazy(() => import('./components/studentWidgetStand/StudentWidgetStand')) : null
 
+const RecordingMontageStand = import.meta.env.DEV && window.location.pathname.replace(/\/+$/, '') === '/recording-montage-stand'
+  ? lazy(() => import('./components/recordingMontageStand/RecordingMontageStand')) : null
 const LessonMontageStand = import.meta.env.DEV && window.location.pathname.replace(/\/+$/, '') === '/lesson-montage-stand'
   ? lazy(() => import('./components/lessonMontageStand/LessonMontageStand')) : null
 
@@ -188,7 +190,7 @@ if (!(window as Window & { __iskraUnsupported?: boolean }).__iskraUnsupported) c
       <Suspense fallback={null}><NativeTitleTooltips /></Suspense>
       {IS_IOS && <WindowSoftEdges />}
       <ErrorBoundary>
-        {ScratchStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><ScratchStand onExit={leaveScratchPreview} /></Suspense> : FeedbackTriageStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><FeedbackTriageStand /></Suspense> : LessonMontageStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><LessonMontageStand /></Suspense> : StudentWidgetStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><StudentWidgetStand /></Suspense> : StudentTrackStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><StudentTrackStand /></Suspense> : <MfaGate><App /></MfaGate>}
+        {ScratchStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><ScratchStand onExit={leaveScratchPreview} /></Suspense> : FeedbackTriageStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><FeedbackTriageStand /></Suspense> : LessonMontageStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><LessonMontageStand /></Suspense> : RecordingMontageStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><RecordingMontageStand /></Suspense> : StudentWidgetStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><StudentWidgetStand /></Suspense> : StudentTrackStand ? <Suspense fallback={<div role="status">Загружаем стенд Искры…</div>}><StudentTrackStand /></Suspense> : <MfaGate><App /></MfaGate>}
       </ErrorBoundary>
     </MotionConfig>
   </StrictMode>,

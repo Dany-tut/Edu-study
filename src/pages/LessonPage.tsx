@@ -6,6 +6,7 @@ import LessonTranscriptPanel from '../components/LessonTranscriptPanel'
 import { RecapSummary, SelfCheck } from '../components/LessonRecapBlocks'
 import MarqueeText from '../components/MarqueeText'
 import { playbackPlan } from '../lib/lessonMontage'
+import { editFor, mergePlan, playerClips } from '../lib/lessonEdit'
 import { useNow } from '../lib/useNow'
 import { textFadeStyle } from '../lib/textFades'
 import { homeworkNeedsVideo, homeworkTimeLocked } from '../lib/homeworkAccess'
@@ -999,7 +1000,11 @@ export default function LessonPage() {
   const workSubmitted = !!workAssessment?.hardStatus || (detail.homework?.hasHardLevel === false && !!workAssessment)
   const canSeek = !!detail.videoSource && ['file', 'youtube', 'rutube'].includes(detail.videoSource.kind)
   const seekTo = (sec: number) => { setVideoTime(sec); playerRef.current?.seekPaused(sec) }
-  const montagePlan = lesson.transcript && lesson.transcript.source === (lesson.videoUrl?.trim() || '') ? playbackPlan(lesson.transcript.montage) : undefined
+  // Паузы разбора + монтаж записи (подрезка, вырезки): ролики не перекодированы,
+  // плеер перепрыгивает вырезанное и сам переходит к следующему файлу склейки.
+  const lessonEdit = editFor(lesson)
+  const montagePlan = mergePlan(lesson.transcript && lesson.transcript.source === (lesson.videoUrl?.trim() || '') ? playbackPlan(lesson.transcript.montage) : undefined, lessonEdit)
+  const recordingClips = detail.videoSource?.kind === 'file' ? playerClips(lessonEdit) : undefined
 
   // ── Подсветка главы идёт за плеером ───────────────────────────────────────
   // Активна та глава, чьё начало последним осталось позади. Ученик может
@@ -1224,7 +1229,7 @@ export default function LessonPage() {
         <LessonRecordingView recordingKey={lesson.id} playerRef={playerRef} source={videoSource}
           title={tContent(lesson.title)} badge={videoBadge} durationLabel={detail.duration}
           timecodes={timecodes} watch={watch} onPersist={persistWatch} onTime={onPlayerTime}
-          videoTime={videoTime} videoDuration={videoDuration} montage={montagePlan}
+          videoTime={videoTime} videoDuration={videoDuration} montage={montagePlan} clips={recordingClips}
           progressFooter={<>
             {/* Стикер за просмотр — пока идёт новогодний сезон, даже без темы. */}
             <VideoStickerCard studentId={ownerStudentIdFor(lessonSubject)} lessonId={lesson.id}

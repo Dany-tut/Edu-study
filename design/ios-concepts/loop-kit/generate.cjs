@@ -103,6 +103,7 @@ put('Music',P('m12 24 1-19 17-3-1 23M13 11l16-2M12 24q-4-5-8 0-3 8 5 5zM29 25q-4
 put('Captions Subtitles',P('m3 5 27-2-1 25-26 1zM7 20l6-1M18 19h7M7 25l17-2')+O('m9 11 4-1'));
 put('Tv',screen+P('m10 1 6 3 6-4'));put('Monitor',screen);
 put('Clapperboard',P('m2 7 27-5 2 7-28 6zM4 15l25-5-1 19-24 1zM9 6l5 6M19 4l6 6')+O('m10 23 10-1'));
+put('Scissors',P('M9 10q-6-2-6 3t6 3q5-1 3-5-1-2-3-1zM9 22q-6 0-5 4t6 2q4-2 2-5-1-1-3-1zM12 12q8 4 17 13M12 21q8-5 17-15')+O('m26 8 3-2'));
 put('ListVideo',G(play,'translate(1 1) scale(.55)')+P('m20 5 9-1M20 11l9-1M3 24l26-2M3 30l20-1'));
 // Editor.
 put('FileText',doc+lines+O('m10 15 5-1'));put('FileCode2',doc+P('m13 14-5 5 5 5M21 13l4 5-5 5')+O('m17 13-2 11'));

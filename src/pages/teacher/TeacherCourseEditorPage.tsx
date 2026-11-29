@@ -176,6 +176,11 @@ import type { RecapPublished } from '../../lib/lessonRecap'
 import '../../components/teacher/lessonRecapPanel.css'
 import { termsSubject } from '../../lib/transcriptTerms'
 import { readTranscript, transcriptTime, type LessonTranscript } from '../../lib/localTranscription'
+import { readEdit, editFor, mergePlan, playerClips, clipOffsets, initialEdit, appendClip, addCut, moveClip, removeClip, type LessonEdit } from '../../lib/lessonEdit'
+import { MontageStrip, RecordingClipsCard, RecordingSteps, clipsKey, fmtTime, probeDuration, type RecordingStep } from '../../components/teacher/RecordingMontage'
+import { useIpadScreenActions } from '../../store/ipadRailActionsStore'
+import { PLATFORM } from '../../lib/platform'
+import { Plus as PlusIcon, Scissors } from '../../components/icons/appIcons'
 import { playbackPlan, type LessonStatsSummary } from '../../lib/lessonMontage'
 import { lessonNumberShift } from '../../lib/lessonNumber'
 
@@ -183,6 +188,8 @@ export interface CELesson {
   transcript?: LessonTranscript
   /** Только в копии для записи: держать прежнюю расшифровку, даже если видео сменилось (lib/lessonHeldFiles). */
   keepTranscript?: boolean
+  /** Монтаж записи до разбора: файлы подряд, подрезка, вырезки (lessons.content.edit). */
+  edit?: LessonEdit
   id: string
   /** Authoritative lesson reference; copied courses may use a random short_id. */
   persistedShortId?: string
@@ -1861,7 +1868,8 @@ export function TimecodeRail({
 /** План монтажа сохранённой расшифровки — только если она от этой же записи. */
 function montagePlan(lesson: CELesson) {
   const transcript = lesson.transcript
-  return transcript && transcript.source === (lesson.videoUrl?.trim() || '') ? playbackPlan(transcript.montage) : undefined
+  // Паузы разбора + монтаж записи (подрезка, вырезки) — как у ученика.
+  return mergePlan(transcript && transcript.source === (lesson.videoUrl?.trim() || '') ? playbackPlan(transcript.montage) : undefined, editFor(lesson))
 }
 
 export function CenterRecording({
@@ -1975,6 +1983,76 @@ export function CenterRecording({
   const [total, setTotal] = useState(0)
   const codes = useMemo(() => lesson.timecodes ?? [], [lesson.timecodes])
 
+  // ── Монтаж записи: шаг перед разбором (концепт стр. 34, вариант A) ────────
+  // Склейка, подрезка и вырезки — правило плеера в lessons.content.edit.
+  const savedEdit = editFor(lesson)
+  const [probed, setProbed] = useState(0)
+  useEffect(() => {
+    // Длина записи нужна шкале до запуска плеера: метаданные файла, без скачивания.
+    if (savedEdit || !source || source.kind !== 'file') return
+    let alive = true
+    probeDuration(source.url).then(d => { if (alive) setProbed(d) }, () => {})
+    return () => { alive = false }
+  }, [source, savedEdit])
+  const editBase = probed || total
+  const edit = savedEdit ?? (lesson.videoUrl && editBase > 0 ? initialEdit(lesson.videoUrl, editBase) : undefined)
+  const montageReady = !!lesson.videoUrl && !!source && ['file', 'youtube', 'rutube'].includes(source.kind)
+  const [step, setStep] = useState<RecordingStep>(() => lesson.transcript || lesson.timecodes?.length ? 'review' : 'montage')
+  const onMontage = montageReady && step === 'montage'
+  const [asStudent, setAsStudent] = useState(false)
+  const [sel, setSel] = useState<[number, number] | null>(null)
+  const [history, setHistory] = useState<(LessonEdit | undefined)[]>([])
+  const [clipMenu, setClipMenu] = useState(false)
+  const [clipBusy, setClipBusy] = useState('')
+  const [clipError, setClipError] = useState('')
+  const firstClips = useRef(clipsKey(savedEdit))
+  const clipsChanged = clipsKey(savedEdit) !== firstClips.current
+  const updateEdit = (next: LessonEdit) => {
+    setHistory(h => [...h.slice(-49), lesson.edit])
+    onUpdate({ ...latestLesson.current, edit: next })
+  }
+  const undoEdit = () => {
+    const prev = history[history.length - 1]
+    setHistory(h => h.slice(0, -1))
+    const { edit: _drop, ...rest } = latestLesson.current
+    onUpdate(prev ? { ...rest, edit: prev } : { ...rest, edit: { clips: [(latestLesson.current.edit ?? edit)!.clips[0]] } })
+  }
+  const canGlue = linkSource?.kind === 'file' && !localFile
+  async function addClipFile(file: File) {
+    if (!edit) return
+    if (!canGlue) { setClipError('Склеивать можно, когда основная запись — файл (R2 или .mp4).'); return }
+    setClipError(''); setClipBusy('Загружаем файл…')
+    try {
+      const duration = await probeDuration(file)
+      const uploaded = await uploadLessonFileToR2(file)
+      if (!active.current) return
+      if (!uploaded.url) throw new Error()
+      updateEdit(appendClip(latestLesson.current.edit ?? edit, uploaded.url, duration))
+    } catch { if (active.current) setClipError('Не удалось добавить файл. Попробуйте ещё раз.') }
+    finally { if (active.current) setClipBusy('') }
+  }
+  async function addClipLink(url: string) {
+    if (!edit) return
+    if (!canGlue) { setClipError('Склеивать можно, когда основная запись — файл (R2 или .mp4).'); return }
+    if (parseVideoSource(url)?.kind !== 'file') { setClipError('Склеить можно только файл записи (R2 или ссылка на .mp4). Запись с Диска или YouTube загрузите файлом.'); return }
+    setClipError(''); setClipBusy('Читаем длину записи…')
+    try {
+      const duration = await probeDuration(url)
+      if (!active.current) return
+      updateEdit(appendClip(latestLesson.current.edit ?? edit, url, duration)); setClipMenu(false)
+    } catch { if (active.current) setClipError('Файл по ссылке не открылся. Проверьте, что он доступен по ссылке.') }
+    finally { if (active.current) setClipBusy('') }
+  }
+  // Разбор склеенной записи: модуль берёт файлы по одному, время — на общей шкале.
+  const transcriptionParts = canGlue && savedEdit && savedEdit.clips.length > 1
+    ? savedEdit.clips.map((c, i) => ({ url: c.url, offset: clipOffsets(savedEdit)[i], duration: c.duration })) : undefined
+  const cutSelection = () => { if (edit && sel) { updateEdit(addCut(edit, sel[0], sel[1])); setSel(null) } }
+  useIpadScreenActions(PLATFORM === 'ipad' && onMontage && edit ? [
+    { id: 'add', icon: PlusIcon, label: 'Добавить запись', onClick: () => setClipMenu(true), disabled: !canGlue },
+    { id: 'cut', icon: Scissors, label: sel ? `Вырезать ${fmtTime(sel[1] - sel[0])}` : 'Вырезать', pressed: !!sel, disabled: !sel, onClick: cutSelection },
+    { id: 'preview', icon: Eye, label: 'Как будет', pressed: asStudent, onClick: () => setAsStudent(p => !p) },
+  ] : null)
+
   const fileInput = useRef<HTMLInputElement>(null)
   const active = useRef(true)
   const [uploading, setUploading] = useState(false)
@@ -2024,7 +2102,8 @@ export function CenterRecording({
     {source ? <LessonRecordingPreview key={JSON.stringify([lesson.id, source])}
       recordingKey={lesson.id} source={source} title={tc(lesson.title)}
       badge={getSubject(subject) ? <><SubjectMark subject={subject} size={14} />{ICON_GAP}{t(getSubject(subject)!.name)}</> : undefined}
-      timecodes={chapters?.codes ?? rail?.draft.timecodes ?? codes} montage={montagePlan(lesson)} />
+      timecodes={chapters?.codes ?? rail?.draft.timecodes ?? codes} montage={montagePlan(lesson)}
+      clips={source.kind === 'file' && !localFile ? playerClips(editFor(lesson)) : undefined} />
       : <p role="status">{t('Запись урока пока недоступна')}</p>}
   </ScrollFade>
   const timecodePanel = <TimecodeRail rail={rail} chapters={chapters} transcriptionAction={transcriptionAction}
@@ -2107,6 +2186,8 @@ export function CenterRecording({
     const diskOnly = !!disk && source?.kind === 'iframe'
     return (
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '18px 16px 22px 16px' }}>
+        {montageReady && !diskOnly && <RecordingSteps step={step} onStep={value => { setStep(value); setSel(null); setAsStudent(false) }} edit={edit}
+          chapters={(chapters?.codes ?? rail?.draft.timecodes ?? codes).length} onNext={() => { setStep('review'); setSel(null); setAsStudent(false) }} />}
         {diskOnly && linkRow}
         {diskOnly ? (
           // Диск, который не встраивается в iframe (Яндекс, Dropbox, OneDrive,
@@ -2156,6 +2237,8 @@ export function CenterRecording({
                   initialWatch={startWatch}
                   onPersist={() => {}}
                   onTime={(s, d) => { setAt(s); setTotal(d) }}
+                  clips={canGlue ? playerClips(savedEdit) : undefined}
+                  montage={onMontage && asStudent ? montagePlan(lesson) : undefined}
                 />
                 {/* У Диска нет внешнего API: если файл не расшарен, его страница
                     /preview сама покажет «Нет доступа» внутри iframe, и перехватить
@@ -2191,8 +2274,21 @@ export function CenterRecording({
             {rail && (linesSlot ? createPortal(<RecordingLines rail={rail} fill at={at} onSeek={canSeek ? seconds => playerRef.current?.playFrom(seconds) : undefined}/>, linesSlot) : <RecordingLines rail={rail} at={at} onSeek={canSeek ? seconds => playerRef.current?.playFrom(seconds) : undefined}/>)}
           </div>
 
-          {timecodePanel}
+          {onMontage && (edit
+            ? <RecordingClipsCard edit={edit} busy={clipBusy} menu={clipMenu} onMenu={open => { setClipMenu(open); setClipError('') }}
+              error={clipError || (clipsChanged && lesson.transcript ? 'Записи изменились после разбора — запустите расшифровку заново, чтобы текст и паузы легли на новую шкалу.' : !canGlue ? 'Подрезать и вырезать можно и здесь. Склеить несколько записей — когда основная запись лежит файлом (R2 или .mp4).' : '')}
+              onMove={(from, to) => updateEdit(moveClip(edit, from, to))} onRemove={index => updateEdit(removeClip(edit, index))}
+              onAddFile={file => void addClipFile(file)} onAddLink={url => void addClipLink(url)} />
+            : <div className="rmc-clips"><p className="rmc-hint">Запустите запись — появится шкала монтажа.</p></div>)}
+          {/* Таймкоды остаются смонтированными и на шаге «Монтаж»: внутри живёт расшифровка. */}
+          <div style={{ display: onMontage ? 'none' : 'contents' }}>{timecodePanel}</div>
         </div>
+        {onMontage && edit && <div style={{ marginTop: 14 }}>
+          <MontageStrip edit={edit} at={at} preview={asStudent} onPreview={setAsStudent} sel={sel} onSel={setSel}
+            onChange={updateEdit} canUndo={history.length > 0} onUndo={undoEdit}
+            onSeek={seconds => playerRef.current?.seekPaused(seconds)} onPlay={seconds => playerRef.current?.playFrom(seconds)}
+            onAdd={() => { if (canGlue) setClipMenu(true); else setClipError('Склеивать можно, когда основная запись — файл (R2 или .mp4).') }} />
+        </div>}
         </ScrollFade>
         )}
       </div>
@@ -2239,7 +2335,7 @@ export function CenterRecording({
 
   return (
     <div className="recording-workspace" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', paddingBottom: RECORDING_BLEED }}>
-      {loading || !transcription || (linkMode && !lesson.videoUrl && !localFile) ? content(null) : <TranscriptionAction key={JSON.stringify([owner, lesson.id, lesson.videoUrl, localFile?.name, localFile?.size, localFile?.lastModified])} trend={trend} subject={termsSubject(subject)} lessonTitle={lesson.title} courseTitle={courseTitle} lessonText={[lesson.description, lesson.theory, ...(lesson.timecodes ?? []).map(c => c.label)].filter(Boolean).join('\n')} owner={owner} lessonKey={JSON.stringify([courseKey,lesson.id])} source={lesson.videoUrl ?? ''} file={lesson.videoUrl ? null : localFile} localFile={lesson.videoUrl ? localFile : null} published={published}
+      {loading || !transcription || (linkMode && !lesson.videoUrl && !localFile) ? content(null) : <TranscriptionAction key={JSON.stringify([owner, lesson.id, lesson.videoUrl, localFile?.name, localFile?.size, localFile?.lastModified])} trend={trend} subject={termsSubject(subject)} lessonTitle={lesson.title} courseTitle={courseTitle} lessonText={[lesson.description, lesson.theory, ...(lesson.timecodes ?? []).map(c => c.label)].filter(Boolean).join('\n')} owner={owner} lessonKey={JSON.stringify([courseKey,lesson.id])} source={lesson.videoUrl ?? ''} parts={transcriptionParts} file={lesson.videoUrl ? null : localFile} localFile={lesson.videoUrl ? localFile : null} published={published}
         existing={lesson.transcript && lesson.transcript.source === (lesson.videoUrl?.trim() || '') ? { transcript: lesson.transcript, timecodes: codes } : undefined}
         recap={recapControl} recapSignal={recapSignal}
         chapterVariants={lesson.chapterVariants} existingChapters={codes}
@@ -2263,6 +2359,7 @@ const HELD_PART_TITLE: Record<HeldPart, string> = {
   'content.selfCheck': '«Проверь себя» убрано только в редакторе.',
   'content.cardSetId': 'Карточки к уроку убраны только в редакторе.',
   'content.cardGroupId': 'Группа карточек убрана только в редакторе.',
+  'content.edit': 'Монтаж записи убран только в редакторе.',
 }
 
 const FILE_CARDS: Array<{ slot: FileSlot; Icon: React.ElementType; label: string; multiple?: boolean }> = [
@@ -6279,6 +6376,7 @@ function mergeCourseHeavy(c: CourseEdData, rows: any[]): CourseEdData {
             return {
               ...l,
               transcript: l.transcript ?? readTranscript(row.content?.transcript),
+              edit: l.edit ?? readEdit(row.content?.edit),
               theory: l.theory ?? (theory.theory || undefined),
               theoryImages: l.theoryImages ?? theory.images,
               recapParagraphs: l.recapParagraphs ?? (recapParas.length ? recapParas : undefined),

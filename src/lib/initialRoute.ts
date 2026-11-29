@@ -13,7 +13,7 @@ export function initialRouteTarget(location: { pathname: string; search: string;
   if (route === '/auth/yandex' || route === '/auth/vk') return pathname === route ? null : `${route}${search}${hash}`
   if (development && route === '/journal-stand') return hash ? null : `${pathname}${search}#/teacher/gradebook`
   // DEV-стенд монтажа записи живёт вне хеш-маршрутов, как стенды виджетов.
-  if (development && route === '/lesson-montage-stand') return null
+  if (development && (route === '/lesson-montage-stand' || route === '/recording-montage-stand')) return null
   if (!route || ['/index.html', '/student-track-stand', '/student-widget-stand'].includes(route)) return null
   const rest = hash.replace(/^#\/?/, '')
   return `/${search}#${route}${rest ? '/' + rest : ''}`

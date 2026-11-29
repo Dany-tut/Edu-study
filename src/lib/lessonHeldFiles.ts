@@ -84,8 +84,8 @@ export function approvedFileClears(confirmedRows: readonly Row[], edited: readon
 // при смене видео — её держим флагом keepTranscript; ученику она не видна, пока
 // ссылка не совпадает с видео урока (LessonPage).
 
-export type HeldPart = 'timecodes' | 'test_tasks' | 'content.paragraphs' | 'content.transcript' | 'content.selfCheck' | 'content.cardSetId' | 'content.cardGroupId'
-export const HELD_PARTS: readonly HeldPart[] = ['timecodes', 'test_tasks', 'content.paragraphs', 'content.transcript', 'content.selfCheck', 'content.cardSetId', 'content.cardGroupId']
+export type HeldPart = 'timecodes' | 'test_tasks' | 'content.paragraphs' | 'content.transcript' | 'content.selfCheck' | 'content.cardSetId' | 'content.cardGroupId' | 'content.edit'
+export const HELD_PARTS: readonly HeldPart[] = ['timecodes', 'test_tasks', 'content.paragraphs', 'content.transcript', 'content.selfCheck', 'content.cardSetId', 'content.cardGroupId', 'content.edit']
 
 export const partClearPair = (shortId: string, part: HeldPart) => `${shortId}:${part}`
 
@@ -117,6 +117,8 @@ export function restoreLessonPart(lesson: CELesson, part: HeldPart, confirmedRow
     case 'content.selfCheck': return { ...lesson, selfCheck: value as CELesson['selfCheck'] }
     case 'content.cardSetId': return { ...lesson, recapCardSetId: value as string }
     case 'content.cardGroupId': return { ...lesson, recapCardGroupId: value as string }
+    // Монтаж записи (склейка, подрезка, вырезки) — правило плеера ученика.
+    case 'content.edit': return { ...lesson, edit: value as CELesson['edit'] }
     case 'content.paragraphs': {
       const all = Array.isArray(value) ? value as LessonParagraph[] : []
       const theory = paragraphsToTheory(all.filter(p => p?.origin !== 'recap'))
