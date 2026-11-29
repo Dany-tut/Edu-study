@@ -1,0 +1,56 @@
+{
+  "status": "PASS",
+  "base": "23f3ddc7fe21b0d08b2a94e0fdf3d5694d954f0d",
+  "runtimeFiles": {
+    "src/components/teacher/BlockInsertMenu.tsx": "83490c7d45f14700304e450f2d8d4d71137d244d24cd95aae8fd1641f4b393b1",
+    "src/components/teacher/blockInsertMenu.css": "26f203452338f491a8d37176a3b7c73775f71b74bd91ceffed78693aba7bb616",
+    "src/components/teacher/BlockExamplePreview.tsx": "5f2309673342925a57712ae567c4f09b009ca6ebc7ea867be01351ab859f5763",
+    "src/components/teacher/BlockExampleModel.tsx": "5d5c278e7edb95b9e5f89c1d2b355ed4e6a425777a54a59b4fb4fb719d0996c3"
+  },
+  "componentScenarios": {
+    "webkit": 14,
+    "chromium": 14
+  },
+  "motionFrames": 603,
+  "cycle": [
+    {
+      "theme": "light",
+      "reducedMotion": "no-preference",
+      "samples": 51,
+      "oneTimer": true,
+      "frames": 193,
+      "status": "PASS"
+    },
+    {
+      "theme": "dark",
+      "reducedMotion": "no-preference",
+      "samples": 51,
+      "oneTimer": true,
+      "frames": 185,
+      "status": "PASS"
+    },
+    {
+      "theme": "dark",
+      "reducedMotion": "reduce",
+      "samples": 51,
+      "oneTimer": true,
+      "frames": 186,
+      "status": "PASS"
+    }
+  ],
+  "legacyBoundaryCases": 10,
+  "coreScenarios": 5,
+  "roundTrip": {
+    "lessons": 412,
+    "exact": 4978,
+    "semantic": 1628,
+    "templates": 15,
+    "bad": 0
+  },
+  "check:ui": "PASS",
+  "syntax": "PASS",
+  "limits": [
+    "Actual components only; not authenticated full UI/save/device acceptance",
+    "Animated origin integration belongs to editor-hint and shared build QA"
+  ]
+}

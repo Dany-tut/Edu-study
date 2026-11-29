@@ -1,33 +1,36 @@
-.bim { position:fixed; width:min(360px,calc(100vw - 24px)); box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:16px; border-radius:22px; background:var(--color-bg-card); border:1px solid var(--color-border-medium); box-shadow:var(--shadow-2); color:var(--color-text); animation:bim-in .14s ease-out; }
+.bim { position:fixed; box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:20px; border-radius:22px; background:var(--color-bg-card); border:1px solid var(--color-border-medium); box-shadow:var(--shadow-2); color:var(--color-text); animation:bim-in .14s ease-out; }
 .bim-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:17px; }
 .bim-close { width:28px; height:28px; display:grid; place-items:center; border:0; border-radius:8px; color:var(--color-text-3); background:var(--color-bg-3); cursor:pointer; flex-shrink:0; }
 .bim-groups { display:flex; gap:4px; flex-wrap:wrap; }
 .bim-groups button { border:0; border-radius:999px; background:transparent; color:var(--color-text-3); font:inherit; font-size:12px; padding:7px 9px; cursor:pointer; }
 .bim-groups button[aria-pressed=true] { color:var(--color-purple-text); background:var(--color-purple-soft); }
-.bim-options { display:flex; flex-direction:column; gap:12px; }
-.bim-group { display:flex; flex-direction:column; gap:3px; }
-.bim-group-label { padding:0 12px 3px; font-size:11px; font-weight:700; color:var(--color-text-3); }
-.bim-option { display:flex; align-items:center; gap:12px; width:100%; padding:10px 12px; text-align:left; border:0; border-radius:12px; background:transparent; color:var(--color-text); cursor:pointer; font:inherit; }
-.bim-icon { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; flex-shrink:0; background:var(--color-bg-3); color:var(--color-purple-text); }
+.bim-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-content:start; gap:12px; padding:3px; }
+.bim-card { min-width:0; position:relative; display:flex; flex-direction:column; gap:10px; padding:10px; border:1px solid var(--color-border-medium); border-radius:15px; background:var(--color-bg-card); }
+.bim-card-preview { height:124px; padding:10px; box-sizing:border-box; border-radius:5px; background:var(--color-bg-2); pointer-events:none; min-width:0; }
+.bim-option { display:block; width:100%; padding:0 2px 2px; text-align:left; border:0; background:transparent; color:var(--color-text); cursor:pointer; font:inherit; }
+.bim-option::after { content:''; position:absolute; inset:0; border-radius:14px; }
+.bim-option:focus-visible { outline:none; }
+.bim-option:focus-visible::after { outline:2px solid var(--color-accent); outline-offset:1px; }
 .bim-copy { min-width:0; display:grid; gap:3px; }
-.bim-copy strong { font-size:13px; font-weight:650; }
-.bim-copy small,.bim-empty { font-size:12px; color:var(--color-text-3); }
-.bim-preview { position:absolute; top:0; width:300px; padding:16px; box-sizing:border-box; border-radius:22px; background:var(--color-bg-card); border:1px solid var(--color-border-medium); box-shadow:var(--shadow-2); display:flex; flex-direction:column; gap:16px; }
-.bim-preview[data-side=right] { left:calc(100% + 10px); }
-.bim-preview[data-side=left] { right:calc(100% + 10px); }
-.bim-preview > span { display:block; flex-shrink:0; font-size:11px; color:var(--color-text-3); }
-.bim-option:focus-visible,.bim-close:focus-visible,.bim-groups button:focus-visible { outline:2px solid var(--color-accent); outline-offset:-2px; }
-@media(hover:hover) and (pointer:fine) { .bim-option:hover,.bim-option:focus-visible { background:var(--color-bg-3); } .bim-close:hover { color:var(--color-text); } }
-@keyframes bim-in { from { opacity:0; } to { opacity:1; } }
-@media(prefers-reduced-motion:reduce) { .bim,.bim-preview { animation:none; } }
-
+.bim-copy strong { min-height:34px; font-size:13px; font-weight:650; line-height:17px; }
+.bim-copy small { min-height:32px; font-size:12px; line-height:16px; color:var(--color-text-3); }
+.bim-empty { grid-column:1/-1; margin:0; min-height:160px; display:grid; place-items:center; font-size:12px; color:var(--color-text-3); }
+.bim-close:focus-visible,.bim-groups button:focus-visible { outline:2px solid var(--color-accent); outline-offset:-2px; }
 .bim > .bim-heading,.bim > .bim-groups,.bim > .ff { flex-shrink:0; }
-.bim-preview[data-side=inline] { position:relative; width:100%; flex-shrink:0; padding:12px; border-radius:14px; box-shadow:none; }
 .bim-example { font-size:13px; display:flex; flex-direction:column; gap:12px; overflow-wrap:anywhere; }
 .bim-example figure { margin:0; }
-.bim-example img { display:block; width:100%; height:210px; object-fit:contain; border-radius:12px; background:white; }
 .bim-example figcaption { margin-top:8px; font-size:12px; color:var(--color-text-3); }
 .bim-example-subject { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:var(--color-text-3); }
 .bim-example-content { display:flex; flex-direction:column; gap:12px; animation:bim-example-change .3s ease-out; }
+.bim-example[data-compact] { gap:8px; font-size:11px; height:100%; }
+.bim-example[data-compact] .bim-example-subject { font-size:10px; line-height:13px; }
+.bim-example[data-compact] .bim-example-content { flex:1; min-height:0; overflow:hidden; display:block; }
+.bim-example[data-compact] .bim-example-content[data-overflow=true] { mask-image:linear-gradient(to bottom,#000 68%,transparent); }
+.bim-example[data-compact] .bim-example-content > * + * { margin-top:8px; }
+.bim-example[data-compact] figcaption { display:none; }
+@media(hover:hover) and (pointer:fine) { .bim-card:hover { border-color:var(--color-accent); } .bim-close:hover { color:var(--color-text); } }
+@media(max-width:700px) { .bim { padding:16px; } .bim-options { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } }
+@media(max-width:430px) { .bim-options { grid-template-columns:minmax(0,1fr); } }
+@keyframes bim-in { from { opacity:0; } to { opacity:1; } }
 @keyframes bim-example-change { from { opacity:.35; filter:blur(3px); } to { opacity:1; filter:blur(0); } }
-@media(prefers-reduced-motion:reduce) { .bim-example-content { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .bim,.bim-example-content { animation:none; } }

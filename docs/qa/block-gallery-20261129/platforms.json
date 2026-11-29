@@ -1,0 +1,72 @@
+[
+  {
+    "device": "iphone",
+    "theme": "light",
+    "platform": "iphone",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  },
+  {
+    "device": "iphone",
+    "theme": "dark",
+    "platform": "iphone",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  },
+  {
+    "device": "iphone-small",
+    "theme": "light",
+    "platform": "iphone",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  },
+  {
+    "device": "iphone-small",
+    "theme": "dark",
+    "platform": "iphone",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  },
+  {
+    "device": "ipad",
+    "theme": "light",
+    "platform": "ipad",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  },
+  {
+    "device": "ipad",
+    "theme": "dark",
+    "platform": "ipad",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  },
+  {
+    "device": "ipad-landscape",
+    "theme": "light",
+    "platform": "ipad",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  },
+  {
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "platform": "ipad",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  },
+  {
+    "device": "android",
+    "theme": "light",
+    "platform": "android",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  },
+  {
+    "device": "android",
+    "theme": "dark",
+    "platform": "android",
+    "status": "PASS",
+    "scope": "Legacy menu selection retained; no new gallery. Not physical/device/viewport acceptance."
+  }
+]

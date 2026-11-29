@@ -3,7 +3,7 @@ import type { ModelSpec } from '../../lib/models3d/spec'
 import type { ModelViewer } from '../../lib/models3d/viewer'
 
 /** Preview-only geometry; uses the student viewer without adding insertion/registry IDs. */
-export default function BlockExampleModel({ shape }: { shape: 'cube' | 'tetrahedron' }) {
+export default function BlockExampleModel({ shape, height = 210 }: { shape: 'cube' | 'tetrahedron'; height?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function BlockExampleModel({ shape }: { shape: 'cube' | 'tetrahed
     }).catch(() => { if (alive) setFailed(true) })
     return () => { alive = false; viewer?.dispose() }
   }, [shape])
-  return <div style={{ height: 210, borderRadius: 12, background: 'var(--m3d-scene, #EEEDF6)', position: 'relative' }}>
+  return <div style={{ height, borderRadius: 12, background: 'var(--m3d-scene, #EEEDF6)', position: 'relative' }}>
     <canvas ref={canvas} style={{ display: 'block', width: '100%', height: '100%' }} />
     {failed && <span style={{ position: 'absolute', inset: 16 }}>3D-превью недоступно</span>}
   </div>

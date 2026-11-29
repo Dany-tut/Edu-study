@@ -1,0 +1,26 @@
+[
+  {
+    "theme": "light",
+    "reducedMotion": "no-preference",
+    "samples": 51,
+    "oneTimer": true,
+    "frames": 193,
+    "status": "PASS"
+  },
+  {
+    "theme": "dark",
+    "reducedMotion": "no-preference",
+    "samples": 51,
+    "oneTimer": true,
+    "frames": 185,
+    "status": "PASS"
+  },
+  {
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "samples": 51,
+    "oneTimer": true,
+    "frames": 186,
+    "status": "PASS"
+  }
+]

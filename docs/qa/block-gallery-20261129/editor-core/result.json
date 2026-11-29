@@ -1,0 +1,27 @@
+[
+  {
+    "name": "opening existing paragraphs, questions, formulas, image and model writes nothing",
+    "status": "PASS",
+    "ms": 2859
+  },
+  {
+    "name": "insert a block preserves all existing text and media; undo restores the exact source",
+    "status": "PASS",
+    "ms": 1533
+  },
+  {
+    "name": "empty state quick paragraph, steps, formula, picture and all media menu entries",
+    "status": "PASS",
+    "ms": 4310
+  },
+  {
+    "name": "formatting bold, italic, marker and link changes only the selected text",
+    "status": "PASS",
+    "ms": 1817
+  },
+  {
+    "name": "3D media selection preserves an empty lesson and the insert index",
+    "status": "PASS",
+    "ms": 1333
+  }
+]

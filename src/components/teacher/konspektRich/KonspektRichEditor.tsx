@@ -371,8 +371,9 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   const srcMap = useRef(new WeakMap<PMNode, string>())
   const pushed = useRef(theory)
   const onTheoryRef = useRef(onTheory); onTheoryRef.current = onTheory
-  const [menu, setMenu] = useState<{ left: number; top: number } | null>(null)
+  const [menu, setMenu] = useState<{ left: number; top: number; origin?: { left: number; top: number; width: number; height: number } } | null>(null)
   const menuTrigger = useRef<HTMLButtonElement | null>(null)
+  const insertIcon = useRef<HTMLSpanElement | null>(null)
   const [linkDraft, setLinkDraft] = useState<string | null>(null)
   const desktop = PLATFORM === 'pc'
   const [empty, setEmpty] = useState(!theory.trim())
@@ -380,6 +381,23 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   const [help, setHelp] = useState(false)
   const revealAfterInsert = useRef(false)
   const welcome = desktop && empty && !writing
+
+  useLayoutEffect(() => {
+    if (!desktop || !menu?.origin || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const panel = document.querySelector<HTMLElement>('.bim')
+    if (!panel) return
+    const r = panel.getBoundingClientRect()
+    const from = menu.origin
+    // Translate the clipped square too: viewport clamping may place the panel above its trigger.
+    const start = `inset(0px ${r.width - from.width}px ${r.height - from.height}px 0px round 7px)`
+    const animation = panel.animate([
+      { clipPath: start, transform: `translate(${from.left - r.left}px, ${from.top - r.top}px)` },
+      { clipPath: 'inset(0px round 18px)', transform: 'translate(0px, 0px)' },
+    ], {
+      duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)',
+    })
+    return () => animation.cancel()
+  }, [desktop, menu])
 
   const remember = (ed: Editor, text: string) => {
     const chunks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
@@ -409,24 +427,56 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
                 state.doc.descendants((node, pos) => {
                   if (node.type.name !== 'kText' || node.content.size) return
                   widgets.push(Decoration.widget(pos + 1, view => {
+                    const row = document.createElement('span')
+                    row.className = 'kx-inline-insert'
+                    row.contentEditable = 'false'
                     const button = document.createElement('button')
                     button.type = 'button'
                     button.className = 'kx-inline-add'
-                    button.contentEditable = 'false'
                     button.setAttribute('aria-label', t('Добавить блок'))
-                    button.title = t('Добавить блок')
-                    button.textContent = '+'
-                    button.addEventListener('mousedown', event => event.preventDefault())
-                    button.addEventListener('click', event => {
-                      event.preventDefault()
+                    button.setAttribute('aria-haspopup', 'dialog')
+                    const icon = document.createElement('span')
+                    icon.className = 'kx-inline-icon'
+                    let destroyed = false
+                    const paintIcon = () => {
+                      const svg = insertIcon.current?.querySelector('svg')
+                      if (!destroyed && svg && !icon.firstChild) icon.append(svg.cloneNode(true))
+                    }
+                    paintIcon()
+                    if (!icon.firstChild) queueMicrotask(paintIcon)
+                    button.append(icon)
+                    const hint = document.createElement('span')
+                    hint.className = 'kx-inline-hint'
+                    hint.textContent = t('или нажмите /')
+                    row.append(button, hint)
+                    let timer: ReturnType<typeof setTimeout> | undefined
+                    let held = false
+                    const cancel = () => { clearTimeout(timer); timer = undefined }
+                    const open = () => {
+                      cancel()
+                      if (!button.isConnected) return
                       const r = button.getBoundingClientRect()
-                      const current = view.posAtDOM(button.parentNode!, 0)
+                      const current = view.posAtDOM(row.parentNode!, 0)
                       view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(current))))
                       menuTrigger.current = button
-                      setMenu({ left: r.left, top: r.bottom + 6 })
+                      setMenu({ left: r.left, top: r.bottom + 6, origin: { left: r.left, top: r.top, width: r.width, height: r.height } })
+                    }
+                    button.addEventListener('mousedown', event => event.preventDefault())
+                    button.addEventListener('pointerdown', event => {
+                      if (event.button !== 0) return
+                      cancel(); held = false
+                      timer = setTimeout(() => { held = true; open() }, 1200)
                     })
-                    return button
-                  }, { side: -1, stopEvent: () => true }))
+                    for (const event of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(event, cancel)
+                    window.addEventListener('blur', cancel)
+                    button.addEventListener('click', event => {
+                      event.preventDefault()
+                      if (held) { held = false; return }
+                      open()
+                    })
+                    row.addEventListener('kx-destroy', () => { destroyed = true; cancel(); window.removeEventListener('blur', cancel) }, { once: true })
+                    return row
+                  }, { key: `empty-block-insert-${pos}`, side: -1, stopEvent: () => true, destroy: dom => dom.dispatchEvent(new Event('kx-destroy')) }))
                 })
                 return DecorationSet.create(state.doc, widgets)
               },
@@ -453,7 +503,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
     ],
     content: theoryToDoc(theory) as never,
     editorProps: {
-      attributes: { class: 'kx-editor konspekt-col-like', spellcheck: 'true' },
+      attributes: { class: 'kx-editor konspekt-col-like', spellcheck: 'true', ...(desktop ? { writingsuggestions: 'false' } : {}) },
       handleKeyDown: (view, event) => {
         if (event.key === '/' && view.state.selection.empty && view.state.selection.$from.parent.content.size === 0) {
           menuTrigger.current = null
@@ -587,6 +637,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
             <button type="button" data-hover="layer" onClick={event => { menuTrigger.current = event.currentTarget; const r = event.currentTarget.getBoundingClientRect(); setMenu({ left: r.left, top: r.bottom + 6 }) }}>{t('Ещё')}</button>
           </div>
         </div>}
+        <span hidden aria-hidden="true" ref={insertIcon}><Plus size={16} aria-hidden="true" /></span>
         <div hidden={welcome}><EditorContent editor={editor} /></div>
         {(!desktop || !empty || writing) && <div className="kx-add">
           <button type="button" data-hover="layer" onClick={e => { menuTrigger.current = e.currentTarget; const r = e.currentTarget.getBoundingClientRect(); setMenu(m => m ? null : { left: r.left, top: r.bottom + 6 }) }}>
