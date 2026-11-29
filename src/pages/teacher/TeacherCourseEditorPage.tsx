@@ -1,3 +1,4 @@
+import { useIsDesktop } from '../../lib/useIsDesktop'
 import CodeHomeworkPreview from '../../components/teacher/CodeHomeworkPreview'
 import OpticalText from '../../components/OpticalText'
 import '../../components/teacher/courseTitleOptical.css'
@@ -2920,6 +2921,7 @@ function CenterLesson({
   onClearHeldFiles?: () => void
 }) {
   const t = useT()
+  const isDesktop = useIsDesktop()
   const refWorkbook = useRef<HTMLInputElement>(null)
   const refNotebook = useRef<HTMLInputElement>(null)
   const refMaterial = useRef<HTMLInputElement>(null)
@@ -2981,8 +2983,8 @@ function CenterLesson({
   }, [])
 
   return (
-    <OverlayScrollArea style={{ flex: 1 }} padding="28px 36px">
-      <div style={{ maxWidth: PAGE_WIDTH.form, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <OverlayScrollArea style={{ flex: 1 }} padding={isDesktop ? '28px 16px' : '28px 36px'}>
+      <div style={{ maxWidth: isDesktop ? undefined : PAGE_WIDTH.form, margin: isDesktop ? undefined : '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
           <Label>{t('Название урока')}</Label>
           <ContentInput
@@ -5128,6 +5130,7 @@ function CenterHomework({
   hwTab: string
 }) {
   const t = useT()
+  const isDesktop = useIsDesktop()
   const slot = hwSlot(lesson, hwTab)
   const tasks = slot.tasks
   // Пустая основная домашка у урока предметного курса: задания живут в коде
@@ -5163,9 +5166,9 @@ function CenterHomework({
   )
 
   return (
-    <OverlayScrollArea style={{ flex: 1 }} padding="20px 24px">
+    <OverlayScrollArea style={{ flex: 1 }} padding={isDesktop ? '20px 16px' : '20px 24px'}>
       {codeHw && codeHw.quiz.length > 0 ? (
-        <div style={{ maxWidth: PAGE_WIDTH.form, margin: '0 auto' }}>
+        <div style={{ maxWidth: isDesktop ? undefined : PAGE_WIDTH.form, margin: isDesktop ? undefined : '0 auto' }}>
           <CodeHomeworkPreview quiz={codeHw.quiz} hardTask={codeHw.hardTask} />
         </div>
       ) : tasks.length === 0 ? (
@@ -5179,7 +5182,7 @@ function CenterHomework({
           </span>
         </div>
       ) : (
-        <div style={{ maxWidth: PAGE_WIDTH.form, margin: '0 auto' }}>
+        <div style={{ maxWidth: isDesktop ? undefined : PAGE_WIDTH.form, margin: isDesktop ? undefined : '0 auto' }}>
           <div
             style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             onDrop={e => { e.preventDefault(); commitDrop() }}
