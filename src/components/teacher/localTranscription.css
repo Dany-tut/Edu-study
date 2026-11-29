@@ -153,8 +153,8 @@
 @media (hover: hover) and (pointer: fine) {
   .chapter-title textarea:hover:not(:focus),.transcript-line-text textarea:hover:not(:focus) {background:var(--color-bg-3)}
 }
-.recording-player-layout {min-height:100% !important}
-/* Панель глав тянется на всю высоту колонки, как правый столбец; contain:size — чтобы 25 глав не раздували ряд, список прокручивается внутри. */
+/* The chapter list scrolls inside its rail; the row must not fill the whole workspace. */
+/* Главы следуют высоте плеера; contain:size не даёт длинному списку раздувать ряд. */
 .recording-player-layout .timecode-editor {height:auto;min-height:290px;max-height:none !important;contain:size;padding:12px !important;gap:5px !important;border-radius:18px !important}
 .chapter-count,.recording-lines small {color:var(--color-text-3);font-size:11px;font-variant-numeric:tabular-nums}
 /* Поле времени — по самой длинной метке глав и длине ролика (--time-chars): у ролика длиннее часа влезает 1:02:15. */
@@ -191,6 +191,8 @@
 @container (max-width:590px) {
   .recording-player-layout > :first-child {width:100% !important}
   .recording-player-layout > :last-child {flex:none !important}
+  /* Size containment needs an explicit stacked rail height; otherwise its controls overlap the cards. */
+  .recording-player-layout > .timecode-editor {height:220px}
 }
 
 /* Keep actions stable: место корзины всегда зарезервировано — название в две строки

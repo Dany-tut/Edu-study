@@ -21,8 +21,6 @@ import { useCourseRecordings, useLessonDriveCopy, type RecordingItem } from '../
 import { isModelRef, modelRefLabel } from '../../lib/models3d/registry'
 import Model3DThumb from '../../components/Model3DThumb'
 import Model3DPicker from '../../components/teacher/Model3DPicker'
-// Визуальный редактор конспекта (TipTap) — отдельным чанком только здесь.
-const KonspektRichEditor = lazy(() => import('../../components/teacher/konspektRich/KonspektRichEditor'))
 import { joinBlocks, splitBlocks } from '../../lib/konspektBlocks'
 import FipiPicker, { FipiToggle } from '../../components/teacher/FipiPicker'
 import { lessonShortIdMap, newEditorLessonId } from '../../lib/lessonReferences'
@@ -128,6 +126,8 @@ import SeedSyncDialog from '../../components/teacher/SeedSyncDialog'
 import ConflictDialog from '../../components/teacher/ConflictDialog'
 // Окно «Новый ученик» — то же, что в «Группах»: ученик создаётся одним путём
 // и сразу виден везде. Грузится по требованию вместе с чанком страницы групп.
+// Lazy declarations follow the React import (also in the development module graph).
+const KonspektRichEditor = lazy(() => import('../../components/teacher/konspektRich/KonspektRichEditor'))
 const AddIndividualStudentModal = lazy(() => import('./TeacherGroupsPage').then(m => ({ default: m.AddIndividualStudentModal })))
 import { compareCourseVersions, type CourseConflict } from '../../lib/courseConflictComparison'
 import {
@@ -2258,7 +2258,7 @@ export function CenterRecording({
         // реплик и списком уроков, а тени остаётся место под ней.
         <ScrollFade overlayScrollbar maxHeight="100%" style={{flex:1,minHeight:0,margin:`-12px -16px ${-22 - RECORDING_BLEED}px ${-16 - RECORDING_SIDE_BLEED}px`}}
           scrollStyle={{height:'100%',boxSizing:'border-box',padding:`12px 16px ${RECORDING_BLEED}px ${16 + RECORDING_SIDE_BLEED}px`}}>
-        <div className="recording-player-layout" style={{ '--recording-player-max-width': PLAYER_MAX_W, flex: 1, minHeight: 0, display: 'flex', alignItems: 'stretch', gap: 14 } as React.CSSProperties}>
+        <div className="recording-player-layout" style={{ '--recording-player-max-width': PLAYER_MAX_W, flex: 'none', display: 'flex', alignItems: 'stretch', gap: 14 } as React.CSSProperties}>
           <div style={{ flex: 1, minWidth: 0, maxWidth: PLAYER_MAX_W, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {source ? (
               <>
@@ -2322,12 +2322,12 @@ export function CenterRecording({
           </div>
           {timecodeRail()}
         </div>
-        {/* Под видео с главами: строка записи, ниже — карточки этапов. */}
+        {/* Сразу под видео — действия монтажа и разбора; служебная ссылка ниже. */}
         <div className="recording-under" style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+          {stageCards}
           {linkRow}
           {localFile && !lesson.videoUrl && <small role="status">Видео открыто с компьютера. Текст и главы можно сохранить в уроке. Чтобы ученики могли смотреть запись, добавьте ссылку через «Изменить».</small>}
           {localFile && lesson.videoUrl && <small role="status">{t('Плеер и расшифровка берут файл с компьютера — скачивать с диска не нужно. Ученики смотрят запись по ссылке.')}</small>}
-          {stageCards}
           {recapCard}
           {rail && (linesSlot ? createPortal(<RecordingLines rail={rail} fill at={at} onSeek={canSeek ? seconds => playerRef.current?.playFrom(seconds) : undefined}/>, linesSlot) : <RecordingLines rail={rail} at={at} onSeek={canSeek ? seconds => playerRef.current?.playFrom(seconds) : undefined}/>)}
         </div>

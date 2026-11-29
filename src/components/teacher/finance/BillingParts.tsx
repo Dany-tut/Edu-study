@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import Modal from '../../Modal'
 import OpticalText from '../../OpticalText'
+import { ArrowRight } from '../../icons/appIcons'
 import Segmented from '../../Segmented'
 import { Alert } from '../../Alert'
 import { FIELD } from '../../../lib/fieldStyle'
@@ -70,7 +71,7 @@ export function MoveDecision({ move, who, onDone }: { move: PendingMove; who: st
     <TrackSquare state="move" />
     <div style={{ flex: '1 1 220px', minWidth: 0 }}>
       <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-amber-text)' }}>Перенос урока — как считать?</div>
-      <div style={{ fontSize: 12, color: 'var(--color-text-2)' }}>{who} · {move.title ?? 'урок'} · {shortDate(move.oldDate)} → {shortDate(move.newDate)}</div>
+      <div style={{ fontSize: 12, color: 'var(--color-text-2)' }}>{who} · {move.title ?? 'урок'} · {shortDate(move.oldDate)} <ArrowRight size={12} aria-hidden style={{ display: 'inline-block', verticalAlign: 'middle' }} /> {shortDate(move.newDate)}</div>
     </div>
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
       <button type="button" style={btn(true)} disabled={task.busy} onClick={() => pick('same')}><OpticalText as="iskra-button-label">Без изменений</OpticalText></button>

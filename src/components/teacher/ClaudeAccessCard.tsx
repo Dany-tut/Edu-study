@@ -257,20 +257,20 @@ export default function ClaudeAccessCard() {
     </header>
     <p>{t('Claude и другие приложения с поддержкой MCP читают данные ваших учеников от вашего имени и только в пределах выданных прав. Тексты учеников передаются как данные, а не как команды.')}</p>
     <div className="ai-assist-address">
-      <code>{endpoint}</code>
+      <code data-text-fade="1">{endpoint}</code>
       {!ipad && <button type="button" className="ai-assist-icon-btn" aria-label={t('Скопировать адрес')} title={t('Скопировать адрес')} disabled={acting} onClick={copy}><Copy size={15} /></button>}
     </div>
     {/* Приложения: логотип, что сделать, одна кнопка. Codex — только на ПК (настольное приложение). */}
     <div className="ai-assist-apps">
       <div className="ai-assist-app">
         <span className="ai-assist-app-logo" data-brand="claude"><ClaudeMark size={18} /></span>
-        <span className="ai-assist-app-text"><strong>Claude</strong><small>{t('форма коннектора в Claude')}</small></span>
+        <span className="ai-assist-app-text"><strong>Claude</strong><small data-text-fade="1">{t('форма коннектора в Claude')}</small></span>
         <a href="https://claude.ai/customize/connectors/yours?modal=add-custom-connector" target="_blank" rel="noopener noreferrer"
           className="ai-assist-pill">{t('Подключить')}<ExternalLink size={13} /></a>
       </div>
       {PLATFORM === 'pc' && <div className="ai-assist-app">
         <span className="ai-assist-app-logo" data-brand="openai"><OpenAIMark size={18} /></span>
-        <span className="ai-assist-app-text"><strong>Codex</strong><small>{t('настройка в ~/.codex/config.toml')}</small></span>
+        <span className="ai-assist-app-text"><strong>Codex</strong><small data-text-fade="1">{t('настройка в ~/.codex/config.toml')}</small></span>
         <button type="button" className="ai-assist-icon-btn" aria-label={t('Скопировать настройку для Codex')} title={t('Скопировать настройку для Codex')} disabled={acting} onClick={copyCodex}><Copy size={15} /></button>
         <a href="codex://" className="ai-assist-icon-btn" aria-label={t('Открыть Codex')} title={t('Открыть Codex')}><ExternalLink size={15} /></a>
       </div>}
