@@ -81,6 +81,17 @@ class SlideChapterTests(unittest.TestCase):
                            ('Позвоночник и плечевой пояс +','Позвоночник и плечевой пояс'), ('II Закон Менделя','II Закон Менделя')]:
             self.assertEqual(heading([{'text':raw,'y':.1,'height':.2}]), title)
 
+    def test_accent_bar_read_as_pipe_keeps_the_title(self):
+        # Teacher's Mac, 29.11.2026: Vision read the green bar left of every
+        # «Класс Амфибии» title as «|»; the edge-shard filter dropped them all
+        # and the recording got one chapter.
+        for raw, title in [('| Ароморфозы земноводных','Ароморфозы земноводных'), ('|Метаморфоз лягушки','Метаморфоз лягушки'),
+                           ('1 Скелет лягушки','Скелет лягушки'), ('l Дыхание взрослой лягушки','Дыхание взрослой лягушки')]:
+            self.assertEqual(heading([{'text':raw,'y':.2,'height':.4}]), title)
+        # Real frame-edge shards stay out.
+        for junk in ['| Uy KneTorue', '/Uy …', '|', '1. Парные конечности']:
+            self.assertEqual(heading([{'text':junk,'y':.2,'height':.4}]), '', junk)
+
     def test_running_label_is_skipped_for_the_title_below(self):
         frames = [('ЗЕМНОВОДНЫЕ', t) for t in ['Скелет лягушки','Скелет лягушки','Органы чувств','Органы чувств','Метаморфоз']]
         labels = running_labels([tuple(f) for f in frames] + [('Земноводные',)])

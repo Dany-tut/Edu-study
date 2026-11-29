@@ -198,17 +198,18 @@ def meaningful(text):
 
 
 def heading(lines):
-    candidates = [line for line in lines if isinstance(line, dict) and meaningful(str(line.get('text', '')))]
-    if not candidates: return ''
-    # Large text in the selected title band wins: size first, nearness to the
-    # top second. Body lists, page numbers, footers and app chrome are already out.
+    # Large text in the selected title band wins (see heading_candidates).
     ranked = heading_candidates(lines)
     return ranked[0] if ranked else ''
 
 
 # The accent bar left of a heading is read as «І»/«|», a decoration as a
 # trailing «+». Neither belongs to the chapter title.
-EDGE_MARK = re.compile(r'^(?:[|¦]|І|I(?=\s+[А-ЯЁа-яё]))\s+|\s+[+*•·|]$')
+# Vision reads the accent bar as «|», «І», «I», «l» or «1» depending on the
+# Mac (macOS/Vision revision): on one teacher's Mac every title of «Класс
+# Амфибии» came as «| Ароморфозы …» and was dropped as a frame-edge shard,
+# leaving one chapter. Strip it before the junk filter, not after.
+EDGE_MARK = re.compile(r'^(?:[|¦!]|[ІIl1](?=\s*[А-ЯЁ]))\s*(?=[А-ЯЁA-Z])|\s+[+*•·|]$')
 
 
 def clean_title(text):
@@ -223,7 +224,8 @@ def heading_candidates(lines):
     the same size are ordered by nearness to the top. Lower-ranked candidates
     let the caller skip a label repeated on every slide (`running_labels`).
     """
-    candidates = [line for line in lines if isinstance(line, dict) and meaningful(str(line.get('text', '')))]
+    lines = [{**line, 'text': clean_title(str(line.get('text', '')))} for line in lines if isinstance(line, dict)]
+    candidates = [line for line in lines if meaningful(line['text'])]
     candidates = [line for line in candidates if not suspicious(line['text'])]
     if not candidates: return []
     tallest = max(float(line.get('height', 0)) for line in candidates)

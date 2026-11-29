@@ -1,3 +1,3 @@
 // Создаётся scripts/buildTranscriptionModule.mjs — не править руками.
 // Версия установщика: версия модуля плюс исходники macOS-приложения.
-export const TRANSCRIPTION_INSTALLER_VERSION = '293904e9996c'
+export const TRANSCRIPTION_INSTALLER_VERSION = 'd54dce0bfe77'
