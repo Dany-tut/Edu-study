@@ -1483,3 +1483,13 @@ input[type="range"]:not(.video-volume)::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .cc-copy, .cc-check, .cc-check path, .cc.is-done .cc-copy, .cc.is-done .cc-check, .cc.is-done .cc-check path { transition: none !important; animation: none !important; }
 }
+
+/* ── Редактор конспекта блоками (components/teacher/KonspektBlockEditor) ──
+   «+» между блоками: тонкая линия с кнопкой. На ПК видна при наведении на
+   промежуток, на касании (нет hover) — всегда, чтобы было куда нажать. */
+.kbe-insert { position: relative; height: 18px; display: flex; align-items: center; justify-content: center; }
+.kbe-insert::before { content: ''; position: absolute; left: 13px; right: 34px; top: 50%; height: 1px; background: var(--color-accent); opacity: 0; transition: opacity .15s ease; }
+.kbe-insert button { position: relative; width: 22px; height: 22px; border-radius: 999px; border: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; background: var(--color-bg-3); color: var(--color-text-3); opacity: 0; transition: opacity .15s ease, background .15s ease, color .15s ease; }
+.kbe-insert:hover::before, .kbe-insert.is-open::before { opacity: .45; }
+.kbe-insert:hover button, .kbe-insert.is-open button, .kbe-insert button:focus-visible { opacity: 1; background: var(--color-accent-soft); color: var(--color-purple-text); }
+@media (hover: none) { .kbe-insert button { opacity: 1; } }

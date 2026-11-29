@@ -20,6 +20,8 @@ import { useCourseRecordings, useLessonDriveCopy, type RecordingItem } from '../
 import { isModelRef, modelRefLabel } from '../../lib/models3d/registry'
 import Model3DThumb from '../../components/Model3DThumb'
 import Model3DPicker from '../../components/teacher/Model3DPicker'
+import KonspektBlockEditor from '../../components/teacher/KonspektBlockEditor'
+import { joinBlocks, splitBlocks } from '../../lib/konspektBlocks'
 import FipiPicker, { FipiToggle } from '../../components/teacher/FipiPicker'
 import { lessonShortIdMap, newEditorLessonId } from '../../lib/lessonReferences'
 import { textFadeLines, textFadeStyle } from '../../lib/textFades'
@@ -2546,6 +2548,27 @@ function TheoryEditor({
   const fileRef = useRef<HTMLInputElement>(null)
   /** Окно выбора модели: 'new' — вставить, ключ — заменить эту. */
   const [modelPicker, setModelPicker] = useState<null | 'new' | string>(null)
+  /**
+   * «Блоки» — конспект абзацами-блоками (Figma стр. 33), «Текстом» — прежнее
+   * поле. Выбор помнит браузер учителя; хранение конспекта одно и то же.
+   */
+  const [mode, setModeState] = useState<'blocks' | 'text'>(() => {
+    try { return localStorage.getItem('konspekt-editor-mode') === 'text' ? 'text' : 'blocks' } catch { return 'blocks' }
+  })
+  const setMode = (m: 'blocks' | 'text') => { setModeState(m); try { localStorage.setItem('konspekt-editor-mode', m) } catch { /* без хранилища — до перезагрузки */ } }
+  /** Куда встанет картинка/модель из меню блоков; null — в конец (кнопки снизу). */
+  const insertAt = useRef<number | null>(null)
+  /** Новый маркер (последний абзац) — на место `insertAt`. */
+  function placeLast(text: string): string {
+    const at = insertAt.current
+    insertAt.current = null
+    if (at === null) return text
+    const blocks = splitBlocks(text)
+    const marker = blocks.pop()
+    if (marker === undefined) return text
+    blocks.splice(Math.min(at, blocks.length), 0, marker)
+    return joinBlocks(blocks)
+  }
   const theory = lesson.theory ?? ''
   const images = lesson.theoryImages ?? []
   const cut = useMemo(() => cutTheoryAtFigures(theory), [theory])
@@ -2604,9 +2627,10 @@ function TheoryEditor({
     optimizePhoto(file)
       .then(url => {
         const next = appendTheoryImage(theory, images, url, '')
-        pushed.current = next.theory
-        setSegments(cutTheoryAtFigures(next.theory).segments)
-        onUpdate({ ...lesson, theory: next.theory, theoryImages: next.images })
+        const placed = placeLast(next.theory)
+        pushed.current = placed
+        setSegments(cutTheoryAtFigures(placed).segments)
+        onUpdate({ ...lesson, theory: placed, theoryImages: next.images })
       })
       .catch(err => { if (err instanceof ImageTooLargeError) void alertDialog({ title: err.message, tone: 'danger' }); else throw err })
   }
@@ -2618,9 +2642,10 @@ function TheoryEditor({
    */
   function addModel(ref: string) {
     const next = appendTheoryImage(theory, images, ref, '')
-    pushed.current = next.theory
-    setSegments(cutTheoryAtFigures(next.theory).segments)
-    onUpdate({ ...lesson, theory: next.theory, theoryImages: next.images })
+    const placed = placeLast(next.theory)
+    pushed.current = placed
+    setSegments(cutTheoryAtFigures(placed).segments)
+    onUpdate({ ...lesson, theory: placed, theoryImages: next.images })
   }
 
   function replaceModel(key: string, ref: string) {
@@ -2652,13 +2677,45 @@ function TheoryEditor({
     onUpdate({ ...lesson, theory: next })
   }
 
+  const placeholder = t('Объяснение темы, правила, таблицы, разбор ошибок. Пустая строка — новый абзац. Это ученик читает на вкладке «Конспект».')
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {/* Подпись поля и переключатель вида — одной строкой, как у других
+          полей урока (Label) и переключателей конструктора (Segmented). */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: -2 }}>
+        <div style={{ flex: 1 }}><Label>{t('Конспект')}</Label></div>
+        <Segmented variant="filter" value={mode} onChange={v => setMode(v as 'blocks' | 'text')}
+          items={[{ id: 'blocks', label: t('Блоки') }, { id: 'text', label: t('Текстом') }]} />
+      </div>
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
-        onChange={e => { const f = e.target.files?.[0]; if (f) add(f); e.target.value = '' }}
+        onChange={e => { const f = e.target.files?.[0]; if (f) add(f); else insertAt.current = null; e.target.value = '' }}
       />
 
-      {segments.map((seg, i) => {
+      {mode === 'blocks' ? (
+        <KonspektBlockEditor
+          theory={theory}
+          placeholder={placeholder}
+          onTheory={next => pushTheory(next)}
+          onInsertMedia={(kind, at) => { insertAt.current = at; if (kind === 'image') fileRef.current?.click(); else setModelPicker('new') }}
+          renderFigure={(key, caption, i, setCaption) => {
+            const src = byKey.get(key)
+            if (!src) return null
+            const blocks = splitBlocks(theory)
+            return (
+              <TheoryFigure
+                src={src}
+                caption={caption}
+                canUp={i > 0}
+                canDown={i < blocks.length - 1}
+                onCaption={setCaption}
+                onMove={dir => { const n = [...blocks]; const [x] = n.splice(i, 1); n.splice(i + dir, 0, x); pushTheory(joinBlocks(n)) }}
+                onRemove={() => remove(key)}
+                onReplace={isModelRef(src) ? () => setModelPicker(key) : undefined}
+              />
+            )
+          }}
+        />
+      ) : segments.map((seg, i) => {
         const fig = cut.figures[i]
         const src = fig ? byKey.get(fig.key) : undefined
         return (
@@ -2669,7 +2726,7 @@ function TheoryEditor({
               minHeight={i === 0 ? 96 : 56}
               style={{ lineHeight: 1.6 }}
               placeholder={i === 0
-                ? t('Объяснение темы, правила, таблицы, разбор ошибок. Пустая строка — новый абзац. Это ученик читает на вкладке «Конспект».')
+                ? placeholder
                 : cut.figures[i - 1] && isModelRef(byKey.get(cut.figures[i - 1].key)) ? t('Текст после модели…') : t('Текст после картинки…')}
             />
             {/* Маркер без картинки не рисуем вовсе: пустая рамка на месте схемы
@@ -2722,7 +2779,7 @@ function TheoryEditor({
         </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      {mode === 'text' && <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <button data-hover="layer" onClick={() => fileRef.current?.click()}
           style={{
             display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 10,
@@ -2744,7 +2801,7 @@ function TheoryEditor({
         <span style={{ fontSize: 11, color: 'var(--color-muted)' }}>
           {t('Картинка или модель встаёт в конец конспекта — стрелками поднимите её к нужному абзацу.')}
         </span>
-      </div>
+      </div>}
 
       <AnimatePresence>
         {modelPicker && (
@@ -3053,7 +3110,6 @@ function CenterLesson({
         </div>
 
         <div>
-          <Label>{t('Конспект')}</Label>
           <TheoryEditor lesson={lesson} onUpdate={onUpdate} subject={subject} />
         </div>
         <RecapInLesson lesson={lesson} onUpdate={onUpdate} />
