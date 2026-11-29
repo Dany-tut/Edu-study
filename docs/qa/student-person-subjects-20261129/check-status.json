@@ -1,0 +1,18 @@
+{
+  "types": "PASS full src with pinned Tiptap resolution",
+  "check_ui": "PASS",
+  "logic": "PASS",
+  "sql": "PASS isolated PGlite; no production writes",
+  "browser": {
+    "cases": 18,
+    "status": "PASS",
+    "scope": "actual UI components; fixture data and writes"
+  },
+  "motion": {
+    "frames": 52,
+    "status": "PASS subject filter geometry"
+  },
+  "build": "NOT RUN single builder only",
+  "authenticated_production_e2e": "NOT RUN",
+  "devices": "NOT RUN"
+}

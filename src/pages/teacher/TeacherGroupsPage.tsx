@@ -1,4 +1,8 @@
 import OpticalText from '../../components/OpticalText'
+import StudentSubjectFilter from '../../components/teacher/StudentSubjectFilter'
+import FloatField from '../../components/FloatField'
+import StudentPersonSubjects, { StudentPersonHint } from '../../components/teacher/StudentPersonSubjects'
+import { studentPeople, personRosterRows, rosterPersonKey, studentGoalLabel, type StudentPerson } from '../../lib/studentPersonRoster'
 import { hasStudentPaymentTracking, type RosterPaymentInfo } from '../../lib/rosterPayments'
 import { useRosterPanelLayout } from '../../lib/useRosterPanelLayout'
 import { useIsDesktop } from '../../lib/useIsDesktop'
@@ -30,7 +34,7 @@ import {
 } from '../../components/icons/appIcons'
 import TeacherSelect from '../../components/teacher/TeacherSelect'
 import StudentSubjectsField from '../../components/teacher/StudentSubjectsField'
-import { SUBJECT_ICON_MAP, mySubjectNames, ICON_GAP, hasSchoolContext, isSchoolStudent } from '../../lib/subjects'
+import { SUBJECT_ICON_MAP, mySubjectNames, ICON_GAP, resolveSubjectPalette, hasSchoolContext, isSchoolStudent } from '../../lib/subjects'
 import { useTeacherAccess } from '../../lib/teacherAccess'
 import { defaultStudentSubject, normalizeStudentSubject, normalizeStudentSubjects } from '../../lib/studentSubject'
 import { levelOptionsForSubject } from '../../lib/courseLevels'
@@ -342,7 +346,7 @@ function AddStudentTypePicker({ groups, hasPeople, onPickGroup, onPickIndividual
 
 export function AddStudentModal({ onClose, onSave, groups, initialGroupId }: {
   onClose: () => void
-  onSave: (groupId: string, s: { name: string; subject: string; subjects: string[]; phone: string; telegramLink: string; parentContact: string; desiredScore: number; paymentAmount: number }) => Promise<{ inviteToken: string | null; studentId: string | null; error: string | null }>
+  onSave: (groupId: string, s: { name: string; subject: string; subjects: string[]; levels?: Record<string, string>; directionGoals?: Record<string, number>; requestId?: string; phone: string; telegramLink: string; parentContact: string; desiredScore: number; paymentAmount: number }) => Promise<{ inviteToken: string | null; studentId: string | null; groupId?: string | null; error: string | null }>
   groups: Group[]
   initialGroupId: string | null
 }) {
@@ -355,7 +359,13 @@ export function AddStudentModal({ onClose, onSave, groups, initialGroupId }: {
   const pickedGroup = groups.find(g => g.id === selectedGroup)
   const [subjects, setSubjects] = usePersistentState<string[]>('groups.addStudent.subjects', () =>
     normalizeStudentSubjects([pickedGroup?.subject, readDraft<string>('groups.addStudent.subject') ?? defaultStudentSubject(mySubjectNames(teacherSubjects))]))
-  const canSave = !!name.trim() && subjects.length > 0
+  const individual = selectedGroup === '__individual__'
+  const [levels, setLevels] = usePersistentState<Record<string, string>>('groups.addStudent.levels', {})
+  const [directionGoals, setDirectionGoals] = usePersistentState<Record<string, number>>('groups.addStudent.directionGoals', {})
+  const [createdGroupId, setCreatedGroupId] = useState<string | null>(null)
+  const [requestId] = usePersistentState('groups.addStudent.requestId', () => crypto.randomUUID())
+  const submitting = useRef(false)
+  const canSave = !!name.trim() && subjects.length > 0 && (!individual || subjects.every(subject => !!levels[subject]))
   function changeSubjects(values: string[]) {
     setSubjects(values)
     if (pickedGroup && !values.includes(normalizeStudentSubject(pickedGroup.subject) ?? '')) setSelectedGroup('')
@@ -384,21 +394,24 @@ export function AddStudentModal({ onClose, onSave, groups, initialGroupId }: {
   const [newStudentId, setNewStudentId] = useState<string | null>(null)
 
   async function handleSave() {
-    if (!canSave || saving) return
+    if (!canSave || saving || submitting.current) return
+    submitting.current = true
     setSaving(true)
     setSaveErr(null)
     let result: Awaited<ReturnType<typeof onSave>>
     try {
-      result = await onSave(selectedGroup, { name: name.trim(), subject: subjects[0], subjects, phone, telegramLink: normalizeContact(telegram), parentContact: parent, desiredScore, paymentAmount })
+      result = await onSave(selectedGroup, { name: name.trim(), subject: subjects[0], subjects, levels, directionGoals, requestId, phone, telegramLink: normalizeContact(telegram), parentContact: parent, desiredScore, paymentAmount })
     } catch (error) {
       setSaveErr(error instanceof Error ? error.message : t('Не удалось добавить ученика — попробуйте ещё раз.'))
       return
     } finally {
+      submitting.current = false
       setSaving(false)
     }
     const { inviteToken, studentId, error } = result
     // Ученик не создан — форма остаётся, причина (например, лимит тарифа) — текстом.
     if (!studentId) { setSaveErr(error ?? t('Не удалось добавить ученика — попробуйте ещё раз.')); return }
+    setCreatedGroupId(result.groupId ?? pickedGroup?.id ?? null)
     clearDrafts('groups.addStudent.')
     if (inviteToken) {
       setInviteLink(`${window.location.origin}${window.location.pathname}#/join?token=${inviteToken}`)
@@ -457,7 +470,7 @@ export function AddStudentModal({ onClose, onSave, groups, initialGroupId }: {
         {step === 'config' && newStudentId ? (
           <NewStudentConfig
             studentId={newStudentId}
-            groupId={selectedGroup}
+            groupId={createdGroupId}
             subjects={subjects}
             onDone={() => setStep('link')}
           />
@@ -497,12 +510,20 @@ export function AddStudentModal({ onClose, onSave, groups, initialGroupId }: {
               style={studentFormInputStyle} />
           </label>
           <StudentSubjectsField value={subjects} onChange={changeSubjects} disabled={saving} />
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--color-muted)', ...studentFormLabelInset }}>{t('Курсы и занятия назначаются отдельно.')}</p>
-          {groups.length > 0 && (
+          {individual && subjects.map(subject => <div key={subject} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <TeacherSelect value={levels[subject] ?? ''} placeholder={`${subject} · ${t('Уровень')}`} onChange={level => {
+              setLevels(previous => ({ ...previous, [subject]: level }))
+              setDirectionGoals(previous => ({ ...previous, [subject]: 0 }))
+            }} options={levelOptionsForSubject(subject).map(level => ({ value: level, label: t(level) }))} triggerStyle={{ ...selectTriggerStyle, minHeight: studentFormFieldHeight }} />
+            <FloatField label={`${subject} · ${t(studentGoalLabel(levels[subject] ?? ''))}`} type="number" min={0} value={directionGoals[subject] ? String(directionGoals[subject]) : ''}
+              onChange={value => setDirectionGoals(previous => ({ ...previous, [subject]: Math.max(0, Number(value) || 0) }))} disabled={saving} />
+          </div>)}
+          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--color-muted)', ...studentFormLabelInset }}>{t(individual ? 'После добавления можно назначать занятия в календаре.' : 'Курсы и занятия назначаются отдельно.')}</p>
+          {(
             <label style={labelStyle}>
-              <span style={studentFormLabelInset}>{t('Группа (необязательно)')}</span>
+              <span style={studentFormLabelInset}>{t('Занятия')}</span>
               <TeacherSelect value={selectedGroup} placeholder={t('Пока без занятий')} onChange={changeGroup}
-                options={[{ value: '', label: t('Пока без занятий') }, ...groups.map(g => ({ value: g.id, label: g.name, icon: <SubjectMark subject={g.subject} size={16} /> }))]}
+                options={[{ value: '', label: t('Пока без занятий') }, { value: '__individual__', label: t('Занятия 1:1') }, ...groups.map(g => ({ value: g.id, label: g.name, icon: <SubjectMark subject={g.subject} size={16} /> }))]}
                 clearable={false} triggerStyle={{ ...selectTriggerStyle, padding: '8px 12px', minHeight: studentFormFieldHeight }} />
             </label>
           )}
@@ -520,11 +541,11 @@ export function AddStudentModal({ onClose, onSave, groups, initialGroupId }: {
               <input value={telegram} onChange={e => setTelegram(e.target.value)} placeholder={t('Telegram или VK (@ник или ссылка)')} style={studentFormInputStyle} />
               {schoolForm && <input value={parent} onChange={e => setParent(e.target.value)} placeholder={t('Контакт родителя')} style={studentFormInputStyle} />}
               <div style={{ fontSize: 11, color: 'var(--color-muted)', fontWeight: 600, paddingTop: 4, ...studentFormLabelInset }}>{t(schoolForm ? 'Цель и оплата' : 'Оплата')}</div>
-              {schoolForm && <input
+              {schoolForm && !individual && <input
                 type="number"
                 value={desiredScore === 0 ? '' : desiredScore}
                 onChange={e => setDesiredScore(e.target.value === '' ? 0 : Number(e.target.value))}
-                onFocus={() => setDesiredScore(0)}
+
                 placeholder={t('Целевой балл')}
                 min={0}
                 max={100}
@@ -858,7 +879,7 @@ export function AddIndividualStudentModal({ onClose, onPickExisting, onSave, ini
                 type="number"
                 value={desiredScore === 0 ? '' : desiredScore}
                 onChange={e => setDesiredScore(e.target.value === '' ? 0 : Number(e.target.value))}
-                onFocus={() => setDesiredScore(0)}
+
                 placeholder={t('Целевой балл')}
                 min={0}
                 max={100}
@@ -2099,8 +2120,8 @@ function TracksSection({
 
 function StudentPanel({
   student, group, onClose, onDelete, onOpenFullCard, onAddHomework, onSaveComment, onResetPassword,
-  siblingCards, onAddCard, onRemoveCard, onOpenCard, onAddToGroup,
-}: { student: Student; group: Group; onClose: () => void; onDelete: () => Promise<void>; onOpenFullCard: () => void; onAddHomework: () => void; onSaveComment: (text: string) => Promise<boolean>; onResetPassword: () => Promise<string>; siblingCards?: SiblingCard[]; onAddCard?: (subject: string, level: string) => Promise<void>; onRemoveCard?: (groupId: string) => Promise<void>; onOpenCard?: (groupId: string) => void; onAddToGroup?: () => void }) {
+  siblingCards, onAddCard, onRemoveCard, onOpenCard, onAddToGroup, person, subjectFilter,
+}: { person?: StudentPerson; subjectFilter?: string; student: Student; group: Group; onClose: () => void; onDelete: () => Promise<void>; onOpenFullCard: () => void; onAddHomework: () => void; onSaveComment: (text: string) => Promise<boolean>; onResetPassword: () => Promise<string>; siblingCards?: SiblingCard[]; onAddCard?: (subject: string, level: string) => Promise<void>; onRemoveCard?: (groupId: string) => Promise<void>; onOpenCard?: (groupId: string) => void; onAddToGroup?: () => void }) {
   const t = useT()
   const { tc, tn } = useTc()
   const normalizeName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
@@ -2166,13 +2187,13 @@ function StudentPanel({
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', ...textFadeStyle }}>
                 {tn(student.name)}
               </div>
-              {(groupLabel || group.subject) && <div style={{
+              {(groupLabel || group.subject || person?.directions.length) && <div style={{
                 display: 'flex', alignItems: 'center', gap: 4, marginTop: 6, maxWidth: '100%',
                 background: group.color + '33', borderRadius: 7, padding: '2px 8px',
               }}>
                 <div style={{ width: 6, height: 6, borderRadius: '50%', background: group.color, flexShrink: 0 }} />
                 {groupLabel && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', ...textFadeStyle }}>{groupLabel}</span>}
-                {group.subject && <span style={{ fontSize: 11, fontWeight: 600, color: groupLabel ? 'var(--color-text-3)' : 'var(--color-text)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                {person && !subjectFilter ? <FadeText style={{ fontSize: 11, fontWeight: 600 }}>{person.directions.map(direction => t(direction.subject)).join(' · ')}</FadeText> : group.subject && <span style={{ fontSize: 11, fontWeight: 600, color: groupLabel ? 'var(--color-text-3)' : 'var(--color-text)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   {groupLabel && '· '}<SubjectMark subject={group.subject} size={14} />{ICON_GAP}{tc(group.subject)}
                 </span>}
               </div>}
@@ -2193,6 +2214,8 @@ function StudentPanel({
         <button type="button" className="student-panel-full-card" onClick={onOpenFullCard}>
           <BarChart2 size={16} aria-hidden /> <OpticalText as="iskra-button-label">{t('Расширенная карточка')}</OpticalText>
         </button>
+
+        {person && <StudentPersonSubjects person={person} subject={subjectFilter ?? ''} />}
 
         {/* Credentials */}
         {student.email && (
@@ -2224,14 +2247,14 @@ function StudentPanel({
             и для 1:1, и для групповых учеников: групповой может уйти на второй
             предмет в формате 1:1, переиспользуя тот же аккаунт (addIndividualCard). */}
         {onAddCard && onRemoveCard && onOpenCard && (
-          <TracksSection
+          <details><summary style={{ cursor: 'pointer', fontSize: 12, color: 'var(--color-text-3)' }}>{t('Настроить занятия 1:1')}</summary><TracksSection
             group={group}
             individual={group.isIndividual ?? false}
             siblings={siblingCards ?? []}
             onAddCard={onAddCard}
             onRemoveCard={onRemoveCard}
             onOpenCard={onOpenCard}
-          />
+          /></details>
         )}
 
         {/* Contacts */}
@@ -2253,7 +2276,7 @@ function StudentPanel({
         {/* Scores */}
         <section>
           <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--color-text-3)', letterSpacing: '0.05em', marginBottom: 8, textTransform: 'uppercase' }}>
-            {t('Показатели')}
+            {t('Показатели')}{group.subject ? ` · ${t(group.subject)}` : ''}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <ScoreBar label={t('ДЗ')} icon={ClipboardCheck} value={student.hwScore} color="#5FD68A" bg="#D6F5E3" />
@@ -2282,6 +2305,7 @@ function StudentPanel({
         {/* Active courses */}
         <StudentCoursesSection student={student} group={group} />
 
+        {!person && <>
         {/* Goal — экзаменационный балл, только школьникам */}
         {isSchoolStudent(student) && <>
         <section>
@@ -2298,10 +2322,12 @@ function StudentPanel({
             borderRadius: 12, padding: '10px 12px',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           }}>
-            <span style={{ fontSize: 12, color: 'var(--color-muted)' }}>{t('Желаемый балл ЕГЭ')}</span>
-            <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-amber-text)' }}>{student.desiredScore}</span>
+            <span style={{ fontSize: 12, color: 'var(--color-muted)' }}>{t(studentGoalLabel(group.level))}</span>
+            <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-amber-text)' }}>{student.desiredScore > 0 ? student.desiredScore : '—'}</span>
           </div>
         </section>
+        </>}
+
         </>}
 
         {/* Info */}
@@ -2472,7 +2498,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 type GroupRosterProps = {
-  renderRoster?: (groupId: string | null) => React.ReactNode
+  renderRoster?: (groupId: string | null, subject: string) => React.ReactNode
   availableGroupIds?: Set<string>
   onOpenStudent?: (student: Student) => void
   rosterTools?: React.ReactNode
@@ -2532,12 +2558,14 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
     return () => { cancelled = true }
   }, [assignmentScope])
   function studentAssignmentLabels(student: Student) {
-    const cards = allStudents.filter(s => personKey(s) === personKey(student))
+    if (allRosterView && selectedSubject) return [selectedSubject]
+    const cards = allStudents.filter(s => rosterPersonKey(s) === rosterPersonKey(student))
     const groupLabels = cards.map(s => {
       const g = groups.find(g => g.id === s.groupId)
-      return g ? (g.isIndividual ? `1:1 · ${g.subject}` : g.name) : ''
+      return g && !g.isIndividual ? g.name : ''
     }).filter(Boolean)
-    return [...new Set([...groupLabels, ...assignedCourseTitles(cards, assignedCourses)])]
+    const subjects = normalizeStudentSubjects(cards.flatMap(card => card.subjects ?? [card.subject ?? '']))
+    return [...new Set([...subjects, ...groupLabels, ...assignedCourseTitles(cards, assignedCourses)])]
   }
   const emptyAssignmentLabel = courseAssignmentsStatus === 'loading' ? t('Загрузка…')
     : courseAssignmentsStatus === 'error' ? t('Не удалось загрузить курсы') : t('Пока без занятий')
@@ -2563,6 +2591,17 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
     if (searchExpanded) rosterSearchInput.current?.focus()
   }, [searchExpanded])
   const [rosterFilter, setRosterFilter] = useState<RosterFilter>('all')
+  const [rosterSubject, setRosterSubject] = useState('')
+  const rosterPeople = useMemo(() => studentPeople(allStudents, groups), [allStudents, groups])
+  const personByRow = useMemo(() => new Map(rosterPeople.flatMap(person => person.cards.map(card => [card.id, person] as const))), [rosterPeople])
+  const rosterSubjects = useMemo(() => normalizeStudentSubjects(rosterPeople.flatMap(person => person.directions.map(direction => direction.subject))), [rosterPeople])
+  const selectedSubject = rosterSubjects.includes(rosterSubject) ? rosterSubject : ''
+  function changeRosterSubject(subject: string) {
+    setRosterSubject(subject)
+    if (!activeStudentId) return
+    const direction = personByRow.get(activeStudentId)?.directions.find(item => !subject || item.subject === subject)
+    setActiveStudentId(direction?.student.id ?? null)
+  }
   const tableRef = useRef<HTMLDivElement>(null)
   const panelLayout = useRosterPanelLayout(activeStudentId, tableRef, setSearchExpanded, studentPanelWidth + studentPanelGap - rosterInset)
 
@@ -2615,7 +2654,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
   const activeGroup = allRosterView ? { ...unassignedDisplay, name: t('Все ученики') } : groups.find(g => g.id === selectedGroupId) ?? null
   // Full roster of the active group (drives chip counts), then narrowed by the
   // search box + active quick-filter, then sorted for display.
-  const rosterAll = allRosterView ? [...new Map(allStudents.map(s => [onOpenStudent && !s.personId && !s.authUserId ? s.id : personKey(s), s])).values()] : activeGroup ? students.filter(s => s.groupId === activeGroup.id).map(s => studentsById.get(s.id) ?? s) : []
+  const rosterAll = allRosterView ? personRosterRows(rosterPeople, selectedSubject) : activeGroup ? students.filter(s => s.groupId === activeGroup.id).map(s => studentsById.get(s.id) ?? s) : []
   const getPaymentInfo = (student: Student): RosterPaymentInfo | null => rosterPaymentInfo
     ? rosterPaymentInfo(student) : hasStudentPaymentTracking(student) ? student : null
   const showPaymentColumns = rosterAll.some(student => getPaymentInfo(student) !== null)
@@ -2685,6 +2724,10 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
     }
   }, [students, pendingOpenGroup, selectedGroupId])
   function openSiblingCard(groupId: string) {
+    if (allRosterView && activeStudent) {
+      const card = personByRow.get(activeStudent.id)?.cards.find(student => student.groupId === groupId)
+      if (card) { setRosterSubject(groups.find(group => group.id === groupId)?.subject ?? ''); setActiveStudentId(card.id); return }
+    }
     setActiveStudentId(null)
     setSelectedGroupId(groupId)
     setPendingOpenGroup(groupId)
@@ -2843,7 +2886,8 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
           />
         </motion.div>
 
-        {renderRoster ? renderRoster(allRosterView ? null : selectedGroupId ?? '') : <>
+        {allRosterView && <StudentSubjectFilter subjects={rosterSubjects} value={selectedSubject} onChange={changeRosterSubject} />}
+        {renderRoster ? renderRoster(allRosterView ? null : selectedGroupId ?? '', allRosterView ? selectedSubject : '') : <>
         {assignmentError && <Alert tone="danger" text={assignmentError} />}
         {/* Student table */}
         <AnimatePresence>
@@ -3010,7 +3054,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
                         const phone = maskRosterPhone(student.phone ?? '')
                         const details = [phone, student.schoolClass].filter(Boolean)
                         const assignments = allRosterView ? studentAssignmentLabels(student).join(' · ') || emptyAssignmentLabel : ''
-                        const isSelected = student.id === activeStudentId
+                        const isSelected = !!activeStudentId && rosterPersonKey(student) === rosterPersonKey(studentsById.get(activeStudentId) ?? student)
                         const colBg = (key: SortKey) =>
                           sortKey === key ? { background: 'color-mix(in srgb, var(--color-accent) 5%, transparent)' } : {}
                         return (
@@ -3018,6 +3062,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
                           {sectionLabel}
                           <tr
                             className={isDesktop ? 'roster-compact-row' : undefined}
+                            data-person-key={rosterPersonKey(student)}
                             data-pin-row={pinned || undefined}
                             data-pin-dragging={dragging || undefined}
                             data-pin-drop={dropAt}
@@ -3048,7 +3093,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
                                 <PinStar pinned={pinned} name={tn(student.name)} onToggle={() => pins.toggle(pinKey)} size={17} />
                                 </div>
                                 <div data-row-title style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>
-                                  <FadeText>{tn(student.name)}</FadeText>
+                                  {personByRow.get(student.id) ? <StudentPersonHint person={personByRow.get(student.id)!} enabled={!selectedSubject && personByRow.get(student.id)!.directions.length > 0}><span tabIndex={0} style={{ display: 'block' }}><FadeText>{tn(student.name)}</FadeText></span></StudentPersonHint> : <FadeText>{tn(student.name)}</FadeText>}
                                   {isDesktop ? (
                                     (details.length > 0 || assignments) && <RosterDescription compact text={[...details, assignments].filter(Boolean).join(' · ')} />
                                   ) : <>
@@ -3159,6 +3204,8 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
           >
             <StudentPanel
               student={activeStudent}
+              person={personByRow.get(activeStudent.id)}
+              subjectFilter={allRosterView ? selectedSubject : activeStudentGroup.subject}
               group={activeStudentGroup}
               onClose={() => setActiveStudentId(null)}
               onDelete={async () => {
@@ -3219,8 +3266,17 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
             initialGroupId={allRosterView ? null : selectedGroupId}
             onClose={() => { setShowAddStudent(false); setShowAddStudentPicker(false); clearDrafts('groups.addStudent.') }}
             onSave={async (groupId, s) => {
+              if (groupId === '__individual__') {
+                const subject = s.subjects[0]
+                const look = resolveSubjectPalette(subject)
+                const result = await addIndividualStudent({ ...s, subject: subject as Group['subject'], level: s.levels?.[subject] ?? '',
+                  icon: SUBJECT_ICONS[subject] ?? '', color: look.accent, colorSoft: look.soft,
+                  tracks: s.subjects.slice(1).map(subject => ({ subject, level: s.levels?.[subject] ?? '' })),
+                })
+                return { ...result, error: (result.error as { message?: string } | null)?.message ?? null }
+              }
               const { inviteToken, studentId, error } = groupId ? await addStudentToGroup(groupId, s) : await addUnassignedStudent(s)
-              return { inviteToken: inviteToken ?? null, studentId: studentId ?? null, error: (error as { message?: string } | null)?.message ?? null }
+              return { inviteToken: inviteToken ?? null, studentId: studentId ?? null, groupId: groupId || null, error: (error as { message?: string } | null)?.message ?? null }
             }}
           />
         )}

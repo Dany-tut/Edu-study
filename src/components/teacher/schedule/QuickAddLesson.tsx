@@ -1,14 +1,19 @@
 import OpticalText from '../../OpticalText'
 import { textFadeStyle } from '../../../lib/textFades'
 import { SubjectMark } from '../../icons/SubjectMark'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pencil } from '../../icons/appIcons'
 import Modal from '../../Modal'
 import DateTimeField from '../../DateTimeField'
 import { wallDateTimeInTz } from '../../../lib/teacherTz'
 import { CheckboxMark } from '../../Checkbox'
 import { btn } from '../../../lib/pillStyles'
-import { useGroups } from '../../../lib/useGroups'
+import { useGroups, useAllStudents } from '../../../lib/useGroups'
+import { studentPeople } from '../../../lib/studentPersonRoster'
+import TeacherSelect from '../TeacherSelect'
+import FloatField from '../../FloatField'
+import { Alert } from '../../Alert'
+import { OverlayScrollArea } from '../OverlayScroll'
 import { useLang, useT, type Lang } from '../../../lib/i18n'
 import { fetchGroupUpcoming, type SchedItem } from '../../../lib/teacherSchedule'
 import { CALENDAR_BACKDROP } from './calendarMotion'
@@ -31,34 +36,48 @@ const toIso = (day: string, time: string) => {
 }
 const fromIso = (iso: string) => wallDateTimeInTz(iso, 'Europe/Moscow')
 
-export default function QuickAddLesson({ day, onClose, onMove, onAdd }: {
+export default function QuickAddLesson({ day, onClose, onMove, onAdd, onAddStudent }: {
   day: string
   onClose: () => void
   onMove: (lessonId: string, date: string, time: string, notify: boolean) => void
+  onAddStudent: (studentId: string, subject: string, title: string, date: string, time: string, notify: boolean) => Promise<void>
   onAdd: (groupId: string, title: string, date: string, time: string, notify: boolean) => void
 }) {
   const t = useT()
   const lang = useLang(s => s.lang)
   const dayShort = (date: string) => formatDay(date, lang)
   const { groups } = useGroups()
-  const [groupId, setGroupId] = useState<string | null>(null)
+  const students = useAllStudents()
+  const people = useMemo(() => studentPeople(students, groups), [students, groups])
+  const [recipient, setRecipient] = useState('')
+  const [subject, setSubject] = useState('')
+  const groupId = recipient.startsWith('group:') ? recipient.slice(6) : null
+  const person = people.find(item => item.key === recipient)
+  const direction = person?.directions.find(item => item.subject === subject)
+  const [saving, setSaving] = useState(false)
+  const submitting = useRef(false)
+  const [saveError, setSaveError] = useState('')
+  const [loadError, setLoadError] = useState(false)
   const [upcoming, setUpcoming] = useState<SchedItem[] | null>(null)
   const [picked, setPicked] = useState<string | 'custom' | null>(null)
   const [customTitle, setCustomTitle] = useState('')
   const [when, setWhen] = useState(() => toIso(day, '16:00'))
   const [notify, setNotify] = useState(true)
 
-  // Первая группа по умолчанию.
-  useEffect(() => { if (!groupId && groups.length) setGroupId(groups[0].id) }, [groups, groupId])
 
-  // Список будущих занятий выбранной группы.
+
+  // Every response belongs to its recipient AND subject; ignore a late A after B.
+  const queryGroup = groupId ?? (direction?.group?.isIndividual ? direction.group.id : null)
+  const queryStudent = direction?.student.id
   useEffect(() => {
-    if (!groupId) return
+    setUpcoming(null); setPicked(null); setLoadError(false)
+    if (!queryGroup && !queryStudent) return
     let alive = true
-    setUpcoming(null); setPicked(null)
-    fetchGroupUpcoming(groupId).then(list => { if (alive) setUpcoming(list) })
+    fetchGroupUpcoming(queryGroup, queryStudent, person ? subject : undefined)
+      .then(list => { if (alive) { setUpcoming(list); if (!list.length) setPicked('custom') } })
+      .catch(() => { if (alive) { setUpcoming([]); setLoadError(true); setPicked('custom') } })
     return () => { alive = false }
-  }, [groupId])
+  }, [queryGroup, queryStudent, subject, recipient])
 
   const target = fromIso(when)
   const pickedItem = useMemo(
@@ -71,50 +90,48 @@ export default function QuickAddLesson({ day, onClose, onMove, onAdd }: {
     if (u.time) setWhen(toIso(target.day, u.time))
   }
 
-  const canSubmit = picked === 'custom' ? customTitle.trim().length > 0 : !!pickedItem
-  const submit = () => {
-    if (!canSubmit) return
-    if (picked === 'custom' && groupId) onAdd(groupId, customTitle.trim(), target.day, target.time, notify)
-    else if (pickedItem) onMove(pickedItem.id, target.day, target.time, notify)
+  const canSubmit = !!(groupId || direction) && !saving && (picked === 'custom' ? customTitle.trim().length > 0 : !!pickedItem)
+  const submit = async () => {
+    if (!canSubmit || submitting.current) return
+    submitting.current = true
+    setSaving(true); setSaveError('')
+    try {
+      if (picked === 'custom' && person && direction) await onAddStudent(direction.student.id, subject, customTitle.trim(), target.day, target.time, notify)
+      else if (picked === 'custom' && groupId) await onAdd(groupId, customTitle.trim(), target.day, target.time, notify)
+      else if (pickedItem) await onMove(pickedItem.id, target.day, target.time, notify)
+    } catch { setSaveError(t('Не удалось назначить занятие — попробуйте ещё раз.')) }
+    finally { submitting.current = false; setSaving(false) }
   }
 
   const movesFromOtherDay = pickedItem && pickedItem.date !== target.day
   const cta = picked === 'custom' ? t('Добавить') : movesFromOtherDay ? t('Перенести сюда') : t('Поставить сюда')
 
   const footer = (
-    <button data-hover="layer" onClick={submit} style={btn('L', 'primary', canSubmit ? undefined : { opacity: 0.5, pointerEvents: 'none' })}><OpticalText as="iskra-button-label">{cta}</OpticalText></button>
+    <button data-hover="layer" disabled={!canSubmit} onClick={() => void submit()} style={btn('L', 'primary', canSubmit ? undefined : { opacity: 0.5, pointerEvents: 'none' })}><OpticalText as="iskra-button-label">{saving ? t('Сохранение…') : cta}</OpticalText></button>
   )
 
   return (
       <Modal onClose={onClose} title={t('Добавить занятие')} subtitle={dayShort(target.day)} width={460} footer={footer} backdropStyle={CALENDAR_BACKDROP}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Кому */}
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--color-text-3)', marginBottom: 8 }}>{t('Кому')}</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {groups.map(g => (
-                <button data-hover="layer"
-                  key={g.id}
-                  onClick={() => setGroupId(g.id)}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 999,
-                    border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
-                    background: g.id === groupId ? 'var(--color-purple-soft)' : 'var(--color-bg-3)',
-                    color: g.id === groupId ? 'var(--color-purple-text)' : 'var(--color-text-2)',
-                  }}
-                >
-                  <span><SubjectMark subject={g.subject} size={16} /></span>{g.name}
-                </button>
-              ))}
-            </div>
-          </div>
+          <TeacherSelect value={recipient} placeholder={t('Кому')} onChange={value => {
+            if (saving) return
+            setRecipient(value); setSaveError(''); setUpcoming(null); setPicked(null)
+            const person = people.find(item => item.key === value)
+            setSubject(person?.directions.length === 1 ? person.directions[0].subject : '')
+          }} options={[
+            ...groups.filter(group => !group.isIndividual).map(group => ({ value: 'group:' + group.id, label: group.name, icon: <SubjectMark subject={group.subject} size={16} /> })),
+            ...people.map(person => ({ value: person.key, label: person.student.name })),
+          ]} />
+          {person && <TeacherSelect value={subject} placeholder={t('Предмет')} onChange={value => { if (!saving) { setSubject(value); setUpcoming(null); setPicked(null) } }} options={person.directions.map(item => ({ value: item.subject, label: item.subject, icon: <SubjectMark subject={item.subject} size={16} /> }))} />}
+          {saveError && <Alert tone="danger" text={saveError} />}
+          {loadError && <Alert tone="danger" text={t('Не удалось загрузить занятия')} />}
 
           {/* Урок */}
           <div>
             <div style={{ fontSize: 12, color: 'var(--color-text-3)', marginBottom: 8 }}>{t('Какое занятие')}</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 240, overflowY: 'auto' }} className="no-scrollbar">
-              {!groupId ? (
-                <div style={{ padding: '18px 0', textAlign: 'center', fontSize: 13, color: 'var(--color-text-4)' }}>{groups.length === 0 ? t('Нет групп') : t('Выберите группу')}</div>
+            <OverlayScrollArea style={{ maxHeight: 240 }} padding="0" scrollStyle={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {!groupId && !direction ? (
+                <div style={{ padding: '18px 0', textAlign: 'center', fontSize: 13, color: 'var(--color-text-4)' }}>{person ? t('Выберите предмет') : t('Выберите ученика или группу')}</div>
               ) : upcoming === null ? (
                 <div style={{ padding: '18px 0', textAlign: 'center', fontSize: 13, color: 'var(--color-text-4)' }}>{t('Загрузка…')}</div>
               ) : (
@@ -155,15 +172,9 @@ export default function QuickAddLesson({ day, onClose, onMove, onAdd }: {
                   </button>
                 </>
               )}
-            </div>
+            </OverlayScrollArea>
             {picked === 'custom' && (
-              <input
-                autoFocus
-                value={customTitle}
-                onChange={e => setCustomTitle(e.target.value)}
-                placeholder={t('Название занятия')}
-                style={{ width: '100%', marginTop: 8 }}
-              />
+              <FloatField label={t('Название занятия')} value={customTitle} onChange={setCustomTitle} disabled={saving} />
             )}
           </div>
 

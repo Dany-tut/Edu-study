@@ -112,7 +112,7 @@ const readWeekAuthScope = () => weekAuthScope
 
 type WeekRow = {
   id: string; date: string; time_start: string | null; time_end: string | null
-  lesson_title: string | null; lesson_number: number | null
+  lesson_title: string | null; lesson_number: number | null; subject: string | null
   group_id: string | null; student_id: string | null; status: string | null
   node_type: string | null; lesson_id: string | null
   groups: { name: string; color: string | null } | null
@@ -146,7 +146,7 @@ export function useTeacherWeek(start: string) {
     const controller = new AbortController()
     void Promise.resolve(supabase
       .from('schedule_lessons')
-      .select('id, date, time_start, time_end, lesson_title, lesson_number, group_id, student_id, status, node_type, lesson_id, groups(name, color), lessons(delivery_mode)')
+      .select('id, date, time_start, time_end, lesson_title, lesson_number, subject, group_id, student_id, status, node_type, lesson_id, groups(name, color), lessons(delivery_mode)')
       .gte('date', start)
       .lte('date', addDays(start, 6))
       .abortSignal(controller.signal))
@@ -191,7 +191,7 @@ export function useTeacherWeek(start: string) {
         studentId: r.student_id,
         who: r.groups?.name ?? stu?.name ?? '',
         color: r.groups?.color ?? 'var(--color-purple)',
-        subject: group?.subject?.trim() || stu?.subject?.trim() || undefined,
+        subject: r.subject?.trim() || group?.subject?.trim() || stu?.subject?.trim() || undefined,
         level: group?.level?.trim() || undefined,
         isIndividual: r.group_id ? group?.isIndividual ?? false : true,
         cancelled: r.status === 'cancelled',
@@ -251,22 +251,31 @@ export const scheduleCancel = (id: string, notify = true) =>
 export const scheduleAdd = (groupId: string | null, studentId: string | null, title: string, date: string, time: string, notify = true) =>
   call('schedule_add', { p_group: groupId, p_student: studentId, p_title: title, p_date: date, p_time: time, p_notify: notify })
 
+/** Атомарно назначить урок ученику без курса, сохранив выбранный предмет. */
+export const scheduleAddStudent = (studentId: string, subject: string, title: string, date: string, time: string, notify = true) =>
+  call('schedule_add_student', { p_student: studentId, p_subject: subject, p_title: title, p_date: date, p_time: time, p_notify: notify })
+
 /**
  * Будущие занятия группы на ~6 недель вперёд — список для «+»: какой урок уже
  * стоит в расписании и на какой день. Групповое занятие бывает строкой группы и
  * двойниками учеников (0117) — берём одно, строку группы предпочитаем.
  */
-export async function fetchGroupUpcoming(groupId: string): Promise<SchedItem[]> {
+export async function fetchGroupUpcoming(groupId: string | null, studentId?: string, subject?: string): Promise<SchedItem[]> {
+  if (!groupId && !studentId) return []
   const today = todayMsk()
-  const { data } = await supabase
+  let query = supabase
     .from('schedule_lessons')
     .select('id, date, time_start, time_end, lesson_title, lesson_number, group_id, student_id, status, node_type, lesson_id, lessons(delivery_mode)')
-    .eq('group_id', groupId)
+
     .gte('date', today)
     .lte('date', addDays(today, 42))
     .neq('status', 'cancelled')
     .order('date')
     .order('time_start')
+  query = groupId ? query.eq('group_id', groupId) : query.eq('student_id', studentId!)
+  if (subject) query = query.eq('subject', subject)
+  const { data, error } = await query
+  if (error) throw new Error('Не удалось загрузить занятия')
   type Row = {
     id: string; date: string; time_start: string | null; time_end: string | null
     lesson_title: string | null; lesson_number: number | null

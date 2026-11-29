@@ -209,71 +209,21 @@ export function useGroups() {
     desiredScore?: number
     paymentAmount?: number
     tracks?: GroupTrack[]
+    directionGoals?: Record<string, number>
+    requestId?: string
   }) {
     const uid = await getOwnerId()
-
-    // One individual (1:1) group card PER направление: the primary subject/level
-    // plus every extra track the teacher added. Each card is a separate group with
-    // its own student row for the same person — so the teacher can run schedule,
-    // journal and homework independently per subject. The student registers via the
-    // primary card's invite link; that's the token/id we hand back.
-    const cards: { subject: Group['subject']; level: string; icon: string }[] = [
-      { subject: s.subject, level: s.level, icon: s.icon },
-      ...(s.tracks ?? [])
-        .filter(t => t.subject.trim() || t.level.trim())
-        .map(t => ({
-          subject: t.subject as Group['subject'],
-          level: t.level,
-          icon: cardLook(t.subject).icon,
-        })),
-    ]
-
-    let firstInvite: string | null = null
-    let firstStudentId: string | null = null
-    let firstGroupId: string | null = null
-    let firstError: unknown = null
-
-    // One person across every направление-card of this new human.
-    const personId = crypto.randomUUID()
-
-    for (let i = 0; i < cards.length; i++) {
-      const card = cards[i]
-      const { data: groupData, error: groupError } = await supabase.from('groups').insert({
-        name: s.name,
-        subject: card.subject,
-        icon: card.icon,
-        level: card.level,
-        color: s.color,
-        color_soft: s.colorSoft,
-        start_date: null,
-        total_lessons: 0,
-        is_individual: true,
-        created_by: uid,
-      }).select().single()
-      if (groupError || !groupData) { firstError = firstError ?? groupError; continue }
-
-      const { data: studentData, error: studentError } = await supabase.from('students').insert({
-        group_id: groupData.id,
-        name: s.name,
-        phone: s.phone ?? '',
-        telegram_link: s.telegramLink ?? '',
-        parent_contact: s.parentContact ?? '',
-        desired_score: s.desiredScore ?? 80,
-        payment_amount: s.paymentAmount ?? 0,
-        person_id: personId,
-      }).select('id, invite_token').single()
-      if (studentError) { firstError = firstError ?? studentError; continue }
-      // Первая УСПЕШНАЯ карточка, а не карточка №0: упала первая, прошла вторая —
-      // учитель всё равно должен получить ссылку и шаг настройки.
-      if (!firstStudentId) {
-        firstInvite = studentData?.invite_token as string | null
-        firstStudentId = studentData?.id as string | null
-        firstGroupId = groupData.id as string
-      }
-    }
-
-    await load()
-    return { error: friendlyStudentError(firstError), inviteToken: firstInvite, studentId: firstStudentId, groupId: firstGroupId }
+    const cards = [{ subject: s.subject, level: s.level }, ...(s.tracks ?? [])].map(track => {
+      const look = cardLook(track.subject)
+      return { ...track, ...look, desiredScore: s.directionGoals?.[track.subject] ?? (track.subject === s.subject ? s.desiredScore ?? 0 : 0) }
+    })
+    const { data, error } = await supabase.rpc('create_individual_student', {
+      p_owner: uid, p_name: s.name, p_cards: cards, p_person: s.requestId ?? crypto.randomUUID(),
+      p_details: { phone: s.phone ?? '', telegramLink: s.telegramLink ?? '', parentContact: s.parentContact ?? '', paymentAmount: s.paymentAmount ?? 0 },
+    })
+    if (!error) await load()
+    const result = data as { studentId?: string; groupId?: string; inviteToken?: string } | null
+    return { error: friendlyStudentError(error), studentId: result?.studentId ?? null, groupId: result?.groupId ?? null, inviteToken: result?.inviteToken ?? null }
   }
 
   async function addStudentToGroup(targetGroupId: string, s: Partial<Student>) {

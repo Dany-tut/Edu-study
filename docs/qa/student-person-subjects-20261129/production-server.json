@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "project": "igsdwvwiqnozgwczzycx",
+  "migration": "20261129130001",
+  "sql_sha256": "6bc3c10acf471222b17b33355b3265956d50d52d2a0d11d47f0067015871ee9b",
+  "function_bodies_match": true,
+  "invoker": true,
+  "anon_execute": false,
+  "authenticated_execute": true,
+  "timur_profile_unchanged": true,
+  "timur_events": 0,
+  "snapshot_verified": true,
+  "authenticated_browser": "PENDING",
+  "existing_policies_unchanged": true,
+  "existing_functions_unchanged": true,
+  "new_rpc_advisor_findings": 0,
+  "scope": "DDL, exact function bodies, effective ACL, unchanged existing policies/dependencies and unchanged addressed student profile/event count. Not authenticated browser/save proof."
+}

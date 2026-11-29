@@ -1,0 +1,8 @@
+.student-subject-filter.cj-tabs.roster-filter-tabs{flex-wrap:nowrap;width:max-content;max-width:none}
+.student-person-directions{display:flex;flex-direction:column;gap:16px}
+.student-person-direction{display:flex;flex-direction:column;gap:8px}
+.student-person-direction-heading{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700}
+.student-person-direction-heading small{margin-left:auto;color:var(--color-text-3);font-size:11px;font-weight:500}
+.student-person-goal{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:var(--color-amber-soft);border:1px solid var(--color-amber-border);font-size:12px;color:var(--color-text-3)}
+.student-person-goal strong{color:var(--color-amber-text);font-size:13px}
+.student-person-next{font-size:11px;color:var(--color-text-3);line-height:1.5}

@@ -1,0 +1,123 @@
+[
+  {
+    "test": "filter motion observed before click: table x/y/width and page scroll remain stable",
+    "status": "PASS",
+    "frames": 52
+  },
+  {
+    "test": "real groups component / enrolment filter / namesakes / goals / actual custom hint",
+    "status": "PASS"
+  },
+  {
+    "test": "real registration / mandatory levels / per-subject goals / focus preserves goal / failure preserves draft / retry",
+    "status": "PASS"
+  },
+  {
+    "test": "real QuickAdd / owned student without course / selected Biology / failure and retry",
+    "status": "PASS"
+  },
+  {
+    "test": "late Chemistry response cannot replace Biology upcoming lesson",
+    "status": "PASS"
+  },
+  {
+    "test": "real journal overview / one person / subject membership / custom hint",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "pc",
+    "width": 1280,
+    "height": 720,
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "pc",
+    "width": 1280,
+    "height": 720,
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "ipad",
+    "width": 1180,
+    "height": 820,
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "ipad",
+    "width": 1180,
+    "height": 820,
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "ipad",
+    "width": 820,
+    "height": 1180,
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "ipad",
+    "width": 820,
+    "height": 1180,
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "iphone",
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "iphone",
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "iphone",
+    "width": 320,
+    "height": 740,
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "iphone",
+    "width": 320,
+    "height": 740,
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "android",
+    "width": 412,
+    "height": 915,
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "test": "real roster responsive filter regression",
+    "platform": "android",
+    "width": 412,
+    "height": 915,
+    "theme": "dark",
+    "status": "PASS"
+  }
+]

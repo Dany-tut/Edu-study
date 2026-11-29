@@ -1,0 +1,27 @@
+{
+  "base": "3e374f93a5532ed1688de3c982ed51f14a65d44a",
+  "types": {
+    "status": "PASS",
+    "scope": "full src, strict/noEmit, package.json-pinned @tiptap types resolved from isolated install"
+  },
+  "check_ui": "PASS",
+  "logic": "PASS",
+  "sql": "PASS - isolated PGlite, existing schedule_add plus both new invoker RPCs; explicit owner denial with permissive staff INSERT policies",
+  "browser": {
+    "status": "PASS",
+    "cases": 18,
+    "data": "fixture sources and callbacks; real UI components"
+  },
+  "motion": {
+    "status": "PASS",
+    "frames": 52
+  },
+  "production": {
+    "migration_applied": true,
+    "published": false,
+    "user_data_changed": false,
+    "read_only_student_subjects": "Confirmed both requested subjects on existing unassigned student; no rows changed",
+    "server_review": "PASS, see production-server.json"
+  },
+  "overall": "PARTIAL: authenticated server/device/full UI matrix are builder gates"
+}

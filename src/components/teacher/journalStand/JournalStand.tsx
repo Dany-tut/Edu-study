@@ -1,4 +1,7 @@
 import OpticalText from '../../OpticalText'
+import { type StudentPerson } from '../../../lib/studentPersonRoster'
+import { journalSubjectSlots, journalPersonRows } from '../../../lib/journalSubjectScope'
+import { StudentPersonHint } from '../StudentPersonSubjects'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import ScrollFade from '../../ScrollFade'
 import { textFadeLines } from '../../../lib/textFades'
@@ -340,6 +343,8 @@ export function ProfileWorks({
   )
 }
 interface MatrixProps {
+  personByRow?: Map<string, StudentPerson>
+  allSubjects?: boolean
   profileId?: (student: Student) => string
   pendingAttendance?: PendingJournal[]
   onOpenAttendance?: (cells: JournalCell[], preset?: AttendancePreset) => void
@@ -547,6 +552,7 @@ export function Matrix(props: MatrixProps) {
     </details>}
     {selected.tab === 'Посещаемость' && props.onOpenAttendance && !props.transfer && <p className="cj-note" role="status">Нажмите ячейку, чтобы отметить посещаемость или поставить оценку. Название урока открывает отметки для учеников из текущего списка, у которых есть это занятие в расписании.</p>}
     {overview ? <GroupOverview key={[selected.strip, groupLabel, selected.course, selected.module].join(':')}
+      renderPerson={(student, child) => props.personByRow?.get(student.id) ? <StudentPersonHint person={props.personByRow.get(student.id)!} enabled={!!props.allSubjects && props.personByRow.get(student.id)!.directions.length > 0}>{child}</StudentPersonHint> : child}
       entries={entries} studentId={selected.student} search={selected.search} today={today} scopeLabel={scopeLabel}
       groupLabel={groupLabel} studentGroupLabel={groups.find(g => g.id === entry?.student.groupId)?.name} example={example} onStudent={student => {setReportHost(null);set({student,workRef:''})}}
       onWork={goToWork} onProfile={() => setReportHost(host.current?.closest<HTMLElement>('.js-journal-host') ?? null)} /> :
@@ -562,7 +568,7 @@ export function Matrix(props: MatrixProps) {
   </section>
 }
 
-function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate }: MatrixProps & {attention: boolean}) {
+function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate, personByRow, allSubjects }: MatrixProps & {attention: boolean}) {
   const { viewport, scroller: frame } = useScrollEdges()
   const detail = selected.workRef ?? ''
   const visible = entries.filter(e =>
@@ -754,10 +760,17 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
               <tr key={student.id} data-student-id={student.id}>
                 <th scope="row" aria-colindex={1}>
                   <div className="js-name-row">
+                  {personByRow?.get(student.id) ? <StudentPersonHint person={personByRow.get(student.id)!} enabled={!!allSubjects && personByRow.get(student.id)!.directions.length > 0}>
                   <button type="button" className="js-name" title={student.name} aria-label={student.name}
                     aria-pressed={entry?.student.id === student.id} onClick={() => set({ student: student.id, workRef: '' })}>
                     <span className="cj-avatar" aria-hidden>{monogram(student.name)}</span><span><OpticalText as="iskra-button-label">{student.name}</OpticalText></span>
                   </button>
+                  </StudentPersonHint> : <>
+                  <button type="button" className="js-name" title={student.name} aria-label={student.name}
+                    aria-pressed={entry?.student.id === student.id} onClick={() => set({ student: student.id, workRef: '' })}>
+                    <span className="cj-avatar" aria-hidden>{monogram(student.name)}</span><span><OpticalText as="iskra-button-label">{student.name}</OpticalText></span>
+                  </button>
+                  </>}
                   {transfer && !withWork && onOpenAttendance && rowCells(student.id).length > 0 && <TransferMenu label={'Строка · ' + student.name}
                     caption={student.name} items={[
                       { label: 'Был на всех уроках', onSelect: () => onOpenAttendance(rowCells(student.id), 'present') },
@@ -1056,15 +1069,19 @@ export default function JournalStand({ owner, user, production = false }: { owne
           availableGroupIds={page === 'gradebook' ? groupIds : undefined}
           renderRoster={
             page === 'gradebook'
-              ? (groupId) => {
-                  const visible = roster.filter(
-                    (e) => groupId === null || (e.student.groupId === groupId && !!groupId)
-                  )
+              ? (groupId, subject) => {
+                  const subjectSlots = journalSubjectSlots(data, slots, subject)
+                  const { entries: visible, personByRow } = journalPersonRows(roster, data.groups, groupId, subject)
                   const unique = visible.filter(
                     (entry, i) => visible.findIndex((e) => sameLearner(entry.student, e.student)) === i
-                  )
+                  ).map(entry => {
+                    const works = subject ? studentWorks(data, index!, entry.student, subjectSlots, today) : entry.works
+                    return { ...entry, works, stats: workStats(works, today) }
+                  })
                   return (
                     <Matrix
+                      personByRow={personByRow}
+                      allSubjects={!subject}
                       profileId={student => canonicalProfile(student).id}
                       pendingAttendance={pendingAttendance}
                       onOpenAttendance={setAttendanceCells}
@@ -1077,7 +1094,7 @@ export default function JournalStand({ owner, user, production = false }: { owne
                       groups={data.groups}
                       scopeLabel={scopeLabel}
                       entries={unique}
-                      slots={slots}
+                      slots={subjectSlots}
                       picker={picker}
                       selected={selected}
                       set={set}

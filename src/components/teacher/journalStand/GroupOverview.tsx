@@ -423,6 +423,7 @@ export function StudentOverviewCard({
 }
 
 type Props = {
+  renderPerson?: (student: Student, child: React.ReactElement<Record<string, unknown>>) => ReactNode
   entries: RosterEntry[]
   studentId: string
   search: string
@@ -438,6 +439,7 @@ type Props = {
 const perPage = 10
 export default function GroupOverview({
   entries,
+  renderPerson = (_student, child) => child,
   studentId,
   search,
   today,
@@ -579,12 +581,12 @@ export default function GroupOverview({
                     .map(({ student, report: r }) => (
                       <tr key={student.id} onClick={() => onStudent(student.id)}>
                         <th scope="row">
-                          <button className="js-name" aria-label={student.name} data-person={student.id}>
+                          {renderPerson(student, <button className="js-name" aria-label={student.name} data-person={student.id}>
                             <span className="cj-avatar" aria-hidden>
                               {initials(student.name)}
                             </span>
                             <span>{student.name}</span>
-                          </button>
+                          </button>)}
                         </th>
                         <td>{percent(r.stats.average)}</td>
                         <td>

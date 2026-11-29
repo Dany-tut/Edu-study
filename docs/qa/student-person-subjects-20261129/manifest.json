@@ -1,0 +1,19 @@
+{
+  "base": "3e374f93a5532ed1688de3c982ed51f14a65d44a",
+  "files": {
+    "src/components/teacher/StudentPersonSubjects.tsx": "5bc1b76843ea05584477ded1642bb0e4a43aacac4f80031aabe9972de44594f5",
+    "src/components/teacher/StudentSubjectFilter.tsx": "c6691d14fba298be589430c3c3395eda42f4669b25542caa9bfcea7de8bcf2f5",
+    "src/components/teacher/journalStand/GroupOverview.tsx": "16b2c076ae86ed785f4079742ad931c4b394639608e2d11592d19cde973c70d4",
+    "src/components/teacher/journalStand/JournalStand.tsx": "e7f685cc8a65dfe40f2204f31ef324a567ea09d7940f118f53712393eafac5d5",
+    "src/components/teacher/schedule/QuickAddLesson.tsx": "fe41d11f50195ac52056909893c30107f6395158e28a13b109ff12ca985cea0c",
+    "src/components/teacher/schedule/TeacherSchedule.tsx": "8bdd2c9c4d2ffdf9846172ac487ee5fcb1860e326bb0a47b7c6b145c79ff0145",
+    "src/components/teacher/studentSubjectFilter.css": "e3f2d12d624b17b932c31d1f370a00bb86fd30fe88fd1850fa0a4abddf621084",
+    "src/lib/journalSubjectScope.ts": "b13c5c194dceae9bec3d4c506a8d8e3738b3e51bec78327b8141c0abc7e06a07",
+    "src/lib/studentPersonRoster.ts": "a31ac9734d3b4fe7e2ec34953b2a152d17b5208af2016fe70709ce2c2359d628",
+    "src/lib/teacherSchedule.ts": "fe9fcb1ba0b9dab6b11390cae92e727f015137719aaa56dc1edf427fae06efd9",
+    "src/lib/useGroups.ts": "c879d9f6f62ab65c4728b63cae80b09b4dca320678b56d81ae1a2baccc7b96e4",
+    "src/lib/useStudentUpcoming.ts": "882b449a7f2a9bfc00eaab3189e3b0fb48c34cbd335410d4c52e18d69854ae00",
+    "src/pages/teacher/TeacherGroupsPage.tsx": "966e5087b1d16ae030f7974f813fcfbddfafc4c8708248725b07e5a43a51d7bb",
+    "supabase/migrations/20261129130001_schedule_student_subject.sql": "6bc3c10acf471222b17b33355b3265956d50d52d2a0d11d47f0067015871ee9b"
+  }
+}

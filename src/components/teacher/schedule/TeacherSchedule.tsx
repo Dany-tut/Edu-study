@@ -25,7 +25,7 @@ import { useScrollFades } from '../../../lib/useScrollFades'
 import { useT } from '../../../lib/i18n'
 import {
   useTeacherWeek, todayMsk, addDays, weekStart, scheduleMove, scheduleShift, scheduleCancel,
-  scheduleUndo, scheduleAdd, scheduleError, type SchedItem, type SchedUndo,
+  scheduleUndo, scheduleAdd, scheduleAddStudent, scheduleError, type SchedItem, type SchedUndo,
 } from '../../../lib/teacherSchedule'
 
 /*
@@ -164,8 +164,8 @@ export default function TeacherSchedule({ mobile = false, embedded = false, read
   }
 
   // ── действия ───────────────────────────────────────────────────────────────
-  const run = async (fn: () => Promise<{ undo?: SchedUndo }>, text: string) => {
-    if (busy) return
+  const run = async (fn: () => Promise<{ undo?: SchedUndo }>, text: string, rethrow = false) => {
+    if (busy) { if (rethrow) throw new Error('Дождитесь сохранения'); return }
     setBusy(true)
     try {
       const r = await fn()
@@ -173,6 +173,7 @@ export default function TeacherSchedule({ mobile = false, embedded = false, read
       setToast({ text, undo: r.undo })
     } catch (e) {
       setToast({ text: t(scheduleError(e)), tone: 'danger' })
+      if (rethrow) throw e
     } finally {
       setBusy(false)
       reload()
@@ -631,7 +632,7 @@ export const CalendarOverlays = forwardRef<CalendarOverlayHandle, {
   mobile: boolean
   onOpen?: (item: SchedItem) => void
   onAttendance: (item: SchedItem) => void
-  onAction: (fn: () => Promise<{ undo?: SchedUndo }>, text: string) => Promise<void>
+  onAction: (fn: () => Promise<{ undo?: SchedUndo }>, text: string, rethrow?: boolean) => Promise<void>
   onSelectDay: (day: string) => void
   /** ПК: «Начать / Завершить урок» в карточке занятия. На телефоне они в «Моём дне». */
   lifecycle?: boolean
@@ -719,6 +720,10 @@ export const CalendarOverlays = forwardRef<CalendarOverlayHandle, {
             day={addDay}
             onClose={() => setAddDay(null)}
             onMove={(id, date, time, notify) => { setAddDay(null); onSelectDay(date); void onAction(() => scheduleMove(id, date, time, notify), `${shortLabel(date)}, ${time}`) }}
+            onAddStudent={async (studentId, subject, title, date, time, notify) => {
+              await onAction(() => scheduleAddStudent(studentId, subject, title, date, time, notify), `${title} · ${shortLabel(date)}, ${time}`, true)
+              setAddDay(null); onSelectDay(date)
+            }}
             onAdd={(gid, title, date, time, notify) => { setAddDay(null); onSelectDay(date); void onAction(() => scheduleAdd(gid, null, title, date, time, notify), `${title} · ${shortLabel(date)}, ${time}`) }}
           />
         )}
