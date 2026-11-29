@@ -172,7 +172,7 @@ type HWTaskType = TaskTypeId
 type HWTask = Omit<TaskPayload, 'type'> & { type: HWTaskType }
 
 
-import { RecordingLines, TranscriptionAction, useTranscriptionOwner, type TranscriptRail } from '../../components/teacher/LocalTranscription'
+import { RecordingLines, TranscriptionAction, useTranscriptionOwner, type TranscriptRail, type TranscriptionStatus } from '../../components/teacher/LocalTranscription'
 import { useLessonRecap, useRecapAvailable } from '../../components/teacher/useLessonRecap'
 import { RecapAppliedToast, RecapEntryCard, applyRecap, undoRecapPart, type RecapCourseCtx } from '../../components/teacher/LessonRecapEntry'
 import type { RecapControl } from '../../components/teacher/LessonRecapPanel'
@@ -180,11 +180,12 @@ import type { RecapPublished } from '../../lib/lessonRecap'
 import '../../components/teacher/lessonRecapPanel.css'
 import { termsSubject } from '../../lib/transcriptTerms'
 import { readTranscript, transcriptTime, type LessonTranscript } from '../../lib/localTranscription'
-import { readEdit, editFor, mergePlan, playerClips, clipOffsets, initialEdit, appendClip, addCut, moveClip, removeClip, type LessonEdit } from '../../lib/lessonEdit'
-import { MontageStrip, RecordingClipsCard, RecordingSteps, clipsKey, fmtTime, probeDuration, type RecordingStep } from '../../components/teacher/RecordingMontage'
+import { readEdit, editFor, mergePlan, playerClips, clipOffsets, initialEdit, appendClip, addCut, moveClip, removeClip, editTotal, keptDuration, type LessonEdit } from '../../lib/lessonEdit'
+import { MontageCard, MontageStrip, RecordingClipsCard, ReviewCard, clipsKey, fmtTime, probeDuration, type ReviewStats } from '../../components/teacher/RecordingMontage'
+import Modal from '../../components/Modal'
 import { useIpadScreenActions } from '../../store/ipadRailActionsStore'
 import { PLATFORM } from '../../lib/platform'
-import { Plus as PlusIcon, Scissors } from '../../components/icons/appIcons'
+import { Clapperboard, Plus as PlusIcon, Scissors } from '../../components/icons/appIcons'
 import { playbackPlan, type LessonStatsSummary } from '../../lib/lessonMontage'
 import { lessonNumberShift } from '../../lib/lessonNumber'
 
@@ -2004,8 +2005,15 @@ export function CenterRecording({
   const editBase = probed || total
   const edit = savedEdit ?? (lesson.videoUrl && editBase > 0 ? initialEdit(lesson.videoUrl, editBase) : undefined)
   const montageReady = !!lesson.videoUrl && !!source && ['file', 'youtube', 'rutube'].includes(source.kind)
-  const [step, setStep] = useState<RecordingStep>(() => lesson.transcript || lesson.timecodes?.length ? 'review' : 'montage')
-  const onMontage = montageReady && step === 'montage'
+  // Окно «Монтаж» (концепт стр. 36): работа с дорожкой — в окне, во вкладке — карточка.
+  const [montageOpen, setMontageOpen] = useState(false)
+  const montagePlayer = useRef<LessonVideoHandle>(null)
+  const [montageAt, setMontageAt] = useState(0)
+  const onMontage = montageReady && montageOpen
+  const openMontage = (student = false) => {
+    playerRef.current?.pause()
+    setSel(null); setAsStudent(student); setMontageOpen(true)
+  }
   const [asStudent, setAsStudent] = useState(false)
   const [sel, setSel] = useState<[number, number] | null>(null)
   const [history, setHistory] = useState<(LessonEdit | undefined)[]>([])
@@ -2102,7 +2110,7 @@ export function CenterRecording({
     onUpdate({ ...lesson, videoUrl: undefined, timecodes: undefined, transcript: undefined })
   }
   const canSeek = !!source && ['file','gdrive','youtube','rutube'].includes(source.kind)
-  const content = (transcriptionAction: React.ReactNode, rail?: TranscriptRail, chapters?: ChapterControls) => {
+  const content = (transcriptionAction: React.ReactNode, rail?: TranscriptRail, chapters?: ChapterControls, status?: TranscriptionStatus) => {
   // Keep TranscriptionAction mounted: switching views must not discard its draft/job.
   // Preview renders the same read-only recording component as LessonPage.
   if (preview) return <ScrollFade maxHeight="100%" style={{ flex: 1, minHeight: 0 }} scrollStyle={{ padding: '18px 16px 22px' }}>
@@ -2113,10 +2121,33 @@ export function CenterRecording({
       clips={source.kind === 'file' && !localFile ? playerClips(editFor(lesson)) : undefined} />
       : <p role="status">{t('Запись урока пока недоступна')}</p>}
   </ScrollFade>
-  const timecodePanel = <TimecodeRail rail={rail} chapters={chapters} transcriptionAction={transcriptionAction}
+  // Во вкладке с карточками инструменты расшифровки живут в карточке «Разбор»,
+  // в панели глав — только у записи с диска без плеера (там карточек нет).
+  const timecodeRail = (action?: React.ReactNode) => <TimecodeRail rail={rail} chapters={chapters} transcriptionAction={action}
     codes={chapters?.codes ?? rail?.draft.timecodes ?? codes} at={at} total={total}
     onChange={timecodes => chapters ? chapters.change(timecodes) : rail ? rail.change({...rail.draft, timecodes}) : onUpdate({...lesson, timecodes})}
     onSeek={canSeek ? seconds => playerRef.current?.playFrom(seconds) : undefined} />
+  const timecodePanel = timecodeRail(transcriptionAction)
+  // Итоги разбора для карточки: слова, паузы, голоса.
+  const reviewStats: ReviewStats | undefined = rail ? (() => {
+    const tr = rail.draft.transcript
+    const quiet = tr.montage?.quiet ?? []
+    return {
+      words: tr.segments.reduce((n, seg) => n + (seg.text.match(/\S+/g)?.length ?? 0), 0),
+      pauses: quiet.length, pauseTime: quiet.reduce((a, q) => a + q.end - q.start, 0),
+      voices: tr.speakers?.length ?? new Set(tr.segments.map(seg => seg.speaker ?? 'v1')).size,
+    }
+  })() : undefined
+  const montageLocked = !montageReady ? (linkSource?.kind === 'iframe'
+    ? 'Монтаж — для файла записи, YouTube и RuTube. Запись с Диска загрузите файлом.' : 'Монтаж недоступен для этой ссылки.') : undefined
+  const stageCards = <div className="rmc-stage-cards">
+    <MontageCard edit={montageReady ? edit : undefined} locked={montageLocked}
+      note={montageReady && !edit ? 'Запустите запись — появится шкала монтажа.' : undefined}
+      onOpen={() => openMontage()} onStudent={() => openMontage(true)} />
+    {status && <ReviewCard status={status} stats={reviewStats} tools={status.state === 'ready' ? transcriptionAction : undefined}
+      length={edit && montageReady ? (keptDuration(edit) < editTotal(edit) - 0.5 ? fmtTime(keptDuration(edit)) + ' после монтажа' : fmtTime(editTotal(edit))) : undefined}
+      stale={clipsChanged && !!lesson.transcript} />}
+  </div>
   if (lesson.videoUrl || localFile) {
     // Строка ссылки стоит над плеером, а не на всю ширину: главы справа
     // поднимаются до верха вкладки и показывают больше пунктов.
@@ -2194,8 +2225,6 @@ export function CenterRecording({
     const diskOnly = !!disk && source?.kind === 'iframe' && !isDriveLink(lesson.videoUrl)
     return (
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '18px 16px 22px 16px' }}>
-        {montageReady && !diskOnly && <RecordingSteps step={step} onStep={value => { setStep(value); setSel(null); setAsStudent(false) }} edit={edit}
-          onNext={() => { setStep('review'); setSel(null); setAsStudent(false) }} />}
         {diskOnly && linkRow}
         {diskOnly ? (
           // Диск, который не встраивается в iframe (Яндекс, Dropbox, OneDrive,
@@ -2231,9 +2260,6 @@ export function CenterRecording({
           scrollStyle={{height:'100%',boxSizing:'border-box',padding:`12px 16px ${RECORDING_BLEED}px ${16 + RECORDING_SIDE_BLEED}px`}}>
         <div className="recording-player-layout" style={{ '--recording-player-max-width': PLAYER_MAX_W, flex: 1, minHeight: 0, display: 'flex', alignItems: 'stretch', gap: 14 } as React.CSSProperties}>
           <div style={{ flex: 1, minWidth: 0, maxWidth: PLAYER_MAX_W, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ marginBottom: 4 }}>{linkRow}</div>
-            {localFile && !lesson.videoUrl && <small role="status">Видео открыто с компьютера. Текст и главы можно сохранить в уроке. Чтобы ученики могли смотреть запись, добавьте ссылку через «Изменить».</small>}
-            {localFile && lesson.videoUrl && <small role="status">{t('Плеер и расшифровка берут файл с компьютера — скачивать с диска не нужно. Ученики смотрят запись по ссылке.')}</small>}
             {source ? (
               <>
                 <LessonVideoPlayer
@@ -2246,7 +2272,6 @@ export function CenterRecording({
                   onPersist={() => {}}
                   onTime={(s, d) => { setAt(s); setTotal(d) }}
                   clips={canGlue ? playerClips(savedEdit) : undefined}
-                  montage={onMontage && asStudent ? montagePlan(lesson) : undefined}
                 />
                 {/* У Диска нет внешнего API: если файл не расшарен, его страница
                     /preview сама покажет «Нет доступа» внутри iframe, и перехватить
@@ -2294,27 +2319,42 @@ export function CenterRecording({
                 <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>{t('Предпросмотра нет — таймкоды справа можно проставить вручную')}</div>
               </div>
             )}
-            {recapCard}
-            {rail && (linesSlot ? createPortal(<RecordingLines rail={rail} fill at={at} onSeek={canSeek ? seconds => playerRef.current?.playFrom(seconds) : undefined}/>, linesSlot) : <RecordingLines rail={rail} at={at} onSeek={canSeek ? seconds => playerRef.current?.playFrom(seconds) : undefined}/>)}
           </div>
-
-          {onMontage && (edit
-            ? <RecordingClipsCard edit={edit} busy={clipBusy} menu={clipMenu} onMenu={open => { setClipMenu(open); setClipError('') }}
-              error={clipError || (clipsChanged && lesson.transcript ? 'Записи изменились после разбора — запустите расшифровку заново, чтобы текст и паузы легли на новую шкалу.' : !canGlue ? 'Подрезать и вырезать можно и здесь. Склеить несколько записей — когда основная запись лежит файлом (R2 или .mp4).' : '')}
-              onMove={(from, to) => updateEdit(moveClip(edit, from, to))} onRemove={index => updateEdit(removeClip(edit, index))}
-              onAddFile={file => void addClipFile(file)} onAddLink={url => void addClipLink(url)} />
-            : <div className="rmc-clips"><p className="rmc-hint">Запустите запись — появится шкала монтажа.</p></div>)}
-          {/* Таймкоды остаются смонтированными и на шаге «Монтаж»: внутри живёт расшифровка. */}
-          <div style={{ display: onMontage ? 'none' : 'contents' }}>{timecodePanel}</div>
+          {timecodeRail()}
         </div>
-        {onMontage && edit && <div style={{ marginTop: 14 }}>
-          <MontageStrip edit={edit} at={at} preview={asStudent} onPreview={setAsStudent} sel={sel} onSel={setSel}
-            onChange={updateEdit} canUndo={history.length > 0} onUndo={undoEdit}
-            onSeek={seconds => playerRef.current?.seekPaused(seconds)} onPlay={seconds => playerRef.current?.playFrom(seconds)}
-            onAdd={() => { if (canGlue) setClipMenu(true); else setClipError('Склеивать можно, когда основная запись — файл (R2 или .mp4).') }} />
-        </div>}
+        {/* Под видео с главами: строка записи, ниже — карточки этапов. */}
+        <div className="recording-under" style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+          {linkRow}
+          {localFile && !lesson.videoUrl && <small role="status">Видео открыто с компьютера. Текст и главы можно сохранить в уроке. Чтобы ученики могли смотреть запись, добавьте ссылку через «Изменить».</small>}
+          {localFile && lesson.videoUrl && <small role="status">{t('Плеер и расшифровка берут файл с компьютера — скачивать с диска не нужно. Ученики смотрят запись по ссылке.')}</small>}
+          {stageCards}
+          {recapCard}
+          {rail && (linesSlot ? createPortal(<RecordingLines rail={rail} fill at={at} onSeek={canSeek ? seconds => playerRef.current?.playFrom(seconds) : undefined}/>, linesSlot) : <RecordingLines rail={rail} at={at} onSeek={canSeek ? seconds => playerRef.current?.playFrom(seconds) : undefined}/>)}
+        </div>
         </ScrollFade>
         )}
+        <AnimatePresence>{onMontage && edit && source && <Modal key="montage" width={1240} padding={20} onClose={() => { setMontageOpen(false); setSel(null); setAsStudent(false) }}
+          title="Монтаж записи" subtitle={`${fmtTime(editTotal(edit))} → ${fmtTime(keptDuration(edit))} у ученика`}
+          icon={<span className="rmc-card-mark is-purple"><Clapperboard size={17} /></span>}
+          footer={<div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 20px 18px' }}>
+            <button data-hover="layer" type="button" style={btn('M', 'primary')} onClick={() => { setMontageOpen(false); setSel(null); setAsStudent(false) }}><Check size={15} /><OpticalText as="iskra-button-label">{t('Готово')}</OpticalText></button>
+          </div>}>
+          <div className="rmc-window">
+            <div className="rmc-window-top">
+              <LessonVideoPlayer key={'montage' + JSON.stringify([lesson.videoUrl, localUrl])} ref={montagePlayer} source={source} title={tc(lesson.title)}
+                timecodes={[]} initialWatch={startWatch} onPersist={() => {}} onTime={s => setMontageAt(s)}
+                clips={canGlue ? playerClips(savedEdit) : undefined} montage={asStudent ? montagePlan(lesson) : undefined} />
+              <RecordingClipsCard edit={edit} busy={clipBusy} menu={clipMenu} onMenu={open => { setClipMenu(open); setClipError('') }}
+                error={clipError || (clipsChanged && lesson.transcript ? 'Записи изменились после разбора — запустите расшифровку заново, чтобы текст и паузы легли на новую шкалу.' : !canGlue ? 'Подрезать и вырезать можно и здесь. Склеить несколько записей — когда основная запись лежит файлом (R2 или .mp4).' : '')}
+                onMove={(from, to) => updateEdit(moveClip(edit, from, to))} onRemove={index => updateEdit(removeClip(edit, index))}
+                onAddFile={file => void addClipFile(file)} onAddLink={url => void addClipLink(url)} />
+            </div>
+            <MontageStrip edit={edit} at={montageAt} preview={asStudent} onPreview={setAsStudent} sel={sel} onSel={setSel}
+              onChange={updateEdit} canUndo={history.length > 0} onUndo={undoEdit}
+              onSeek={seconds => montagePlayer.current?.seekPaused(seconds)} onPlay={seconds => montagePlayer.current?.playFrom(seconds)}
+              onAdd={() => { if (canGlue) setClipMenu(true); else setClipError('Склеивать можно, когда основная запись — файл (R2 или .mp4).') }} />
+          </div>
+        </Modal>}</AnimatePresence>
       </div>
     )
   }
@@ -2322,11 +2362,17 @@ export function CenterRecording({
   if (linkMode) return <RecordingLinkForm initialUrl={lesson.videoUrl ?? ''} onSave={onSaveLink}
     onClose={() => setLinkMode(false)} unavailable={saveUnavailable} />
 
+  // Записи нет: на месте плеера — приёмник (ссылка, файл, перетаскивание),
+  // справа место глав, ниже карточки этапов ждут запись (концепт стр. 36, шаг 1).
   return (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <ScrollFade overlayScrollbar maxHeight="100%" style={{ flex: 1, minHeight: 0 }} scrollStyle={{ padding: '18px 16px 22px' }}>
+    <div className="recording-player-layout" style={{ '--recording-player-max-width': PLAYER_MAX_W, display: 'flex', alignItems: 'stretch', gap: 14 } as React.CSSProperties}>
+    <div onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
+      onDrop={e => { const file = e.dataTransfer.files?.[0]; if (file) { e.preventDefault(); void addVideo(file) } }}
+      style={{ flex: 1, minWidth: 0, maxWidth: PLAYER_MAX_W, aspectRatio: '16 / 9', minHeight: 280, boxSizing: 'border-box', borderRadius: 24, border: '1.5px dashed var(--color-border-medium)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, textAlign: 'center' }}>
-        <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'var(--color-green-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Video size={32} style={{ color: 'var(--color-green-text)' }} />
+        <div style={{ width: 56, height: 56, borderRadius: 18, background: 'var(--color-green-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Video size={26} style={{ color: 'var(--color-green-text)' }} />
         </div>
         <div>
           <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-text)', marginBottom: 6 }}>{t('Добавьте запись урока')}</div>
@@ -2352,8 +2398,20 @@ export function CenterRecording({
           </button>
         </div>
         {uploadError && <p role="alert">{uploadError}</p>}
+        <div style={{ fontSize: 12, color: 'var(--color-text-3)' }}>{t('Или перетащите файл записи сюда')}</div>
       </div>
     </div>
+    <div className="rmc-card" style={{ width: 320, flexShrink: 0, alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+      <ListVideo size={20} style={{ color: 'var(--color-text-3)' }} />
+      <strong style={{ fontSize: 14, color: 'var(--color-text)' }}>{t('Глав пока нет')}</strong>
+      <p className="rmc-card-note">{t('Появятся после разбора записи. Или ставьте их сами кнопкой «Таймкод».')}</p>
+    </div>
+    </div>
+    <div className="rmc-stage-cards" style={{ marginTop: 12 }}>
+      <MontageCard locked={t('Появится, когда добавите запись')} onOpen={() => {}} onStudent={() => {}} />
+      {transcription && <ReviewCard locked={t('Нужна запись урока')} />}
+    </div>
+    </ScrollFade>
   )
   }
 

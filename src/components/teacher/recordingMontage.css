@@ -1,20 +1,81 @@
 /* Монтаж записи во вкладке «Запись» (RecordingMontage.tsx). Карточки — как
    карточка «Таймкоды»: стекло 0.96, мягкая рамка, --shadow-2, радиус 24. */
 
-.rmc-steps { display: flex; align-items: center; gap: 8px; min-height: 40px; flex-wrap: wrap; }
-.rmc-step {
-  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
-  border-radius: 16px; border: 1px solid var(--color-border-soft); background: transparent;
-  color: var(--color-text-3); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+/* ── Карточки этапов под записью (стр. 36, вариант A) ── */
+.rmc-stage-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@container (max-width: 590px) { .rmc-stage-cards { grid-template-columns: minmax(0, 1fr); } }
+.rmc-card {
+  min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  border-radius: 24px; background: rgba(var(--glass-rgb), 0.96);
+  border: 1px solid var(--color-border-soft); box-shadow: var(--shadow-2);
 }
-.rmc-step small { font-size: 12px; font-weight: 500; color: var(--color-text-3); }
-.rmc-step.is-on { background: var(--color-purple-soft); border-color: transparent; color: var(--color-purple-text); }
-.rmc-step.is-on small { color: var(--color-accent); }
-.rmc-step-line { width: 24px; height: 2px; border-radius: 1px; background: var(--color-border-soft); flex-shrink: 0; }
-.rmc-next {
-  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px;
-  border: none; border-radius: 16px; background: var(--color-green-accent, #2e8b57); color: #fff;
-  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+.rmc-card > header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rmc-card-mark { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
+.rmc-card-mark.is-purple { background: var(--color-purple-soft); color: var(--color-purple-text); }
+.rmc-card-mark.is-green { background: var(--color-green-soft); color: var(--color-green-text); }
+.rmc-card-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rmc-card-title strong { font-size: 16px; font-weight: 700; color: var(--color-text); line-height: 1.2; }
+.rmc-card-title small { font-size: 12px; color: var(--color-text-3); white-space: nowrap; overflow: hidden; }
+.rmc-card-side { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.rmc-card-side b { font-size: 16px; color: var(--color-text); }
+.rmc-card-side small { font-size: 12px; color: var(--color-text-3); }
+.rmc-card-badge { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 700; background: var(--color-bg-3); color: var(--color-text-3); white-space: nowrap; }
+.rmc-card-badge.is-green { background: var(--color-green-soft); color: var(--color-green-text); }
+.rmc-card-badge.is-purple { background: var(--color-purple-soft); color: var(--color-purple-text); }
+.rmc-card-badge.is-red { background: var(--color-red-soft); color: var(--color-red-text); }
+.rmc-card.is-locked { opacity: .6; }
+.rmc-card-wait { flex: 1; min-height: 120px; border-radius: 14px; background: var(--color-bg-3); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--color-text-3); font-size: 13px; font-weight: 600; text-align: center; padding: 12px; }
+.rmc-mini { position: relative; height: 52px; border-radius: 12px; overflow: hidden; background:
+  repeating-linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 30%, transparent) 0 3px, transparent 3px 7px) center / 100% 46% no-repeat,
+  var(--color-purple-soft); }
+.rmc-mini.is-empty { background: var(--color-bg-3); }
+.rmc-mini > i { position: absolute; top: 0; bottom: 0; }
+.rmc-mini-trim { background: color-mix(in srgb, var(--color-text) 32%, transparent); }
+.rmc-mini-cut { background: color-mix(in srgb, var(--color-red-soft) 80%, transparent); box-shadow: inset 0 0 0 1.5px var(--color-red-text); }
+.rmc-mini-seam { width: 2px; margin-left: -1px; background: var(--color-bg-2); }
+.rmc-card-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rmc-card-chips span { height: 24px; padding: 0 10px; border-radius: 12px; background: var(--color-bg-3); color: var(--color-text-3); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; }
+.rmc-card-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--color-text-3); }
+.rmc-card-note.is-alert { color: var(--color-red-text); }
+.rmc-card-warn { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--color-purple-soft); font-size: 12px; line-height: 1.45; color: var(--color-text-3); display: flex; flex-direction: column; }
+.rmc-card-warn b { color: var(--color-purple-text); font-size: 12px; }
+.rmc-card > footer { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.rmc-card-main, .rmc-card-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px;
+  border-radius: 12px; border: none; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.rmc-card-main:disabled { opacity: .5; cursor: default; }
+.rmc-card-main.is-purple { background: var(--color-purple-soft); color: var(--color-purple-text); }
+.rmc-card-main.is-green { background: var(--color-green-accent, #2e8b57); color: #fff; }
+.rmc-card-ghost { background: var(--color-bg-3); color: var(--color-text-2); }
+.rmc-card-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rmc-card-tiles.is-what { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rmc-card-tiles span { min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--color-bg-3); display: flex; flex-direction: column; gap: 2px; }
+.rmc-card-tiles b { font-size: 20px; font-weight: 700; color: var(--color-text); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.rmc-card-tiles.is-what b { font-size: 13px; }
+.rmc-card-tiles small { font-size: 11px; color: var(--color-text-3); white-space: nowrap; overflow: hidden; }
+.rmc-card-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.rmc-card-steps li { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-text-3); min-width: 0; }
+.rmc-card-steps li > span { width: 16px; height: 16px; border-radius: 8px; background: var(--color-bg-3); display: grid; place-items: center; flex-shrink: 0; }
+.rmc-card-steps li.is-done { color: var(--color-text); }
+.rmc-card-steps li.is-done > span { background: var(--color-green-soft); color: var(--color-green-text); }
+.rmc-card-steps li.is-on { color: var(--color-text); font-weight: 700; }
+.rmc-card-steps li.is-on > span { background: var(--color-purple-soft); box-shadow: inset 0 0 0 4px var(--color-purple-soft), inset 0 0 0 8px var(--color-purple-text); }
+.rmc-card-bar { height: 6px; border-radius: 3px; background: var(--color-bg-3); overflow: hidden; }
+.rmc-card-bar i { display: block; height: 100%; border-radius: 3px; background: var(--color-purple-text); transition: width .4s; }
+/* Готовый разбор: инструменты расшифровки без верхней линии панели глав. */
+.rmc-card-tools { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+.rmc-card-tools .transcript-tools { border-top: 0; padding-top: 0; }
+.transcript-open-review { background: var(--color-green-soft) !important; color: var(--color-green-text) !important; }
+/* Окно монтажа: плеер и записи сверху, полная дорожка снизу. */
+.rmc-window { display: flex; flex-direction: column; gap: 14px; }
+.rmc-window-top { display: flex; gap: 14px; align-items: flex-start; }
+.rmc-window-top > :first-child { flex: 1; min-width: 0; }
+@media (max-width: 900px) { .rmc-window-top { flex-direction: column; } .rmc-window-top .rmc-clips { width: 100%; } }
+@media (hover: hover) and (pointer: fine) {
+  .rmc-card-main.is-purple:hover:not(:disabled) { background: color-mix(in srgb, var(--color-purple-soft), var(--color-purple-text) 12%); }
+  .rmc-card-main.is-green:hover:not(:disabled) { filter: brightness(1.06); }
+  .rmc-card-ghost:hover { background: color-mix(in srgb, var(--color-bg-3), var(--color-text) 9%); color: var(--color-text); }
 }
 
 .rmc-strip, .rmc-clips {

@@ -7,7 +7,8 @@
 // (lib/lessonEdit.ts). Полоса под плеером — шкала; справа — «Записи урока».
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AudioLines, ArrowRight, Check, Clapperboard, Eye, GripVertical, Link2, Play, Plus, Scissors, Undo2, Upload, Video, X } from '../icons/appIcons'
+import { AudioLines, Check, Clapperboard, Eye, GripVertical, Link2, Lock, Play, Plus, Scissors, Undo2, Upload, Video, X } from '../icons/appIcons'
+import type { TranscriptionStatus } from './LocalTranscription'
 import OpticalText from '../OpticalText'
 import { btn } from '../../lib/pillStyles'
 import { textFadeStyle } from '../../lib/textFades'
@@ -45,27 +46,120 @@ export function clipSource(url: string) {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' }
 }
 
-// ── Шаги вкладки «Запись»: Монтаж → Разбор (главы — справа, в рейле) ───────
-export type RecordingStep = 'montage' | 'review'
-export function RecordingSteps({ step, onStep, edit, onNext }: {
-  step: RecordingStep; onStep(step: RecordingStep): void
-  edit?: LessonEdit; onNext(): void
+// ── Карточки этапов под записью: «Монтаж» и «Разбор» ─────────────────────
+// Концепт: Figma «Искра», стр. 36, вариант A (выбран Дани 29.11.2026).
+// Видео с главами — сверху, строка записей под ним, ниже две крупные карточки.
+// Работа идёт в окнах: «Открыть монтаж» — окно монтажа, «Расшифровать» —
+// окно запуска (Review), «Открыть разбор» — окно «Разбор» (паузы и голоса).
+
+/** Мини-дорожка карточки: записи подряд, срезанные края и вырезки. */
+function MiniTrack({ edit }: { edit: LessonEdit }) {
+  const total = editTotal(edit)
+  const offsets = clipOffsets(edit)
+  if (!total) return <div className="rmc-mini" aria-hidden />
+  const pct = (t: number) => `${Math.max(0, Math.min(100, t / total * 100))}%`
+  const trim = edit.trim ?? [0, 0]
+  return <div className="rmc-mini" aria-hidden>
+    {offsets.slice(1).map((o, i) => <i key={i} className="rmc-mini-seam" style={{ left: pct(o) }} />)}
+    {trim[0] > 0 && <i className="rmc-mini-trim" style={{ left: 0, width: pct(trim[0]) }} />}
+    {trim[1] > 0 && <i className="rmc-mini-trim" style={{ right: 0, width: pct(trim[1]) }} />}
+    {(edit.cuts ?? []).map(([a, b], i) => <i key={i} className="rmc-mini-cut" style={{ left: pct(a), width: pct(b - a) }} />)}
+  </div>
+}
+
+function StageCard({ tone, icon, title, sub, side, locked, children, className = '' }: {
+  tone: 'purple' | 'green'; icon: React.ReactNode; title: string; sub: string; side?: React.ReactNode
+  /** Этап недоступен: карточка видна приглушённой и объясняет, чего ждёт. */
+  locked?: string; children?: React.ReactNode; className?: string
+}) {
+  return <section className={'rmc-card ' + className + (locked ? ' is-locked' : '')} aria-label={title}>
+    <header>
+      <span className={'rmc-card-mark is-' + tone}>{icon}</span>
+      <span className="rmc-card-title"><strong>{title}</strong><small style={textFadeStyle}>{sub}</small></span>
+      {side && <span className="rmc-card-side">{side}</span>}
+    </header>
+    {locked ? <div className="rmc-card-wait"><Lock size={20} /><span>{locked}</span></div> : children}
+  </section>
+}
+
+export function MontageCard({ edit, locked, note, onOpen, onStudent }: {
+  edit?: LessonEdit
+  locked?: string
+  /** Подсказка под дорожкой (нет длины записи, склейка недоступна…). */
+  note?: string
+  onOpen(): void
+  /** «Как будет у ученика» — окно монтажа сразу в этом режиме. */
+  onStudent(): void
 }) {
   const total = edit ? editTotal(edit) : 0
-  return <div className="rmc-steps" role="tablist" aria-label="Этапы записи">
-    <button data-hover="layer" type="button" role="tab" aria-selected={step === 'montage'} className={'rmc-step' + (step === 'montage' ? ' is-on' : '')} onClick={() => onStep('montage')}>
-      {step === 'review' && edit && total > 0 ? <Check size={14} /> : <Clapperboard size={15} />}
-      <OpticalText as="iskra-button-label">Монтаж</OpticalText>
-      {edit && total > 0 && <small>{fmtTime(keptDuration(edit))} из {fmtTime(total)}</small>}
-    </button>
-    <span className="rmc-step-line" aria-hidden />
-    <button data-hover="layer" type="button" role="tab" aria-selected={step === 'review'} className={'rmc-step' + (step === 'review' ? ' is-on' : '')} onClick={() => onStep('review')}>
-      <AudioLines size={15} /><OpticalText as="iskra-button-label">Разбор</OpticalText><small>текст, паузы, голоса</small>
-    </button>
-    {step === 'montage' && <button data-hover="layer" type="button" className="rmc-next" onClick={onNext}>
-      <ArrowRight size={14} /><OpticalText as="iskra-button-label">Дальше: разбор</OpticalText>
-    </button>}
-  </div>
+  const kept = edit ? keptDuration(edit) : 0
+  const edited = !!edit && (edit.clips.length > 1 || kept < total - 0.5)
+  const cut = edit ? (edit.cuts ?? []).reduce((a, [x, y]) => a + y - x, 0) : 0
+  const trimmed = !!edit?.trim && (edit.trim[0] > 0 || edit.trim[1] > 0)
+  const chips = !edit ? [] : [
+    edit.clips.length > 1 ? `${edit.clips.length} записи · склейка` : '1 запись',
+    ...(edit.cuts?.length ? [`${edit.cuts.length === 1 ? '1 вырезка' : edit.cuts.length + ' вырезки'} · ${fmtTime(cut)}`] : []),
+    ...(trimmed ? ['края подрезаны'] : []),
+    ...(!edited ? ['без правок'] : []),
+  ]
+  return <StageCard className="rmc-card-montage" tone="purple" icon={<Clapperboard size={17} />} title="Монтаж" sub="Шаг 1 · необязательно" locked={locked}
+    side={total > 0 && <><b>{fmtTime(edited ? kept : total)}</b><small>{edited ? 'из ' + fmtTime(total) : 'целиком'}</small></>}>
+    {edit ? <MiniTrack edit={edit} /> : <div className="rmc-mini is-empty" aria-hidden />}
+    {chips.length > 0 && <div className="rmc-card-chips">{chips.map(c => <span key={c}>{c}</span>)}</div>}
+    {note && <p className="rmc-card-note">{note}</p>}
+    <footer>
+      <button data-hover="layer" type="button" className="rmc-card-main is-purple" disabled={!edit} onClick={onOpen}><Scissors size={15} /><OpticalText as="iskra-button-label">Открыть монтаж</OpticalText></button>
+      {edited && <button data-hover="layer" type="button" className="rmc-card-ghost" onClick={onStudent}><Eye size={15} /><OpticalText as="iskra-button-label">Как будет у ученика</OpticalText></button>}
+    </footer>
+  </StageCard>
+}
+
+export type ReviewStats = { words: number; pauses: number; pauseTime: number; voices: number }
+
+export function ReviewCard({ status, stats, tools, locked, length, stale }: {
+  status?: TranscriptionStatus
+  stats?: ReviewStats
+  /** Инструменты готового разбора: «Открыть разбор», «Сохранить», «Повторить»… */
+  tools?: React.ReactNode
+  locked?: string
+  /** Что пойдёт в разбор: «1:04:10 после монтажа» / «1:12:52». */
+  length?: string
+  /** Склейку поменяли после разбора — текст и паузы на старой шкале. */
+  stale?: boolean
+}) {
+  const state = status?.state ?? 'idle'
+  const job = status?.job
+  const side = state === 'ready' ? <span className="rmc-card-badge is-green"><Check size={13} />Готово</span>
+    : state === 'running' ? <span className={'rmc-card-badge ' + (job?.error ? 'is-red' : 'is-purple')}>{job?.error ? 'Ошибка' : job?.percent !== undefined ? `Идёт · ${job.percent}%` : 'Идёт'}</span>
+    : <span className="rmc-card-badge">Не запускали</span>
+  return <StageCard className="rmc-card-review" tone="green" icon={<AudioLines size={17} />} title="Разбор" sub="Шаг 2 · текст, паузы, голоса, главы" locked={locked} side={!locked && side}>
+    {state === 'idle' && <>
+      <div className="rmc-card-tiles is-what">
+        {[['Текст', 'реплики с таймкодами'], ['Паузы', 'где сократить'], ['Голоса', 'кто говорит'], ['Главы', 'для ученика']].map(([a, b]) => <span key={a}><b>{a}</b><small style={textFadeStyle}>{b}</small></span>)}
+      </div>
+      <p className="rmc-card-note">Идёт на вашем Mac{length ? ' · ' + length : ''}</p>
+      <footer><button data-hover="layer" type="button" className="rmc-card-main is-green" disabled={!status} onClick={() => status?.start()}><AudioLines size={15} /><OpticalText as="iskra-button-label">{length ? 'Расшифровать ' + length.split(' ')[0] : 'Расшифровать'}</OpticalText></button></footer>
+    </>}
+    {state === 'running' && job && <>
+      {job.error ? <p className="rmc-card-note is-alert" role="alert">{job.error}</p> : <>
+        <ol className="rmc-card-steps">{job.steps.map((step, i) => <li key={step} className={i < job.current ? 'is-done' : i === job.current ? 'is-on' : ''}>
+          <span>{i < job.current ? <Check size={11} /> : null}</span>{step}{i === job.current && job.percent !== undefined ? ` · ${job.percent}%` : ''}
+        </li>)}</ol>
+        <div className="rmc-card-bar"><i style={{ width: `${Math.round((job.current + (job.percent ?? 30) / 100) / Math.max(1, job.steps.length) * 100)}%` }} /></div>
+        <p className="rmc-card-note" aria-live="polite">Прошло {job.elapsed} · можно закрыть страницу — задание на Mac</p>
+      </>}
+      <footer><button data-hover="layer" type="button" className="rmc-card-ghost" onClick={() => status?.show()}><OpticalText as="iskra-button-label">Подробнее</OpticalText></button></footer>
+    </>}
+    {state === 'ready' && <>
+      {stats && <div className="rmc-card-tiles">
+        <span><b>{stats.words.toLocaleString('ru-RU')}</b><small style={textFadeStyle}>слов в тексте</small></span>
+        <span><b>{stats.pauses}</b><small style={textFadeStyle}>{stats.pauses ? 'пауз · ' + fmtTime(stats.pauseTime) : 'пауз'}</small></span>
+        <span><b>{stats.voices}</b><small>{stats.voices === 1 ? 'голос' : stats.voices < 5 && stats.voices > 0 ? 'голоса' : 'голосов'}</small></span>
+      </div>}
+      {stale && <p className="rmc-card-warn"><b>Записи изменились после разбора</b>Запустите расшифровку заново (↺), чтобы текст и паузы легли на новую шкалу.</p>}
+      <div className="rmc-card-tools">{tools}</div>
+    </>}
+  </StageCard>
 }
 
 // ── Полоса «Монтаж» под плеером ────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { SlidersHorizontal } from '../icons/appIcons'
+import { AudioLines, SlidersHorizontal } from '../icons/appIcons'
+import OpticalText from '../OpticalText'
 import { decodeLevels, localRequest, type LocalDraft } from '../../lib/localTranscription'
 import { DEFAULT_SETTINGS, lessonStats, summarizeStats, type LessonStatsSummary, type MontageLine, type MontageSpeaker } from '../../lib/lessonMontage'
 import { parseVideoSource, type VideoSource } from '../../lib/videoSource'
@@ -12,7 +13,9 @@ const LessonMontageEditor = lazy(() => import('./LessonMontageEditor'))
 /** Кнопка «Разбор» (паузы и голоса) в инструментах расшифровки и само окно. Результат —
  *  в черновик расшифровки (говорящие, реплики, решения по паузам); в урок он
  *  попадает обычной кнопкой «Сохранить». Видео не перекодируется. */
-export default function MontageAction({ draft, change, disabled, file, token, trend, recap, recapSignal, corrected }: { draft: LocalDraft; change: (value: LocalDraft) => void; disabled?: boolean; file?: File | null; token?: string
+export default function MontageAction({ draft, change, disabled, file, token, trend, recap, recapSignal, corrected, label }: { draft: LocalDraft; change: (value: LocalDraft) => void; disabled?: boolean; file?: File | null; token?: string
+  /** С подписью — большая кнопка карточки «Разбор» («Открыть разбор»), без — значок. */
+  label?: string
   trend?: { id: string; title: string; current?: boolean; stats?: LessonStatsSummary }[]
   /** Итоги урока: есть — в окне кнопка «Итоги урока» и панель. */
   recap?: RecapControl
@@ -55,7 +58,9 @@ export default function MontageAction({ draft, change, disabled, file, token, tr
     if (named.length) void localRequest('/voices', token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voices: named }) }).catch(() => {})
   }
   return <>
-    <button data-hover="layer" type="button" aria-label="Разбор записи" title="Разбор: паузы и голоса" disabled={disabled} onClick={() => setOpen(true)}><SlidersHorizontal size={16} /></button>
+    {label
+      ? <button data-hover="layer" type="button" className="transcription-rail-action transcript-open-review" disabled={disabled} onClick={() => setOpen(true)}><AudioLines size={15} /><OpticalText as="iskra-button-label">{label}</OpticalText></button>
+      : <button data-hover="layer" type="button" aria-label="Разбор записи" title="Разбор: паузы и голоса" disabled={disabled} onClick={() => setOpen(true)}><SlidersHorizontal size={16} /></button>}
     <Suspense fallback={null}>
       <AnimatePresence>{open && <LessonMontageEditor key="montage" title="Разбор" duration={duration} voices={voices} lines={lines}
         quiet={montage?.quiet ?? []} chapters={draft.timecodes} levelAt={levelAt} initial={initial} missingAudio={!montage} video={video} floor={montage?.floor}

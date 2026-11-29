@@ -1,5 +1,7 @@
 import OpticalText from '../OpticalText'
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { AnimatePresence } from 'framer-motion'
+import Modal from '../Modal'
 import { ArrowDownToLine, ArrowRight, AudioLines, ChevronDown, Loader2, Check, Eye, FileText, FolderOpen, Settings, ToggleRight, RotateCcw, Upload, X } from '../icons/appIcons'
 import ScrollFade from '../ScrollFade'
 import Checkbox from '../Checkbox'
@@ -429,7 +431,12 @@ export function RecordingLines({rail, fill, at, onSeek}: {rail: TranscriptRail; 
   </section>
 }
 
-type ActionProps = Props & { children: (action: React.ReactNode, rail?: TranscriptRail, chapters?: ChapterControls) => React.ReactNode }
+/** Ход задания на Mac — для карточки «Разбор» во вкладке «Запись». */
+export type TranscriptionJobView = { steps: string[]; current: number; stage: string; percent?: number; elapsed: string; error?: string; cancelled?: boolean }
+/** Состояние разбора для карточки: не запускали / идёт / готов. Окно запуска
+ *  и хода — одно (Review); карточка открывает его и показывает ход сама. */
+export type TranscriptionStatus = { state: 'idle' | 'running' | 'ready'; job?: TranscriptionJobView; start: () => void; show: () => void }
+type ActionProps = Props & { children: (action: React.ReactNode, rail?: TranscriptRail, chapters?: ChapterControls, status?: TranscriptionStatus) => React.ReactNode }
 export function TranscriptionAction(props: ActionProps) {
   return <TranscriptionActionState key={JSON.stringify([props.owner, props.lessonKey, props.source.trim(), props.file ? fileSignature(props.file) : null])} {...props} />
 }
@@ -497,6 +504,8 @@ function TranscriptionActionState(props: ActionProps) {
     const job = readPending(props.owner, jobKey, props.source, props.file)
     return connected && job && !job.dismissed && !(job.failure && (props.existing || props.existingChapters?.length)) && (job.mode === 'slides' ? !localStorage.getItem(storageKey + '.slides-draft') : !localStorage.getItem(storageKey + '.draft')) ? 'review' : 'entry'
   })
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [job, setJob] = useState<TranscriptionJobView | null>(null)
   function changeVariants(value: ChapterVariants, clearedFrom?: ChapterDraft['clearedFrom']) {
     const next: ChapterDraft = { ...value, fileSignature: signature, clearedFrom, revision: Math.max(Date.now(), variants.revision + 1) }
     editRevision.current++
@@ -551,26 +560,37 @@ function TranscriptionActionState(props: ActionProps) {
     finally { setSaving(false) }
   }
   if (!props.owner || (!props.source && !props.file && !draft && !readPending(props.owner, jobKey, props.source))) return <>{props.children(null)}</>
-  if (view !== 'entry') return <ScrollFade maxHeight="100%" style={{ flex: 1, minHeight: 0 }}>
-    {view === 'review' ? <Review {...props} initialMode={requestedMode} onSlidesReady={(chapters, notice) => {
-      setSlidesNotice(notice)
-      changeVariants({...variants, active:'slides', slides:prepareSlideChapters(chapters)})
-      localStorage.removeItem(storageKey); setView('entry')
-    }} lessonKey={jobKey} onFailed={message => {
-      setAttemptFailure(message)
-      if (draft || variants.text.length || variants.slides?.length) setView('entry')
-    }} onClose={() => {
+  // Запуск и ход расшифровки — окном поверх вкладки (концепт стр. 36, путь A).
+  // Пока задание идёт, окно можно закрыть: Review остаётся смонтированным
+  // скрытым и опрашивает модуль, а ход показывает карточка «Разбор».
+  const running = !!job && !job.error && !job.cancelled
+  const closeSheet = () => {
+    if (view === 'review' && running) { setSheetOpen(false); return }
+    if (view === 'review') {
       const job = readPending(props.owner, jobKey, props.source, props.file)
       if (job?.failure) { localStorage.setItem(storageKey, JSON.stringify({...job, dismissed:true})); setAttemptFailure('') }
-      setView('entry')
-    }}
-      onReady={result => { change(draft?.transcript.forStudents ? {...result, transcript: {...result.transcript, forStudents: true}} : result); changeVariants({...variants, active:'text', text:result.timecodes}); setView('entry') }} /> :
-      <section className="transcription-inline">
-        <button data-hover="layer" type="button" style={btn('S','secondary')} onClick={() => setView('entry')}><OpticalText as="iskra-button-label">К записи урока</OpticalText></button>
+    }
+    setSheetOpen(false); setView('entry')
+  }
+  const reviewEl = view === 'review' ? <Review {...props} initialMode={requestedMode} onStatus={setJob} onSlidesReady={(chapters, notice) => {
+      setSlidesNotice(notice)
+      changeVariants({...variants, active:'slides', slides:prepareSlideChapters(chapters)})
+      localStorage.removeItem(storageKey); setSheetOpen(false); setView('entry')
+    }} lessonKey={jobKey} onFailed={message => {
+      setAttemptFailure(message)
+      if (draft || variants.text.length || variants.slides?.length) { setSheetOpen(false); setView('entry') }
+    }} onClose={closeSheet}
+      onReady={result => { change(draft?.transcript.forStudents ? {...result, transcript: {...result.transcript, forStudents: true}} : result); changeVariants({...variants, active:'text', text:result.timecodes}); setSheetOpen(false); setView('entry') }} /> : null
+  const sheet = <>
+    <AnimatePresence>{view !== 'entry' && sheetOpen && <Modal key="transcription" width={560} padding={20} onClose={closeSheet}>
+      {view === 'review' ? reviewEl : <section className="transcription-inline">
+        <button data-hover="layer" type="button" style={btn('S','secondary')} onClick={closeSheet}><OpticalText as="iskra-button-label">К записи урока</OpticalText></button>
         {view === 'setup' ? <TranscriptionModuleCard owner={props.owner} onConnected={() => setView('review')} /> :
           draft && <LessonTranscriptPanel transcript={draft.transcript} time={-1} />}
       </section>}
-  </ScrollFade>
+    </Modal>}</AnimatePresence>
+    {view === 'review' && !sheetOpen && <div hidden>{reviewEl}</div>}
+  </>
   const openMode = async (mode: TranscriptionMode) => {
     // Migrate a completed legacy result before starting a new job: on reload
     // the pending new job must show progress, while both old sets remain safe.
@@ -592,6 +612,7 @@ function TranscriptionActionState(props: ActionProps) {
     setSlidesNotice(null)
     setRequestedMode(mode)
     setView(connected ? 'review' : 'setup')
+    setSheetOpen(true)
   }
   const open = () => { void openMode('text') }
   const mode = previewMode ?? variants.active
@@ -612,9 +633,13 @@ function TranscriptionActionState(props: ActionProps) {
     corrected: (before, after) => remember(mode === 'slides' ? 'slide-title' : 'text-title', before, after),
     generate: () => { void openMode(mode) }, saving,
   }
+  const status: TranscriptionStatus = {
+    state: running ? 'running' : draft || chapterDirty || variants.slides?.length || variants.text.length ? 'ready' : 'idle', job: job ?? undefined,
+    start: open, show: () => { if (view === 'entry') open(); else setSheetOpen(true) },
+  }
   if (!draft && !chapterDirty && !variants.slides && !variants.text.length) return <>{props.children(<button type="button" className="transcription-rail-action" onClick={open}>
     <AudioLines size={17} /><OpticalText as="iskra-button-label">Расшифровать видео</OpticalText>
-  </button>)}</>
+  </button>, undefined, undefined, status)}{sheet}</>
   const badChapter = chapters.codes.some((c,i,all) => !c.label.trim() || !/^\d+(?::[0-5]\d){1,2}$/.test(c.time) || (i > 0 && c.seconds <= all[i-1].seconds))
   const badLine = draft?.transcript.segments.some(line => !line.text.trim())
   const corrected = (before: string, line: { start: number; end: number; text: string }) => {
@@ -640,13 +665,13 @@ function TranscriptionActionState(props: ActionProps) {
         <Check size={15}/><OpticalText as="iskra-button-label">{saving ? 'Сохраняем…' : 'Сохранить'}</OpticalText></button> :
         <span className="transcript-saved" role="status"><Check size={15}/>Добавлено</span>}
       <button data-hover="layer" aria-label="Повторить обработку" title="Повторить обработку" disabled={saving} onClick={chapters.generate}><RotateCcw size={16}/></button>
-      {draft && <MontageAction draft={draft} change={change} corrected={corrected} disabled={saving} file={props.file ?? props.localFile} token={connected ? localStorage.getItem(tokenKey(props.owner)) || undefined : undefined} trend={props.trend} recap={props.recap} recapSignal={props.recapSignal} />}
+      {draft && <MontageAction label="Открыть разбор" draft={draft} change={change} corrected={corrected} disabled={saving} file={props.file ?? props.localFile} token={connected ? localStorage.getItem(tokenKey(props.owner)) || undefined : undefined} trend={props.trend} recap={props.recap} recapSignal={props.recapSignal} />}
       <button data-hover="layer" aria-label="Посмотреть как ученик" title="Посмотреть как ученик" onClick={() => setView('preview')}><Eye size={16}/></button>
     </div>
   </>
   if (!props.source && !props.file) return <section className="transcription-inline">
     <p>Расшифровка загруженного файла восстановлена. Для воспроизведения выберите исходное видео снова.</p>
-    {rail && <RecordingLines rail={rail}/>} {actions}
+    {rail && <RecordingLines rail={rail}/>} {actions}{sheet}
   </section>
   return <>
     {attemptFailure && <section className="transcription-inline transcription-attempt-notice" role="alert">
@@ -670,11 +695,14 @@ function TranscriptionActionState(props: ActionProps) {
         <button type="button" style={btn('M','secondary')} onClick={() => setSlidesNotice(null)}><OpticalText as="iskra-button-label">Скрыть сообщение</OpticalText></button>
       </div>
     </section>}
-    {props.children(actions,rail,chapters)}
+    {props.children(actions,rail,chapters,status)}
+    {sheet}
   </>
 }
 
-function Review({ owner, lessonKey, source, file, localFile, parts, subject, lessonTitle, courseTitle, lessonText, initialMode, onSlidesReady, onReady, onClose, onFailed }: Props & { onFailed: (message: string) => void; initialMode: TranscriptionMode; onSlidesReady: (chapters: LessonTimecode[], notice: SlideNotice | null) => void; onReady: (result: LocalDraft) => void; onClose: () => void }) {
+function Review({ owner, lessonKey, source, file, localFile, parts, subject, lessonTitle, courseTitle, lessonText, initialMode, onSlidesReady, onReady, onClose, onFailed, onStatus }: Props & { onFailed: (message: string) => void; initialMode: TranscriptionMode; onSlidesReady: (chapters: LessonTimecode[], notice: SlideNotice | null) => void; onReady: (result: LocalDraft) => void; onClose: () => void
+  /** Ход задания для карточки «Разбор»; null — задания нет. */
+  onStatus?: (job: TranscriptionJobView | null) => void }) {
   const key = 'iskra.transcription.job.' + JSON.stringify([owner, lessonKey])
   const token = localStorage.getItem(tokenKey(owner)) || ''
   const [pending, setPending] = useState(() => readPending(owner, lessonKey, source, file))
@@ -887,6 +915,14 @@ function Review({ owner, lessonKey, source, file, localFile, parts, subject, les
   const currentStep = mode === 'slides' ? (stage.startsWith('Читаем слайды') || stage === 'Готово' ? 1 : 0) : transcriptionStageIndex(stage)
   const elapsed = stageStartedAt ? transcriptTime(Math.max(0, (clock - stageStartedAt) / 1000)) : '0:00'
   const eta = useTimeLeft(progressStage.current, progress, !!pending && !error && !cancelled && !cancelling && !!stage)
+  const jobPercent = progress && progress.current >= 0 && progress.total > 0 ? Math.min(99, Math.max(0, Math.floor(progress.current / progress.total * 100))) : undefined
+  const statusRef = useRef(onStatus)
+  statusRef.current = onStatus
+  const statusKey = pending ? JSON.stringify([stages, currentStep, stage, jobPercent, elapsed, error, cancelled]) : ''
+  useEffect(() => {
+    statusRef.current?.(pending ? { steps: stages, current: currentStep, stage, percent: jobPercent, elapsed, error: error || undefined, cancelled: cancelled || undefined } : null)
+  }, [statusKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => statusRef.current?.(null), [])
   const metric = progress?.unit === 'seconds' ? transcriptTime : progress?.unit === 'bytes' ? megabytes : (n: number) => String(n)
   return <section className="transcription-inline" aria-busy={!!pending && !error && !cancelled}>
     <header className="transcription-inline-head"><span className="transcription-mark"><AudioLines size={21}/></span>
