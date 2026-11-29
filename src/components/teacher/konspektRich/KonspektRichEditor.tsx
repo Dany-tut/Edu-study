@@ -19,7 +19,8 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Node as TNode, Extension, InputRule } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { TextSelection } from '@tiptap/pm/state'
+import { Plugin, TextSelection } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { useEditor, EditorContent, NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer, BubbleMenu, type NodeViewProps, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -397,6 +398,42 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
       Doc, KText, KTitle, KHeading, KQuote, KSteps, KStep, KErr, KFormula,
       KGeneric, KHero, KMeta, KCallout, KDetails, KReveal, KPrompt, KErrors, KFigure,
       Shortcuts,
+      Extension.create({
+        name: 'emptyBlockInsert',
+        addProseMirrorPlugins() {
+          if (!desktop) return []
+          return [new Plugin({
+            props: {
+              decorations(state) {
+                const widgets: Decoration[] = []
+                state.doc.descendants((node, pos) => {
+                  if (node.type.name !== 'kText' || node.content.size) return
+                  widgets.push(Decoration.widget(pos + 1, view => {
+                    const button = document.createElement('button')
+                    button.type = 'button'
+                    button.className = 'kx-inline-add'
+                    button.contentEditable = 'false'
+                    button.setAttribute('aria-label', t('Добавить блок'))
+                    button.title = t('Добавить блок')
+                    button.textContent = '+'
+                    button.addEventListener('mousedown', event => event.preventDefault())
+                    button.addEventListener('click', event => {
+                      event.preventDefault()
+                      const r = button.getBoundingClientRect()
+                      const current = view.posAtDOM(button.parentNode!, 0)
+                      view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(current))))
+                      menuTrigger.current = button
+                      setMenu({ left: r.left, top: r.bottom + 6 })
+                    })
+                    return button
+                  }, { side: -1, stopEvent: () => true }))
+                })
+                return DecorationSet.create(state.doc, widgets)
+              },
+            },
+          })]
+        },
+      }),
       // Курсив помнит, чем был размечен в тексте (`_` или старое `*`), чтобы
       // нетронутый кусок сохранялся теми же знаками.
       Italic.extend({ addAttributes: () => ({ delim: { default: '_', rendered: false } }) }),
@@ -410,7 +447,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
           if (node.type.name === 'kTitle') return t('Заголовок')
           if (node.type.name === 'kHeading') return t('Раздел')
           if (ed.state.doc.childCount === 1 && ed.state.doc.textContent === '') return props.placeholder
-          return t('Текст… «/» — выбрать блок')
+          return desktop ? '' : t('Текст… «/» — выбрать блок')
         },
       }),
     ],
