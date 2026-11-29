@@ -10,6 +10,7 @@ import Segmented from '../Segmented'
 import TeacherSelect from './TeacherSelect'
 import { taxonCase } from '../../lib/taxonCase'
 import { SlideRegionPicker, PRESET_BOXES, rememberRegion, rememberedRegion } from './SlideRegionPicker'
+import { reportSlideChapterIssue, slideChapterNotice, type SlideNotice, type SlideStats } from '../../lib/slideChapterCheck'
 import { hasChapterVariant, prepareSlideChapters, sentenceTitle, type ChapterVariants, type ChapterControls, type ChapterMode } from '../../lib/chapterVariants'
 import { sameChapterProjection, transcriptionChapterState, type ChapterDraft } from '../../lib/transcriptionChapterDraft'
 import type { LessonTimecode } from '../../data/lessonContent'
@@ -437,6 +438,7 @@ function TranscriptionActionState(props: ActionProps) {
   const connected = !!props.owner && !!localStorage.getItem(tokenKey(props.owner))
   const jobKey = props.lessonKey
   const storageKey = 'iskra.transcription.job.' + JSON.stringify([props.owner, jobKey])
+  const [slidesNotice, setSlidesNotice] = useState<SlideNotice | null>(null)
   const [attemptFailure, setAttemptFailure] = useState(() => {
     const job = readPending(props.owner, jobKey, props.source, props.file)
     return job?.dismissed ? '' : job?.failure ?? ''
@@ -550,7 +552,8 @@ function TranscriptionActionState(props: ActionProps) {
   }
   if (!props.owner || (!props.source && !props.file && !draft && !readPending(props.owner, jobKey, props.source))) return <>{props.children(null)}</>
   if (view !== 'entry') return <ScrollFade maxHeight="100%" style={{ flex: 1, minHeight: 0 }}>
-    {view === 'review' ? <Review {...props} initialMode={requestedMode} onSlidesReady={chapters => {
+    {view === 'review' ? <Review {...props} initialMode={requestedMode} onSlidesReady={(chapters, notice) => {
+      setSlidesNotice(notice)
       changeVariants({...variants, active:'slides', slides:prepareSlideChapters(chapters)})
       localStorage.removeItem(storageKey); setView('entry')
     }} lessonKey={jobKey} onFailed={message => {
@@ -586,6 +589,7 @@ function TranscriptionActionState(props: ActionProps) {
     }
     if (!alive.current) return
     setAttemptFailure('')
+    setSlidesNotice(null)
     setRequestedMode(mode)
     setView(connected ? 'review' : 'setup')
   }
@@ -658,11 +662,19 @@ function TranscriptionActionState(props: ActionProps) {
         }}><OpticalText as="iskra-button-label">Скрыть сообщение</OpticalText></button>
       </div>
     </section>}
+    {slidesNotice && <section className="transcription-inline transcription-attempt-notice" role={slidesNotice.kind === 'single' ? 'alert' : 'status'}>
+      <strong>{slidesNotice.title}</strong>
+      <p>{slidesNotice.text}</p>
+      <div className="transcription-recovery-actions">
+        {slidesNotice.kind === 'single' && <button type="button" style={btn('M','secondary')} onClick={() => void openMode('slides')}><OpticalText as="iskra-button-label">Выбрать область заново</OpticalText></button>}
+        <button type="button" style={btn('M','secondary')} onClick={() => setSlidesNotice(null)}><OpticalText as="iskra-button-label">Скрыть сообщение</OpticalText></button>
+      </div>
+    </section>}
     {props.children(actions,rail,chapters)}
   </>
 }
 
-function Review({ owner, lessonKey, source, file, localFile, parts, subject, lessonTitle, courseTitle, lessonText, initialMode, onSlidesReady, onReady, onClose, onFailed }: Props & { onFailed: (message: string) => void; initialMode: TranscriptionMode; onSlidesReady: (chapters: LessonTimecode[]) => void; onReady: (result: LocalDraft) => void; onClose: () => void }) {
+function Review({ owner, lessonKey, source, file, localFile, parts, subject, lessonTitle, courseTitle, lessonText, initialMode, onSlidesReady, onReady, onClose, onFailed }: Props & { onFailed: (message: string) => void; initialMode: TranscriptionMode; onSlidesReady: (chapters: LessonTimecode[], notice: SlideNotice | null) => void; onReady: (result: LocalDraft) => void; onClose: () => void }) {
   const key = 'iskra.transcription.job.' + JSON.stringify([owner, lessonKey])
   const token = localStorage.getItem(tokenKey(owner)) || ''
   const [pending, setPending] = useState(() => readPending(owner, lessonKey, source, file))
@@ -818,6 +830,7 @@ function Review({ owner, lessonKey, source, file, localFile, parts, subject, les
           const failedJob = {...job, failure:message, dismissed:false}
           localStorage.setItem(key, JSON.stringify(failedJob))
           setPending(failedJob); setError(message); onFailed(message)
+          if (job.mode === 'slides') reportSlideChapterIssue('failed', { message })
           return
         }
         if (!state.done) { timer = setTimeout(() => void poll(job), 1000); return }
@@ -841,8 +854,15 @@ function Review({ owner, lessonKey, source, file, localFile, parts, subject, les
         const memory = await readCorrections(owner, subject ?? 'other')
         if (!active) return
         if (job.mode === 'slides') {
-          if (result.mode !== 'slides' || !Array.isArray(result.chapters) || !result.chapters.length) throw new Error('Не удалось получить главы по слайдам. Текущие главы не изменены.')
-          slidesReadyRef.current(result.chapters.map((c: {start:number;title:string}) => ({seconds:c.start,time:transcriptTime(c.start),label:correctedText(sentenceTitle(c.title), 'slide-title', memory),originalTitle:c.title})))
+          if (result.mode !== 'slides' || !Array.isArray(result.chapters) || !result.chapters.length) {
+            reportSlideChapterIssue('failed', { message: 'empty result', count: 0 })
+            throw new Error('Не удалось получить главы по слайдам. Текущие главы не изменены.')
+          }
+          // Одна глава на весь урок — не молчим: подсказка учителю и отчёт.
+          const stats = (result.slideStats && typeof result.slideStats === 'object' ? result.slideStats : null) as SlideStats | null
+          const notice = slideChapterNotice(result.chapters.length, stats)
+          if (notice) reportSlideChapterIssue(notice.kind, { count: result.chapters.length, stats })
+          slidesReadyRef.current(result.chapters.map((c: {start:number;title:string}) => ({seconds:c.start,time:transcriptTime(c.start),label:correctedText(sentenceTitle(c.title), 'slide-title', memory),originalTitle:c.title})), notice)
           return
         }
         // Паузы и громкость от модуля (если он уже обновлён) — для окна монтажа.

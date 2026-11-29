@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
-from slide_chapters import heading, scan, same, suspicious
+from slide_chapters import heading, heading_candidates, pick, running_labels, scan, same, suspicious, wider_regions, single_title
 
 
 class SlideChapterTests(unittest.TestCase):
@@ -63,5 +63,41 @@ class SlideChapterTests(unittest.TestCase):
             self.assertFalse(s.gate.locked())
     def test_empty_scan_does_not_invent_chapters(self):
         self.assertEqual(scan(lambda _: '',20),[])
+
+    # Rows measured on the real lesson «Класс Амфибии» (Vision, top-left band):
+    # a green rubric pill «ЗЕМНОВОДНЫЕ» above every slide title.
+    def test_larger_title_beats_rubric_pill_above_it(self):
+        rows = [{'text':'ЗЕМНОВОДНЫЕ','y':.389,'height':.148}, {'text':'Ароморфозы земноводных','y':.742,'height':.205}]
+        self.assertEqual(heading(rows), 'Ароморфозы земноводных')
+        rows = [{'text':'ЗЕМНОВОДНЫЕ','y':.414,'height':.112}, {'text':'І Класс Земноводные','y':.722,'height':.229}]
+        self.assertEqual(heading(rows), 'Класс Земноводные')
+
+    def test_same_size_lines_prefer_the_top_one(self):
+        rows = [{'text':'Подзаголовок темы','y':.6,'height':.2}, {'text':'Митохондрии','y':.1,'height':.21}]
+        self.assertEqual(heading(rows), 'Митохондрии')
+
+    def test_accent_bar_and_decoration_are_not_part_of_title(self):
+        for raw, title in [('І Кожа и кожные железы','Кожа и кожные железы'),
+                           ('Позвоночник и плечевой пояс +','Позвоночник и плечевой пояс'), ('II Закон Менделя','II Закон Менделя')]:
+            self.assertEqual(heading([{'text':raw,'y':.1,'height':.2}]), title)
+
+    def test_running_label_is_skipped_for_the_title_below(self):
+        frames = [('ЗЕМНОВОДНЫЕ', t) for t in ['Скелет лягушки','Скелет лягушки','Органы чувств','Органы чувств','Метаморфоз']]
+        labels = running_labels([tuple(f) for f in frames] + [('Земноводные',)])
+        self.assertEqual(labels, ['ЗЕМНОВОДНЫЕ'])
+        self.assertEqual(pick(('ЗЕМНОВОДНЫЕ','Скелет лягушки'), labels), 'Скелет лягушки')
+        # A frame with only the label still gives it (title slide).
+        self.assertEqual(pick(('Земноводные',), labels), 'Земноводные')
+        # One real title on every frame of a short clip is not a running label.
+        self.assertEqual(running_labels([('Митоз',)]*6), [])
+
+    def test_single_title_retries_wider_zones(self):
+        self.assertTrue(single_title({'distinctTitles':1,'readFrames':120}, 793))
+        self.assertFalse(single_title({'distinctTitles':1,'readFrames':120}, 90))
+        self.assertFalse(single_title({'distinctTitles':12,'readFrames':120}, 793))
+        zones = wider_regions('custom:0,0.02,0.5,0.12')
+        self.assertEqual(zones[-1], 'top')
+        self.assertTrue(zones[0].startswith('custom:0.0000,0.0000,0.7500,0.36'))
+        self.assertEqual(wider_regions('top'), [])
 
 if __name__=='__main__':unittest.main()

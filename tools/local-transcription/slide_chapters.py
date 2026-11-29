@@ -202,20 +202,78 @@ def heading(lines):
     if not candidates: return ''
     # Large text in the selected title band wins: size first, nearness to the
     # top second. Body lists, page numbers, footers and app chrome are already out.
-    readable = [line for line in candidates if not suspicious(line['text'])]
-    if not readable: return ''
-    candidates = readable
+    ranked = heading_candidates(lines)
+    return ranked[0] if ranked else ''
+
+
+# The accent bar left of a heading is read as «І»/«|», a decoration as a
+# trailing «+». Neither belongs to the chapter title.
+EDGE_MARK = re.compile(r'^(?:[|¦]|І|I(?=\s+[А-ЯЁа-яё]))\s+|\s+[+*•·|]$')
+
+
+def clean_title(text):
+    return EDGE_MARK.sub('', text.strip()).strip()
+
+
+def heading_candidates(lines):
+    """Readable headings of one frame, best first.
+
+    Size decides: the clearly largest text is the heading, even when a smaller
+    rubric label («ЗЕМНОВОДНЫЕ» in a pill) sits above it. Only lines of about
+    the same size are ordered by nearness to the top. Lower-ranked candidates
+    let the caller skip a label repeated on every slide (`running_labels`).
+    """
+    candidates = [line for line in lines if isinstance(line, dict) and meaningful(str(line.get('text', '')))]
+    candidates = [line for line in candidates if not suspicious(line['text'])]
+    if not candidates: return []
     tallest = max(float(line.get('height', 0)) for line in candidates)
-    if tallest > 0: candidates = [line for line in candidates if float(line.get('height', 0)) >= tallest*.6]
-    best = max(candidates, key=lambda line: float(line.get('height', 0)) / (1 + max(0, float(line.get('y', 0)))))
-    text = best['text'].strip()
-    continuation = [line for line in candidates if line is not best
-        and abs(float(line.get('x', 0))-float(best.get('x', 0))) < .08
-        and .8 <= float(line.get('height', 0))/max(.001, float(best.get('height', 0))) <= 1.2
-        and 0 < float(line.get('y', 0))-float(best.get('y', 0)) < float(best.get('height', 0))*1.8]
-    if continuation:
-        text += ' ' + min(continuation, key=lambda line: line.get('y', 0))['text'].strip()
-    return text if len(text) <= 140 else best['text'].strip()
+    if tallest > 0: candidates = [line for line in candidates if float(line.get('height', 0)) >= tallest*.4]
+    height = lambda line: float(line.get('height', 0))
+    top = lambda line: max(0, float(line.get('y', 0)))
+    # Tiers of ~equal size (within 15% of the tier's largest line), larger tiers first.
+    ordered, rest = [], sorted(candidates, key=height, reverse=True)
+    while rest:
+        tier = [line for line in rest if height(line) >= height(rest[0])*.85]
+        rest = [line for line in rest if line not in tier]
+        ordered += sorted(tier, key=top)
+    out = []
+    for best in ordered:
+        text = best['text'].strip()
+        continuation = [line for line in candidates if line is not best
+            and abs(float(line.get('x', 0))-float(best.get('x', 0))) < .08
+            and .8 <= height(line)/max(.001, height(best)) <= 1.2
+            and 0 < top(line)-top(best) < height(best)*1.8]
+        if continuation:
+            text += ' ' + min(continuation, key=top)['text'].strip()
+        text = clean_title(text if len(text) <= 140 else best['text'])
+        if text and not any(same(text, seen) for seen in out): out.append(text)
+    return out
+
+
+def running_labels(reads, share=.6):
+    """Texts that are a candidate on most frames while other headings change
+    beneath them: a rubric or course label, not a chapter. `reads` — candidate
+    lists of the sampled frames."""
+    reads = [r for r in reads if r]
+    if len(reads) < 4: return []
+    counts = []
+    for read in reads:
+        for text in read:
+            row = next((row for row in counts if same(row[0], text)), None)
+            if row: row[1] += 1
+            else: counts.append([text, 1])
+    labels = [text for text, n in counts if n >= len(reads)*share]
+    # A label is only "running" when there is something else to show: at least
+    # two other distinct headings on frames where it appears.
+    others = {normalize(text) for read in reads for text in read if not any(same(text, l) for l in labels)}
+    return labels if len(others) >= 2 else []
+
+
+def pick(candidates, labels):
+    """First candidate that is not a running label; the label itself only when
+    a frame shows nothing else."""
+    if not candidates: return ''
+    return next((text for text in candidates if not any(same(text, l) for l in labels)), candidates[0])
 
 
 def scan(read, duration, report=lambda *_: None):
@@ -274,7 +332,9 @@ def process_video(source, duration, region, engine, report=lambda *_: None, stag
     timing = {'readFrameSeconds': 0.0, 'ocrSeconds': 0.0, 'keyframeSeconds': 0.0}
     def timed_recognize(image):
         before = time.monotonic()
-        result = heading(engine(image))
+        # All ranked candidates: a rubric label repeated on every slide is
+        # only known after the pass, then the next candidate is the title.
+        result = tuple(heading_candidates(engine(image)))
         timing['ocrSeconds'] += time.monotonic()-before
         return result
     cache = TitleCache(timed_recognize)
@@ -353,17 +413,25 @@ def process_video(source, duration, region, engine, report=lambda *_: None, stag
         stage('Читаем слайды', len(spans), len(spans), 'slides')
     timing['readFrameSeconds'] = time.monotonic()-before
 
+    labels = running_labels(list(titles.values()))
+
     @lru_cache(maxsize=64)
     def read(at):
-        if at in titles: return titles[at]
+        if at in titles: return pick(titles[at], labels)
         before = time.monotonic()
         image = probe(at)
         timing['readFrameSeconds'] += time.monotonic()-before
-        return cache.read(image, at)
+        return pick(cache.read(image, at), labels)
     times = sorted(t for t in titles if t <= duration)
     result = scan(read, times, report)
+    distinct = []
+    for candidates in titles.values():
+        title = pick(candidates, labels)
+        if title and not any(same(title, seen) for seen in distinct): distinct.append(title)
     return result, dict(keyframes=len(keys), samples=sampled, ocr=cache.calls, reused=cache.hits,
-                        mode='sequential' if sparse else 'keyframes',
+                        mode='sequential' if sparse else 'keyframes', runningLabels=labels,
+                        readFrames=len(titles), framesWithTitle=sum(1 for c in titles.values() if c),
+                        distinctTitles=len(distinct),
                         elapsedSeconds=time.monotonic()-started, **timing)
 
 
@@ -384,9 +452,46 @@ def ticking(folder, phase, every=2.0):
         done.set(); thread.join()
 
 
+def single_title(metrics, duration):
+    """One heading over a whole long recording: the zone holds a repeated
+    label (a rubric pill, the course name) or cuts the real title off."""
+    return duration >= 180 and (metrics.get('distinctTitles') or 0) <= 1 and (metrics.get('readFrames') or 0) >= 6
+
+
+def wider_regions(region):
+    """Zones to try when `region` gave a single title: the drawn box grown
+    around itself (the title is usually just below a label), then the full
+    band of that edge."""
+    x, y, w, h = region_box(region)
+    out = []
+    if region.startswith(CUSTOM):
+        nx, ny = max(0, x-w*.25), max(0, y-h)
+        nw, nh = min(1-nx, w*1.5), min(1-ny, h*3)
+        out.append(f'{CUSTOM}{nx:.4f},{ny:.4f},{nw:.4f},{nh:.4f}')
+    band = 'top' if y+h/2 < .5 else 'bottom'
+    if band != region: out.append(band)
+    return out
+
+
+def with_fallback(source, duration, region, engine, report, stage):
+    chapters, metrics = process_video(source, duration, region, engine, report, stage)
+    if not single_title(metrics, duration): return chapters, metrics, region
+    tried = [dict(region=region, distinctTitles=metrics.get('distinctTitles'))]
+    for wider in wider_regions(region):
+        print(f'Slide chapters: one title in {region}, retrying {wider}', flush=True)
+        more, more_metrics = process_video(source, duration, wider, engine, report, stage)
+        tried.append(dict(region=wider, distinctTitles=more_metrics.get('distinctTitles')))
+        if len(more) > len(chapters):
+            chapters, metrics, region = more, more_metrics, wider
+        if not single_title(more_metrics, duration): break
+    metrics['regionTried'] = tried
+    return chapters, metrics, region
+
+
 def main(source, folder, region):
     folder, source = Path(folder), Path(source)
     if region_box(region) is None: raise ValueError('Выберите расположение заголовка на слайде.')
+    requested = region
     duration = media_duration(source, SAFE)
     if duration <= 0: raise ValueError('Не удалось определить длительность видео.')
     progress = lambda *_: None
@@ -398,7 +503,7 @@ def main(source, folder, region):
         with frame_ocr.VisionStream(vision) as engine:
             with ticking(folder, 'Загружаем распознавание слайдов'):
                 engine.warm()
-            chapters, metrics = process_video(source, duration, region, engine, progress, stage)
+            chapters, metrics, region = with_fallback(source, duration, region, engine, progress, stage)
             metrics['visionRestarts'] = engine.restarts
     else:
         try:
@@ -410,11 +515,16 @@ def main(source, folder, region):
             rapid = ocr_engine()
         except Exception as error:
             raise ValueError('Не удалось подготовить распознавание слайдов. Проверьте интернет и свободное место на Mac, затем повторите.') from error
-        chapters, metrics = process_video(source, duration, region, lambda image: rapid_rows(rapid, image), progress, stage)
+        chapters, metrics, region = with_fallback(source, duration, region, lambda image: rapid_rows(rapid, image), progress, stage)
     print(f"Slide OCR metrics ({'vision' if vision else 'rapidocr'}): {metrics}", flush=True)
     if not chapters:
         raise ValueError('Заголовки не найдены. Выберите другую область слайда и повторите. Текущие главы не изменены.')
     (folder/'chapters.json').write_text(json.dumps(chapters, ensure_ascii=False))
+    # The page warns the teacher (and reports) when a long recording yields one
+    # chapter: the selected zone probably holds a repeated label, not titles.
+    stats = {k: metrics.get(k) for k in ('mode', 'keyframes', 'samples', 'readFrames', 'framesWithTitle', 'distinctTitles', 'runningLabels', 'regionTried')}
+    stats.update(duration=round(duration, 1), region=region, requestedRegion=requested, engine='vision' if vision else 'rapidocr')
+    (folder/'slide-stats.json').write_text(json.dumps(stats, ensure_ascii=False))
     print(f'Slide chapters {folder.name}: {len(chapters)} unique headings, duration={duration:.1f}s, region={region}', flush=True)
 
 

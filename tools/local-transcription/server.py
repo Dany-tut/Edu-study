@@ -408,7 +408,11 @@ def run_pipeline(job,folder,link):
             if result.returncode:
                 error = folder/'slide-error.txt'
                 raise ValueError(error.read_text() if error.exists() else 'Не удалось прочитать заголовки слайдов.')
-            stage('Готово', mode='slides', chapters=json.loads((folder/'chapters.json').read_text()), done=True)
+            stats_file = folder/'slide-stats.json'
+            try: stats = json.loads(stats_file.read_text()) if stats_file.exists() else None
+            except ValueError: stats = None
+            stage('Готово', mode='slides', chapters=json.loads((folder/'chapters.json').read_text()), done=True,
+                  **({'slideStats': stats} if stats else {}))
             return
         # Движок задания (из UI) перекрывает env; пусто → env/дефолт.
         asr_engine_choice = job.get('engine') or asr_config.engine()

@@ -29,6 +29,8 @@ const isProdHost = (h: string) => PROD_HOSTS.includes(h)
 type Sentry = typeof import('@sentry/react')
 let sentry: Sentry | null = null
 const pending: Array<{ error: unknown; componentStack: string }> = []
+type Issue = { message: string; tags: Record<string, string>; context: Record<string, unknown> }
+const pendingIssues: Issue[] = []
 
 function eventSource(): 'qa' | 'automation_suspected' | 'browser_unclassified' {
   try { if (sessionStorage.getItem('iskra:telemetry-source') === 'qa') return 'qa' } catch { /**/ }
@@ -64,6 +66,7 @@ async function start() {
     })
     sentry = mod
     for (const p of pending.splice(0)) capture(p.error, p.componentStack)
+    for (const issue of pendingIssues.splice(0)) captureIssue(issue)
   } catch { /* отчёты не должны мешать работе приложения */ }
 }
 
@@ -90,5 +93,30 @@ export function reportRenderCrash(error: unknown, componentStack: string) {
   try {
     if (sentry) capture(error, componentStack)
     else if (pending.length < 5) pending.push({ error, componentStack })
+  } catch { /**/ }
+}
+
+function captureIssue({ message, tags, context }: Issue) {
+  sentry?.withScope(scope => {
+    scope.setLevel('warning')
+    for (const [key, value] of Object.entries(tags)) scope.setTag(key, value)
+    // contexts переживают redactCrashEvent (extra вырезается); без личных данных.
+    scope.setContext('details', context)
+    // Одна группа на вид сбоя, а не на каждый текст ошибки.
+    scope.setFingerprint([message, tags.kind ?? ''])
+    sentry?.captureMessage(message)
+  })
+}
+
+/**
+ * Обработанный сбой, который пользователь видит как сообщение, а не как
+ * падение: глобальные обработчики его не ловят. Например, «По слайдам»
+ * вернули одну главу на весь урок или модуль расшифровки не справился.
+ */
+export function reportHandledIssue(message: string, tags: Record<string, string>, context: Record<string, unknown> = {}) {
+  try {
+    const issue = { message, tags, context }
+    if (sentry) captureIssue(issue)
+    else if (pendingIssues.length < 5) pendingIssues.push(issue)
   } catch { /**/ }
 }
