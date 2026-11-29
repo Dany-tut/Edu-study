@@ -365,7 +365,7 @@ function SeriesSection({ cfg, step, labels, onComplete }: SectionProps<SeriesCon
           {m.seq.map((v, i) => (
             <div key={i} style={{ minWidth: 44, height: 52, padding: '0 10px', borderRadius: 12, background: 'var(--color-bg-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 800, color: 'var(--color-text)' }}>{v}</div>
           ))}
-          <div style={{ minWidth: 44, height: 52, borderRadius: 12, background: 'var(--color-bg)', border: `2px dashed ${ACC}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 800, color: ACC }}>?</div>
+          <div style={{ minWidth: 44, height: 52, borderRadius: 12, background: 'var(--color-bg)', border: '2px solid transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 800, color: ACC }}>?</div>
         </div>
       </Card>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

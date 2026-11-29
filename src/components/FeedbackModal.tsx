@@ -203,7 +203,7 @@ export default function FeedbackModal({ role, onClose, onSent, defaultSection, d
             {photos.length < MAX_ATTACHMENTS && <button data-hover="layer" type="button"
               disabled={saving || addingPhotos}
               onClick={() => fileRef.current?.click()}
-              style={{ width: '100%', minHeight: 80, padding: 12, borderRadius: 12, border: '1.5px dashed var(--color-border-medium)', background: 'var(--color-bg-3)', color: 'var(--color-text-3)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, ...dropOverStyle(drop.over) }}
+              style={{ width: '100%', minHeight: 80, padding: 12, borderRadius: 12, border: '1.5px solid transparent', background: 'var(--color-bg-3)', color: 'var(--color-text-3)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, ...dropOverStyle(drop.over) }}
             >
               <ImagePlus size={20} />
               <span style={{ fontSize: 13, fontWeight: 600 }}>{t(addingPhotos ? 'Обрабатываем фото…' : drop.over ? 'Отпустите, чтобы добавить фото' : 'Добавить фото')}</span>

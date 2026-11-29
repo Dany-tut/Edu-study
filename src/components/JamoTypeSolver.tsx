@@ -87,7 +87,7 @@ export default function JamoTypeSolver({ answer, value, disabled, showVerdict, o
           background: 'var(--color-bg-3)',
           border: showVerdict
             ? `2px solid ${correct ? 'rgba(110,231,160,0.6)' : 'rgba(244,139,145,0.55)'}`
-            : '2px dashed var(--color-border-strong)',
+            : '2px solid transparent',
         }}
       >
         {typed

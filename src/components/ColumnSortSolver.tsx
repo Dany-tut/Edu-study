@@ -145,7 +145,7 @@ export default function ColumnSortSolver({ columns, items, value, disabled, show
                 display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start',
                 padding: 10, borderRadius: 14, minHeight: 92,
                 cursor: armed ? 'pointer' : 'default',
-                border: `1.5px ${armed ? 'solid' : 'dashed'} ${armed ? 'var(--color-accent)' : 'var(--color-border-soft)'}`,
+                border: `1.5px solid ${armed ? 'var(--color-accent)' : 'var(--color-border-soft)'}`,
                 background: armed ? 'var(--color-purple-soft)' : 'var(--color-bg-input)',
                 transition: 'background 0.15s, border-color 0.15s',
               }}

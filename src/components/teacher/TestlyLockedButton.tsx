@@ -94,8 +94,8 @@ export default function TestlyLockedButton() {
         }}
         style={{
           display: 'flex', alignItems: 'center', gap: 8, width: '100%',
-          padding: '10px 12px', borderRadius: 13, border: '1.5px dashed var(--color-border)',
-          background: 'transparent', cursor: 'pointer',
+          padding: '10px 12px', borderRadius: 13, border: '1.5px solid transparent',
+          background: 'var(--color-bg-3)', cursor: 'pointer',
           fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color: 'var(--color-text-2)',
         }}
       >

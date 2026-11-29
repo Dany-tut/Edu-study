@@ -533,7 +533,7 @@ export default function GlossedText({ text, lang, extra = [], accent, highlight,
               // взгляда, в том числе когда таких вхождений несколько.
               borderBottom: hit
                 ? `1px solid ${accent}`
-                : seg.gloss ? `1px dotted ${accent}80` : '1px dotted transparent',
+                : seg.gloss ? `1px solid ${accent}80` : '1px solid transparent',
               // Звучащее слово держится ярче наведения и слабее выбранного в
               // словаре: караоке идёт само по себе и не должно спорить с тем,
               // что ученик спросил руками.

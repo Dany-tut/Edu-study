@@ -128,7 +128,7 @@ function StudentPreview({ text, id }: { text: string; id: string }) {
   const blocks = parseKonspekt(text)
   const rt = (x: string, k: string, st?: React.CSSProperties) => <div key={k} style={{ lineHeight: 1.6, ...st }}><Prose text={x} /></div>
   return (
-    <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--color-bg-2)', border: '1px dashed var(--color-border-medium)', fontSize: 15, display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--color-bg-2)', border: '1px solid transparent', fontSize: 15, display: 'flex', flexDirection: 'column', gap: 10 }}>
       {blocks ? <KonspektPara pid={`pv-${id}`} blocks={blocks} rt={rt} /> : rt(text, 'pv')}
     </div>
   )

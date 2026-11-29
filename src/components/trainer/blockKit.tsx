@@ -56,7 +56,7 @@ export function Block({ children, tone, accent, size = 'md', dashed, state, onCl
   const bg =
     state === 'good' ? 'var(--color-green-soft)'
     : state === 'bad' ? 'var(--color-red-soft)'
-    : dashed ? 'transparent'
+    : dashed ? 'var(--color-bg-3)'
     : pal.bg
   const pad = size === 'lg' ? '10px 18px' : size === 'sm' ? '5px 10px' : '8px 14px'
   const font = size === 'lg' ? 27 : size === 'sm' ? 15 : 21
@@ -65,7 +65,7 @@ export function Block({ children, tone, accent, size = 'md', dashed, state, onCl
     padding: pad, borderRadius: 12, minWidth: size === 'lg' ? 62 : 44,
     // Рамка longhand'ами, а не сокращением: React ругается на смесь `border` и
     // `borderStyle` при перерисовке (и правда путает их порядок применения).
-    borderWidth: 2, borderStyle: dashed ? 'dashed' : 'solid', borderColor: fg,
+    borderWidth: 2, borderStyle: 'solid', borderColor: dashed ? 'transparent' : fg,
     background: bg, color: fg,
     fontFamily: 'inherit', fontSize: font, fontWeight: 700, lineHeight: 1.2,
     boxShadow: dashed ? 'none' : '2px 2px 0 var(--color-border-medium)',

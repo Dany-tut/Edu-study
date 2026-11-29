@@ -404,7 +404,7 @@ export function PronPage({ rule, lang, accent, soft, owner, subjectId, onFinishe
       {rule.trap && (
         <div style={{
           padding: '12px 14px', borderRadius: 16,
-          border: '1px dashed var(--color-border-medium)', background: 'var(--color-bg-2)',
+          border: '1px solid transparent', background: 'var(--color-bg-2)',
           fontSize: 13, lineHeight: 1.5, color: 'var(--color-muted)', ...proseWrap,
         }}>
           {t(rule.trap)}

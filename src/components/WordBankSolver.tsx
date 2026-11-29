@@ -112,7 +112,7 @@ export default function WordBankSolver({
       {/* Строка ответа */}
       <div style={{
         display: 'grid', minHeight: 50,
-        padding: '10px 12px', borderRadius: 12, border: '1.5px dashed var(--color-border-medium)',
+        padding: '10px 12px', borderRadius: 12, border: '1.5px solid transparent',
         background: 'var(--color-bg-input)',
       }}>
         {/* Призрак: высота строки посчитана по всему предложению. */}

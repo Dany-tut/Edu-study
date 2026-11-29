@@ -2140,7 +2140,7 @@ function LessonFullEditor({ dbCourseId, lessons, lessonIndex, onSwitch, onClose 
 
   const sectionTitle: React.CSSProperties = { fontSize: 10, fontWeight: 700, color: 'var(--color-text-3)', letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 8 }
   const miniBtn = (bg: string, color: string): React.CSSProperties => ({ width: 26, height: 26, borderRadius: 8, border: 'none', cursor: 'pointer', background: bg, color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 })
-  const dashBtn: React.CSSProperties = { alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: '1px dashed var(--color-border-medium)', background: 'transparent', color: 'var(--color-accent)', fontSize: 12, fontWeight: 600, cursor: 'pointer', marginTop: 2 }
+  const dashBtn: React.CSSProperties = { alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: '1px solid transparent', background: 'var(--color-bg-3)', color: 'var(--color-accent)', fontSize: 12, fontWeight: 600, cursor: 'pointer', marginTop: 2 }
 
   return createPortal(
     <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'var(--color-bg)', display: 'flex', flexDirection: 'column' }}>
@@ -3897,7 +3897,7 @@ export function CreatorView({
                       <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text)' }}>{tkImage ? t('Заменить фото') : t('Добавить фото')}</div>
                     </button>
                     {condImgPickerOpen && (
-                      <div style={{ margin: '4px 0 6px', borderRadius: 10, border: '1.5px dashed var(--color-border-medium)', overflow: 'hidden' }}>
+                      <div style={{ margin: '4px 0 6px', borderRadius: 10, border: '1.5px solid transparent', background: 'var(--color-bg-3)', overflow: 'hidden' }}>
                         <div
                           ref={condImgPasteZoneRef}
                           tabIndex={0}
@@ -4664,7 +4664,7 @@ function DiagnosticSubjectPanel({ subject }: { subject: DiagSubject }) {
                   ))}
                   {editOpts.length < 6 && (
                     <button data-hover="layer" onClick={() => setEditOpts([...editOpts, ''])}
-                      style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 7, border: `1px dashed ${accent}66`, background: 'transparent', color: accent, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 7, border: '1px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                       <Plus size={12} /> <OpticalText as="iskra-button-label">{t('Добавить вариант')}</OpticalText>
                     </button>
                   )}
@@ -5139,7 +5139,7 @@ function DiagnosticManagement({ onBack }: { onBack: () => void }) {
           </div>
           {anonResults.length === 0 ? (
             <div style={{
-              padding: '24px', borderRadius: 16, border: '1.5px dashed var(--color-border-medium)',
+              padding: '24px', borderRadius: 16, border: '1.5px solid transparent', background: 'var(--color-bg-3)',
               textAlign: 'center', color: 'var(--color-muted)', fontSize: 13,
             }}>
               {t('Ещё никто не прошёл тест. Скопируй ссылку выше и отправь ученику.')}
@@ -6425,7 +6425,7 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
                         ))}
                         {editOpts.length < 6 && (
                           <button data-hover="layer" onClick={() => { setEditOpts([...editOpts, '']); setDirty(true) }}
-                            style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: `1px dashed ${accent}66`, background: 'transparent', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 2 }}>
+                            style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: '1px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 2 }}>
                             <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить вариант')}</OpticalText>
                           </button>
                         )}
@@ -6497,7 +6497,7 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
 
               {/* Always-visible add button */}
               <button data-hover="layer" onClick={addQuestion}
-                style={{ marginTop: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', padding: '8px', borderRadius: 10, border: `1.5px dashed ${accent}66`, background: 'transparent', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ marginTop: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', padding: '8px', borderRadius: 10, border: '1.5px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить вопрос')}</OpticalText>
               </button>
             </GlassCard>
@@ -6779,7 +6779,7 @@ function ScreeningAnalogyEditor({ items, onChange }: { items: AnalogyItem[]; onC
           )}
         </div>
       ))}
-      <button data-hover="layer" onClick={addItem} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, border: `1.5px dashed ${SCR_ACC}66`, background: 'transparent', color: SCR_ACC, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+      <button data-hover="layer" onClick={addItem} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, border: '1.5px solid transparent', background: 'var(--color-bg-3)', color: SCR_ACC, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
         <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить аналогию')}</OpticalText>
       </button>
     </div>
@@ -6810,7 +6810,7 @@ function ScreeningColorEditor({ colors, onChange }: { colors: { name: string; he
           </div>
         ))}
         <button data-hover="layer" onClick={() => onChange([...colors, { name: '', hex: '#000000' }])}
-          style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 8, border: `1.5px dashed ${SCR_ACC}66`, background: 'transparent', color: SCR_ACC, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 8, border: '1.5px solid transparent', background: 'var(--color-bg-3)', color: SCR_ACC, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
           <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить цвет')}</OpticalText>
         </button>
       </div>
@@ -6877,7 +6877,7 @@ function ScreeningMatchEditor({ tasks, onChange }: { tasks: MatchTask[]; onChang
                 </div>
               ))}
               <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
-                <button data-hover="layer" onClick={() => addPair(task.id)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: `1.5px dashed ${SCR_ACC}66`, background: 'transparent', color: SCR_ACC, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                <button data-hover="layer" onClick={() => addPair(task.id)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: '1.5px solid transparent', background: 'var(--color-bg-3)', color: SCR_ACC, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                   <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Пара')}</OpticalText>
                 </button>
                 <button data-hover="layer" onClick={() => removeTask(task.id)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: 'none', background: 'var(--color-red-soft)', color: 'var(--color-red-text)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -6888,7 +6888,7 @@ function ScreeningMatchEditor({ tasks, onChange }: { tasks: MatchTask[]; onChang
           )}
         </div>
       ))}
-      <button data-hover="layer" onClick={addTask} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, border: `1.5px dashed ${SCR_ACC}66`, background: 'transparent', color: SCR_ACC, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+      <button data-hover="layer" onClick={addTask} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, border: '1.5px solid transparent', background: 'var(--color-bg-3)', color: SCR_ACC, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
         <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить задание')}</OpticalText>
       </button>
     </div>
@@ -7520,7 +7520,7 @@ function DiagnosticTestCreator({ onSave, onCancel, groups, allStudents, onAssign
                             ))}
                             {editOpts.length < 6 && (
                               <button data-hover="layer" onClick={() => setEditOpts([...editOpts, ''])}
-                                style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: `1px dashed ${accent}66`, background: 'transparent', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 2 }}>
+                                style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: '1px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 2 }}>
                                 <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить вариант')}</OpticalText>
                               </button>
                             )}
@@ -7585,7 +7585,7 @@ function DiagnosticTestCreator({ onSave, onCancel, groups, allStudents, onAssign
                 ))}
               </div>
               <button data-hover="layer" onClick={() => addQuestion()}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '8px 8px', borderRadius: 8, border: `1.5px dashed ${accent}66`, background: 'transparent', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '8px 8px', borderRadius: 8, border: '1.5px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить вопрос')}</OpticalText>
               </button>
               <div style={{ borderTop: '1px solid var(--color-border-soft)', marginTop: 2 }} />
@@ -7702,7 +7702,7 @@ function ChipPicker({ value, onChange, fallbackAccent }: { value: string; onChan
           onClick={() => setAdding(true)}
           style={{
             fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 7, cursor: 'pointer',
-            border: '1.5px dashed var(--color-border-medium)', background: 'transparent', color: 'var(--color-muted)',
+            border: '1.5px solid transparent', background: 'var(--color-bg-3)', color: 'var(--color-muted)',
           }}
         ><OpticalText as="iskra-button-label">{t('+ свой')}</OpticalText></button>
       )}
@@ -8026,7 +8026,7 @@ function DiagnosticSelectionPanel({ subject, onClose, onEditTest }: {
               <button data-hover="layer" onClick={refreshResults} title={t("Обновить")} style={{ marginLeft: 'auto', padding: '4px 10px', borderRadius: 999, border: 'none', cursor: 'pointer', background: 'var(--color-bg-3)', color: 'var(--color-muted)', fontSize: 10, fontWeight: 600 }} aria-label={t('Обновить')}><LoopUiRefreshCw size={14}/></button>
             </div>
             {anonResults.length === 0 ? (
-              <div style={{ padding: '24px 16px', borderRadius: 12, border: '1.5px dashed var(--color-border-medium)', textAlign: 'center', color: 'var(--color-muted)', fontSize: 12 }}>
+              <div style={{ padding: '24px 16px', borderRadius: 12, border: '1.5px solid transparent', background: 'var(--color-bg-3)', textAlign: 'center', color: 'var(--color-muted)', fontSize: 12 }}>
                 {t('Ещё никто не прошёл тест')}
               </div>
             ) : (
@@ -8115,7 +8115,7 @@ function DiagnosticEditorPanel({ subject, onClose }: { subject: DiagSubject; onC
                   ))}
                   {editOpts.length < 6 && (
                     <button data-hover="layer" onClick={() => setEditOpts([...editOpts, ''])}
-                      style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 7, border: `1px dashed ${accent}66`, background: 'transparent', color: accent, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 7, border: '1px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                       <Plus size={12} /> <OpticalText as="iskra-button-label">{t('Добавить вариант')}</OpticalText>
                     </button>
                   )}
@@ -10203,7 +10203,7 @@ export default function TeacherConstructorPage() {
                   ))}
                   <a data-hover="layer" href={testlyNewUrl()} target="_blank" rel="noopener noreferrer" style={{
                     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 150,
-                    borderRadius: 20, border: '1.5px dashed var(--color-border-medium)', textDecoration: 'none', padding: 18, textAlign: 'center',
+                    borderRadius: 20, border: '1.5px solid transparent', background: 'var(--color-bg-3)', textDecoration: 'none', padding: 18, textAlign: 'center',
                   }}>
                     <TestlyTile size={36} />
                     <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--color-text)' }}>{t('Новый тест в Тестли')}</span>

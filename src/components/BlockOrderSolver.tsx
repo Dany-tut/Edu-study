@@ -112,7 +112,7 @@ export default function BlockOrderSolver({ items, value, disabled, showVerdict, 
           justifyContent: inline ? 'center' : undefined,
           border: showVerdict
             ? `2px solid ${picked.every((v, i) => v === i) && full ? 'rgba(110,231,160,0.6)' : 'rgba(244,139,145,0.55)'}`
-            : '2px dashed var(--color-border-strong)',
+            : '2px solid transparent',
         }}
       >
         {picked.length === 0

@@ -356,7 +356,7 @@
   background: var(--color-bg-card); border-radius: 7px; border: 1px solid var(--color-border-soft);
 }
 .jo-week-stamps li[data-state=true] { background: color-mix(in srgb, var(--widget-ink) 12%, var(--color-bg-card)); color: var(--widget-ink); }
-.jo-week-stamps li[data-state=null] { background: transparent; border-style: dashed; }
+.jo-week-stamps li[data-state=null] { background: var(--color-bg-3); border-style: solid; border-color: transparent; }
 .jo-week-stamps span { height: 14px; font-size: 14px; display: inline-flex; align-items: center; }
 .jo-week-stamps span svg { width: 15px; height: 15px; }
 .jo-week-stamps small { font-size: 11px; font-weight: 650; }

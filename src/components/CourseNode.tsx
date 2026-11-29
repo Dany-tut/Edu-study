@@ -218,7 +218,7 @@ export default function CourseNode({ lesson, status, scheduleState, isSelected =
         className={cn('absolute inset-0 flex items-center justify-center cursor-pointer focus-visible:outline-none', seasonal && !isAutoResult && 'season-node', seasonCovers && 'season-node-hidden', displayStatus === 'completed' && 'season-node-done', isToday && 'season-node-current', displayStatus === 'unviewed' && 'season-node-unviewed', displayStatus === 'locked' && 'season-node-locked')}
         style={{
           background: silhouette ? 'transparent' : `linear-gradient(${palette.bg}, ${palette.bg}), var(--color-bg-3)`,
-          border: silhouette ? 0 : `2px ${missed ? 'dashed' : 'solid'} ${palette.border}`,
+          border: silhouette ? 0 : `2px solid ${palette.border}`,
           borderRadius: nodeRadius,
           color: palette.icon,
           ...(silhouette === 'screen' && { left: -4, right: -4 }),

@@ -47,7 +47,7 @@ export default function CourseNodeSilhouette({ shape, tone, active, highlighted,
       <path className="track-silhouette-ring" d={path} fill="none" stroke={tone.border} strokeWidth="8" />
       {/* An opaque base keeps the track from showing through translucent dark fills. */}
       <path d={path} fill="var(--color-bg-3)" />
-      <path d={path} fill={tone.bg} stroke={tone.border} strokeWidth="2" strokeDasharray={dashed ? '6 4' : undefined} />
+      <path d={path} fill={tone.bg} stroke={tone.border} strokeWidth="2" />
       {current && (CURRENT_OUTLINE[shape]
         ? <path d={CURRENT_OUTLINE[shape]} fill="none" stroke="var(--color-accent)" strokeWidth="2" />
         : <path d={path} fill="none" stroke="var(--color-accent)" strokeWidth="2" vectorEffect="non-scaling-stroke"

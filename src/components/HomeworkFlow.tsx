@@ -4960,7 +4960,7 @@ export default function HomeworkFlow({
                     minHeight: 420,
                     padding: 28,
                     borderRadius: 24,
-                    border: '1px dashed rgba(0,0,0,0.12)',
+                    border: '1px solid transparent',
                     background: 'rgba(var(--glass-rgb), 0.78)',
                     textAlign: 'center',
                   }}

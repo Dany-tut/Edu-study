@@ -29,8 +29,8 @@ export function FipiToggle({ open, onToggle }: { open: boolean; onToggle: () => 
       display: 'flex', alignItems: 'center', gap: 8, width: '100%',
       padding: '9px 12px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit',
       fontSize: 13, fontWeight: 600, color: 'var(--color-purple-text)',
-      background: open ? 'var(--color-accent-soft)' : 'transparent',
-      border: '1.5px dashed var(--color-border-strong)',
+      background: open ? 'var(--color-accent-soft)' : 'var(--color-bg-3)',
+      border: '1.5px solid transparent',
     }}>
       <GraduationCap size={14} /> {open ? t('Скрыть ФИПИ') : t('ЕГЭ / ОГЭ · ФИПИ')}
       <Chevron size={14} style={{ marginLeft: 'auto', flexShrink: 0 }} />

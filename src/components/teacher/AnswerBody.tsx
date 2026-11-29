@@ -16,7 +16,7 @@ function Label({ children }: { children: React.ReactNode }) {
 
 function UnavailablePhoto({ expired }: { expired: boolean }) {
   const t = useT()
-  return <div style={{ minHeight: 120, padding: 16, borderRadius: 14, border: '1px dashed var(--color-border-medium)', background: 'var(--color-bg-2)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, textAlign: 'center', color: 'var(--color-text-3)' }}>
+  return <div style={{ minHeight: 120, padding: 16, borderRadius: 14, border: '1px solid transparent', background: 'var(--color-bg-2)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, textAlign: 'center', color: 'var(--color-text-3)' }}>
     {expired ? <Clock size={18} /> : <ImageIcon size={18} />}
     <div style={{ fontSize: 13, fontWeight: 700 }}>{expired ? t('Фото удалено через 7 дней') : t('Фото не загрузилось')}</div>
     {expired && <div style={{ fontSize: 12 }}>{t('Оценка и комментарии сохранены')}</div>}
@@ -48,7 +48,7 @@ function HomeworkBoard({ photo }: { photo: string }) {
 function ExpiredPhoto({ minHeight, expired }: { minHeight: number; expired: boolean }) {
   const t = useT()
   return (
-    <div style={{ minHeight, boxSizing: 'border-box', padding: '16px 14px', borderRadius: 14, border: '1px dashed var(--color-border-medium)', background: 'var(--color-bg-2)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, textAlign: 'center', color: 'var(--color-text-3)' }}>
+    <div style={{ minHeight, boxSizing: 'border-box', padding: '16px 14px', borderRadius: 14, border: '1px solid transparent', background: 'var(--color-bg-2)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, textAlign: 'center', color: 'var(--color-text-3)' }}>
       {expired ? <Clock size={18} /> : <ImageIcon size={18} />}
       <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.25, color: 'var(--color-text-2)' }}>{expired ? t('Фото удалено через 7 дней') : t('Фото не загрузилось')}</div>
       {expired && <div style={{ fontSize: 12, lineHeight: 1.25 }}>{t('Оценка и комментарии сохранены')}</div>}

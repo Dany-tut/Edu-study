@@ -617,8 +617,8 @@ function ComposeTypePanel({ onAdd, onAddHard, onImport, onImportHard, onTestly, 
         style={{
           display: 'flex', alignItems: 'center', gap: 8,
           padding: '10px 12px', borderRadius: 13,
-          border: '1.5px dashed var(--color-border-medium)',
-          background: 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
+          border: '1.5px solid transparent',
+          background: 'var(--color-bg-3)', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
           color: 'var(--color-muted)', fontSize: 12, fontWeight: 600,
         }}
       >
@@ -651,8 +651,8 @@ function ComposeTypePanel({ onAdd, onAddHard, onImport, onImportHard, onTestly, 
         style={{
           display: 'flex', alignItems: 'center', gap: 8,
           padding: '8px 12px', borderRadius: 11,
-          border: '1.5px dashed var(--color-border-medium)',
-          background: 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
+          border: '1.5px solid transparent',
+          background: 'var(--color-bg-3)', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
           color: 'var(--color-muted)', fontSize: 11, fontWeight: 600,
         }}
       >

@@ -436,7 +436,7 @@ export function NestPage({ nest, lang, accent, soft, owner, subjectId, onFinishe
         ) : (
           <div style={{
             display: 'flex', alignItems: 'flex-start', gap: 8, padding: '12px 14px', borderRadius: 16,
-            border: '1px dashed var(--color-border-medium)', background: 'var(--color-bg-2)',
+            border: '1px solid transparent', background: 'var(--color-bg-2)',
             fontSize: 13, lineHeight: 1.5, color: 'var(--color-muted)', ...proseWrap,
           }}>
             <Sparkle size={16} style={{ flexShrink: 0, marginTop: 1, color: accent }} />

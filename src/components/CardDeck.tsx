@@ -1028,7 +1028,7 @@ function Card({ seat, accent, lang, revealed, binary, onFlip, onSwipe, consumes,
                   // в середине предложения».
                   onClick={e => e.stopPropagation()}
                   style={{
-                    marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--color-border-soft)',
+                    marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--color-border-soft)',
                     textAlign: 'left',
                   }}
                 >

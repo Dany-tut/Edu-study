@@ -835,7 +835,7 @@ function AssignPicker({
                     <button data-hover="layer" onClick={() => onCreateCard(item)} disabled={creatingId === item.id} style={{
                       padding: '4px 10px', borderRadius: 999, cursor: creatingId === item.id ? 'default' : 'pointer',
                       fontFamily: 'inherit', fontSize: 11, fontWeight: 700,
-                      border: '1px dashed var(--color-green-text)', background: 'transparent',
+                      border: '1px solid transparent', background: 'var(--color-green-soft)',
                       color: 'var(--color-green-text)', opacity: creatingId === item.id ? 0.6 : 1,
                     }}>
                       <OpticalText as="iskra-button-label">{creatingId === item.id ? t('Завожу…') : `＋ ${wantSubject}`}</OpticalText>
@@ -856,7 +856,7 @@ function AssignPicker({
         {onCreateNew && (
           <button data-hover="layer" type="button" onClick={() => onCreateNew(q.trim())} style={{
             display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '10px 14px',
-            borderRadius: 12, border: '1px dashed var(--color-border-medium)', background: 'transparent',
+            borderRadius: 12, border: '1px solid transparent', background: 'var(--color-bg-3)',
             cursor: 'pointer', fontFamily: 'inherit', color: 'var(--color-green-text)', textAlign: 'left',
           }}>
             <span style={{
@@ -2309,7 +2309,7 @@ export function CenterRecording({
               </>
             ) : (
               <div style={{
-                flex: 1, borderRadius: 24, border: '1.5px dashed var(--color-border-medium)',
+                flex: 1, borderRadius: 24, border: '1.5px solid transparent', background: 'var(--color-bg-3)',
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, textAlign: 'center',
               }}>
                 <Video size={24} style={{ color: 'var(--color-muted)' }} />
@@ -2367,7 +2367,7 @@ export function CenterRecording({
     <div className="recording-player-layout" style={{ '--recording-player-max-width': PLAYER_MAX_W, display: 'flex', alignItems: 'stretch', gap: 14 } as React.CSSProperties}>
     <div onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
       onDrop={e => { const file = e.dataTransfer.files?.[0]; if (file) { e.preventDefault(); void addVideo(file) } }}
-      style={{ flex: 1, minWidth: 0, maxWidth: PLAYER_MAX_W, aspectRatio: '16 / 9', minHeight: 280, boxSizing: 'border-box', borderRadius: 24, border: '1.5px dashed var(--color-border-medium)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      style={{ flex: 1, minWidth: 0, maxWidth: PLAYER_MAX_W, aspectRatio: '16 / 9', minHeight: 280, boxSizing: 'border-box', borderRadius: 24, border: '1.5px solid transparent', background: 'var(--color-bg-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, textAlign: 'center' }}>
         <div style={{ width: 56, height: 56, borderRadius: 18, background: 'var(--color-green-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Video size={26} style={{ color: 'var(--color-green-text)' }} />
@@ -2810,7 +2810,7 @@ function TheoryEditor({
       {orphans.length > 0 && (
         <div style={{
           display: 'flex', flexWrap: 'wrap', gap: 8, padding: 8, borderRadius: 12,
-          border: '1px dashed var(--color-border-medium)',
+          border: '1px solid transparent', background: 'var(--color-bg-3)',
         }}>
           <div style={{ width: '100%', fontSize: 11, color: 'var(--color-muted)' }}>
             {t('Не стоят в тексте — ученик их не увидит')}
@@ -2818,7 +2818,7 @@ function TheoryEditor({
           {orphans.map(({ image }) => (
             <div key={image.key} style={{ width: 96 }}>
               {isModelRef(image.src)
-                ? <div style={{ padding: '10px 6px', borderRadius: 8, border: '1px dashed var(--color-border-medium)', fontSize: 10.5, color: 'var(--color-muted)', textAlign: 'center', lineHeight: 1.3 }}>{modelRefLabel(image.src)}</div>
+                ? <div style={{ padding: '10px 6px', borderRadius: 8, border: '1px solid transparent', background: 'var(--color-bg-3)', fontSize: 10.5, color: 'var(--color-muted)', textAlign: 'center', lineHeight: 1.3 }}>{modelRefLabel(image.src)}</div>
                 : <img src={image.src} alt="" style={{ display: 'block', width: '100%', borderRadius: 8, background: '#fff', opacity: 0.55 }} />}
               <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
                 <button data-hover="layer" onClick={() => restore(image.key)}
@@ -2843,7 +2843,7 @@ function TheoryEditor({
         <button data-hover="layer" onClick={() => fileRef.current?.click()}
           style={{
             display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 10,
-            border: '1.5px dashed var(--color-border-medium)', background: 'transparent',
+            border: '1.5px solid transparent', background: 'var(--color-bg-3)',
             cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--color-text-3)', fontFamily: 'inherit',
           }}
         >
@@ -2852,7 +2852,7 @@ function TheoryEditor({
         <button data-hover="layer" onClick={() => setModelPicker('new')}
           style={{
             display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 10,
-            border: '1.5px dashed var(--color-border-medium)', background: 'transparent',
+            border: '1.5px solid transparent', background: 'var(--color-bg-3)',
             cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--color-text-3)', fontFamily: 'inherit',
           }}
         >
@@ -3033,8 +3033,8 @@ export function CenterLesson({
                     padding: '16px 12px', borderRadius: 16, width: '100%',
                     border: err ? '1.5px solid var(--color-red-text)'
                       : (has || dragOver) ? '1.5px solid var(--color-green-text)'
-                      : '1.5px dashed var(--color-border-medium)',
-                    background: (has || dragOver) ? 'var(--color-green-soft)' : 'transparent',
+                      : '1.5px solid transparent',
+                    background: (has || dragOver) ? 'var(--color-green-soft)' : 'var(--color-bg-3)',
                     boxShadow: dragOver ? '0 0 0 3px rgba(74,222,128,0.18)' : 'none',
                     cursor: busy ? 'progress' : 'pointer', fontFamily: 'inherit',
                     opacity: busy ? 0.7 : 1, transition: 'border-color .12s, background .12s, box-shadow .12s',
@@ -3657,7 +3657,7 @@ function PairSideImage({ image, onPick }: { image?: string; onPick: (url: string
         <button data-hover="layer"
           onClick={() => ref.current?.click()}
           title={t('Картинка вместо текста')}
-          style={{ width: 30, height: 30, borderRadius: 8, border: '1.5px dashed var(--color-border-medium)', background: 'var(--color-bg-2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-4)' }}
+          style={{ width: 30, height: 30, borderRadius: 8, border: '1.5px solid transparent', background: 'var(--color-bg-2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-4)' }}
         >
           <Camera size={14} />
         </button>
@@ -3830,7 +3830,7 @@ function HWTaskCard({ task, index, onUpdate, onPhotoChange, onDelete, onGripDown
                 </div>
               ) : (
                 <button data-hover="layer" onClick={() => imgInputRef.current?.click()}
-                  style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: '1.5px dashed var(--color-border-medium)', background: 'var(--color-bg-2)', cursor: 'pointer', fontSize: 12, color: 'var(--color-text-3)', fontFamily: 'inherit' }}>
+                  style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: '1.5px solid transparent', background: 'var(--color-bg-2)', cursor: 'pointer', fontSize: 12, color: 'var(--color-text-3)', fontFamily: 'inherit' }}>
                   <Camera size={14} /> <OpticalText as="iskra-button-label">{t('Добавить фото к условию')}</OpticalText>
                 </button>
               ))}
@@ -4013,7 +4013,7 @@ function HWTaskCard({ task, index, onUpdate, onPhotoChange, onDelete, onGripDown
               {task.type === 'whiteboard' && (
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px',
-                  borderRadius: 12, border: '1.5px dashed var(--color-border)',
+                  borderRadius: 12, border: '1.5px solid transparent',
                   background: 'var(--color-blue-pill-bg)',
                 }}>
                   <PenLine size={16} style={{ color: 'var(--color-blue-pill-text)', flexShrink: 0 }} />
@@ -4186,7 +4186,7 @@ function HWTaskCard({ task, index, onUpdate, onPhotoChange, onDelete, onGripDown
                     onClick={() => onUpdate({ ...task, patternItems: [...(task.patternItems ?? []), { cue: '', answer: '' }] })}
                     style={{
                       alignSelf: 'flex-start', padding: '8px 14px', borderRadius: 999, cursor: 'pointer',
-                      border: '1px dashed var(--color-border)', background: 'transparent',
+                      border: '1px solid transparent', background: 'var(--color-bg-3)',
                       color: 'var(--color-text-2)', fontFamily: 'inherit', fontSize: 13, fontWeight: 700,
                     }}
                   >
@@ -4769,15 +4769,15 @@ function HwSlotSwitch({ lesson, onUpdate, hwTab, setHwTab, hardMode, onToggleHar
     <div style={{ flexShrink: 0, display: 'flex', gap: 6 }}>
       <button data-hover="layer" onClick={addExtra} style={{
         ...btnBase, color: 'var(--color-green-text)',
-        background: 'transparent', border: '1px dashed var(--color-green-text)',
+        background: 'var(--color-green-soft)', border: '1px solid transparent',
       }}>
         <Plus size={14} strokeWidth={2} />
         <OpticalText as="iskra-button-label">{t('Доп. ДЗ')}</OpticalText>
       </button>
       <button data-hover="layer" onClick={onToggleHard} aria-pressed={hardMode} style={{
         ...btnBase, color: '#D97706',
-        background: hardMode ? 'rgba(245,158,11,0.16)' : 'transparent',
-        border: `1px ${hardMode ? 'solid' : 'dashed'} rgba(245,158,11,0.7)`,
+        background: hardMode ? 'rgba(245,158,11,0.16)' : 'var(--color-amber-soft)',
+        border: hardMode ? '1px solid rgba(245,158,11,0.7)' : '1px solid transparent',
       }}>
         <Star size={14} style={{ flexShrink: 0, color: '#F59E0B', fill: hardMode ? '#F59E0B' : 'none' }} />
         {t('Сложное')}
@@ -5537,7 +5537,7 @@ function CenterLessonStudents({
 
           {extraEmpty ? (
             <div style={{
-              padding: '16px 14px', borderRadius: 12, border: '1.5px dashed var(--color-border-medium)',
+              padding: '16px 14px', borderRadius: 12, border: '1.5px solid transparent', background: 'var(--color-bg-3)',
               fontSize: 12, color: 'var(--color-muted)', lineHeight: 1.5, textAlign: 'center',
             }}>
               {t('Добавьте учеников или группы в панели слева — они получат доступ к этому уроку сверх базовой аудитории курса.')}
@@ -6216,7 +6216,7 @@ export function RightPanelLessons({
                       isTarget
                         ? <DropLine />
                         : loose
-                          ? (dragging && <div style={{ fontSize: 11, color: 'var(--color-muted)', padding: '6px 10px', borderRadius: 8, border: '1.5px dashed var(--color-border)' }}>{t('Без модуля')}</div>)
+                          ? (dragging && <div style={{ fontSize: 11, color: 'var(--color-muted)', padding: '6px 10px', borderRadius: 8, border: '1.5px solid transparent', background: 'var(--color-bg-3)' }}>{t('Без модуля')}</div>)
                           : <div style={{ fontSize: 11, color: 'var(--color-muted)', padding: '6px 10px', fontStyle: 'italic' }}>{t('Нет уроков')}</div>
                     ) : (
                       <>
@@ -6301,17 +6301,17 @@ export function RightPanelLessons({
               </button>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
-              <button onClick={() => setAddingModule(true)} className="rail-dashed-btn" style={{
+              <button onClick={() => setAddingModule(true)} className="rail-surface-btn" style={{
                 flex: 1, height: RAIL_CONTROL_H, borderRadius: 12,
-                border: '1.5px dashed var(--color-border)', background: 'transparent',
+                border: '1.5px solid transparent', background: 'var(--color-bg-3)',
                 cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--color-text-2)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontFamily: 'inherit',
               }}>
                 <Layers size={16} /> <OpticalText as="iskra-button-label">{t('Модуль')}</OpticalText>
               </button>
-              <button onClick={addTest} className="rail-dashed-btn" data-tone="green" style={{
+              <button onClick={addTest} className="rail-surface-btn" data-tone="green" style={{
                 flex: 1, height: RAIL_CONTROL_H, borderRadius: 12,
-                border: '1.5px dashed var(--color-green-text)', background: 'transparent',
+                border: '1.5px solid transparent', background: 'var(--color-green-soft)',
                 cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--color-green-text)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontFamily: 'inherit',
               }}>

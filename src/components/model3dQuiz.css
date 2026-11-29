@@ -47,7 +47,7 @@
 .m3q__pinrow-name { flex: 1; min-width: 0; }
 .m3q__pinrow[data-state=""] .m3q__pinrow-name { color: var(--color-muted); }
 .m3q__pinrow-fix { font-size: 12px; color: #3E9B5C; }
-.m3q__bank { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border: 1px dashed var(--color-border-medium); border-radius: 12px; align-content: flex-start; }
+.m3q__bank { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border: 1px solid transparent; border-radius: 12px; align-content: flex-start; background: var(--color-bg-3); }
 .m3q__chip[data-used="true"] { opacity: 0.35; }
 .m3q__chip:disabled { cursor: default; }
 @media (max-width: 640px) {

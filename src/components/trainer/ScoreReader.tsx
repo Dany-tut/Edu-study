@@ -1412,7 +1412,7 @@ function TranslationText({ ru, source, lang, glossary, accent, picked, spoken, o
               // Те же три состояния и те же прозрачности, что у слова в
               // оригинале (GlossedText): пара — одна вещь, лежащая по двум
               // сторонам, и выглядеть с разных сторон по-разному не должна.
-              borderBottom: `1px dotted ${accent}80`,
+              borderBottom: `1px solid ${accent}80`,
               background: on ? `${accent}3d` : now ? `${accent}26` : 'transparent',
               boxShadow: on ? `0 0 0 2px ${accent}3d` : now ? `0 0 0 2px ${accent}26` : 'none',
               transition: 'background 0.15s ease',

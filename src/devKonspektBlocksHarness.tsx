@@ -84,7 +84,7 @@ function Stand() {
         onInsertMedia={() => {}}
       />
       {/* Как это увидит ученик: абзацы с курсивом, маркером, ссылкой — через Prose. */}
-      <div id="kbe-student" style={{ marginTop: 16, padding: 16, borderRadius: 16, border: '1px dashed var(--color-border-medium)', fontSize: 16, lineHeight: 1.6, color: 'var(--color-text)' }}>
+      <div id="kbe-student" style={{ marginTop: 16, padding: 16, borderRadius: 16, border: '1px solid transparent', background: 'var(--color-bg-3)', fontSize: 16, lineHeight: 1.6, color: 'var(--color-text)' }}>
         {splitBlocks(theory).filter(c => /==|\]\(https?:|(^|\s)[_*][^_*\s]/.test(c)).slice(0, 6).map((c, i) => <p key={i} style={{ margin: '0 0 8px' }}><Prose text={c} /></p>)}
       </div>
       <div id="kbe-writes" style={{ marginTop: 12, fontSize: 12, color: 'var(--color-muted)' }}>Записей конспекта: {writes}</div>

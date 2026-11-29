@@ -10,7 +10,7 @@
 .mjt-card header { display: grid; gap: 2px; min-width: 0; }
 .mjt-card header strong { font-size: 17px; font-weight: 750; }
 .mjt-card header small { color: var(--color-text-3); font-size: 13px; }
-.mjt-date { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 8px; border: 1.5px dashed color-mix(in srgb, #F08A24 80%, transparent); border-radius: 14px; background: transparent; color: color-mix(in srgb, #F08A24 75%, var(--color-text)); font: inherit; font-size: 15px; font-weight: 700; }
+.mjt-date { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 8px; border: 1.5px solid transparent; border-radius: 14px; background: var(--color-bg-3); color: color-mix(in srgb, #F08A24 75%, var(--color-text)); font: inherit; font-size: 15px; font-weight: 700; }
 .mjt-bulk { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 .mjt-bulk .cj-button { min-height: 40px; border-radius: 999px; }
 .mjt-row { display: flex; align-items: center; gap: 10px; min-height: 56px; border-top: 1px solid var(--color-border); }

@@ -467,7 +467,7 @@ function KeyRubric({
         </motion.button>
       </div>
       {rows.length === 0 && (
-        <div style={{ padding: 14, borderRadius: 12, border: '1.5px dashed var(--color-border-medium)', textAlign: 'center', fontSize: 12, color: 'var(--color-text-3)' }}>{emptyHint}</div>
+        <div style={{ padding: 14, borderRadius: 12, border: '1.5px solid transparent', background: 'var(--color-bg-3)', textAlign: 'center', fontSize: 12, color: 'var(--color-text-3)' }}>{emptyHint}</div>
       )}
     </div>
   )

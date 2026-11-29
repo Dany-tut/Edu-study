@@ -17,7 +17,7 @@
 .jt-banner-actions { display: flex; flex: 0 0 auto; gap: 8px; }
 .jt-banner-actions .cj-button { min-height: 40px; }
 .jt-head-actions { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
-.jt-date-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 9px; border: 1.5px dashed color-mix(in srgb, #F08A24 80%, transparent); border-radius: 9px; background: transparent; color: color-mix(in srgb, #F08A24 75%, var(--color-text)); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.jt-date-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 9px; border: 1.5px solid transparent; border-radius: 9px; background: var(--color-bg-3); color: color-mix(in srgb, #F08A24 75%, var(--color-text)); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   .jt-date-chip:hover { background: color-mix(in srgb, #F08A24 12%, transparent); }
 }

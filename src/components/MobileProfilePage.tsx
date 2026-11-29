@@ -631,7 +631,7 @@ function ScoreChart({ data, empty }: { data: number[]; empty: string }) {
     return (
       <div
         className="flex items-center justify-center"
-        style={{ height: 96, marginTop: 14, borderRadius: 14, border: '1px dashed rgba(255,255,255,0.35)', fontSize: 12, fontWeight: 600, opacity: 0.8, padding: '0 18px', textAlign: 'center', lineHeight: 1.3 }}
+        style={{ height: 96, marginTop: 14, borderRadius: 14, border: '1px solid transparent', background: 'var(--color-bg-3)', fontSize: 12, fontWeight: 600, opacity: 0.8, padding: '0 18px', textAlign: 'center', lineHeight: 1.3 }}
       >
         {empty}
       </div>

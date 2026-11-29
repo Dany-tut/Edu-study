@@ -74,10 +74,10 @@
 @media (hover: hover) and (pointer: fine) {
   .rail-tone-btn[data-tone=green]:hover:not(:disabled) {background:color-mix(in srgb,var(--color-green-soft),var(--color-green-text) 12%) !important}
 }
-.rail-dashed-btn {transition:background .15s,color .15s,border-color .15s}
+.rail-surface-btn {transition:background .15s,color .15s,border-color .15s}
 @media (hover: hover) and (pointer: fine) {
-  .rail-dashed-btn:hover {background:var(--color-bg-3) !important;color:var(--color-text-2) !important;border-color:var(--color-border-medium) !important}
-  .rail-dashed-btn[data-tone=green]:hover {background:var(--color-green-soft) !important;color:var(--color-green-text) !important;border-color:var(--color-green-text) !important}
+  .rail-surface-btn:hover {background:color-mix(in srgb,var(--color-bg-3),var(--color-text) 6%) !important;color:var(--color-text-2) !important;border-color:transparent !important}
+  .rail-surface-btn[data-tone=green]:hover {background:color-mix(in srgb,var(--color-green-soft),var(--color-green-text) 10%) !important;color:var(--color-green-text) !important;border-color:transparent !important}
 }
 
 /* Открытая вкладка «Запись»: «Оригинал | Предпросмотр» в той же ячейке.

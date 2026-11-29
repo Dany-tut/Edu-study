@@ -1,3 +1,4 @@
+import './checkNoDashedBorders.mjs'
 import './checkOpticalText.mjs'
 import './checkOverlayFades.mjs'
 import './checkTextFades.mjs'

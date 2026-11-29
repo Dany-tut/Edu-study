@@ -161,7 +161,7 @@
   background: rgba(18, 122, 75, .12);
 }
 .hs-area[data-tone="trap"] {
-  border: 2px dashed #C4320A;
+  border: 2px solid #C4320A;
   background: rgba(196, 50, 10, .08);
 }
 .hs-area-label {

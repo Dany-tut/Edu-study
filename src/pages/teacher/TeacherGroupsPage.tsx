@@ -705,7 +705,7 @@ function TrackFields({
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
           padding: '8px 0', borderRadius: 10, cursor: 'pointer',
-          border: '1.5px dashed var(--color-border-medium)', background: 'transparent',
+          border: '1.5px solid transparent', background: 'var(--color-bg-3)',
           color: 'var(--color-accent)', fontSize: 13, fontWeight: 600,
         }}
       >
@@ -2108,7 +2108,7 @@ function TracksSection({
         ) : (
           <button data-hover="layer"
             type="button" onClick={() => setAdding(true)}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 0', borderRadius: 9, cursor: 'pointer', border: '1.5px dashed var(--color-border-medium)', background: 'transparent', color: 'var(--color-accent)', fontSize: 12, fontWeight: 600 }}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 0', borderRadius: 9, cursor: 'pointer', border: '1.5px solid transparent', background: 'var(--color-bg-3)', color: 'var(--color-accent)', fontSize: 12, fontWeight: 600 }}
           >
             <Plus size={14} /> <OpticalText as="iskra-button-label">{individual ? t('Ещё предмет 1:1') : t('Назначить занятия 1:1')}</OpticalText>
           </button>

@@ -221,12 +221,12 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
             <img src={screen.src} alt="" draggable={false} style={{ display: 'block', width: '100%', height: '100%', pointerEvents: 'none' }} />
             {isRecon && hoverEl && (() => {
               const el = screen.elements.find(x => x.id === hoverEl)
-              return el ? <span style={{ position: 'absolute', left: pc(el.x), top: pc(el.y), width: pc(el.w), height: pc(el.h), borderRadius: 5, outline: `2px dashed ${accent.color}`, pointerEvents: 'none' }} /> : null
+              return el ? <span style={{ position: 'absolute', left: pc(el.x), top: pc(el.y), width: pc(el.w), height: pc(el.h), borderRadius: 5, outline: `2px solid ${accent.color}`, pointerEvents: 'none' }} /> : null
             })()}
             {areas.map(({ a, trap }) => (
               <span key={a.id} style={{
                 position: 'absolute', left: pc(a.x), top: pc(a.y), width: pc(a.w), height: pc(a.h), borderRadius: 5,
-                border: `2px ${trap ? 'dashed' : 'solid'} ${trap ? '#C4320A' : '#127A4B'}`,
+                border: `2px solid ${trap ? '#C4320A' : '#127A4B'}`,
                 background: trap ? 'rgba(196,50,10,.10)' : 'rgba(18,122,75,.14)',
                 boxShadow: selected === a.id ? '0 0 0 3px rgba(124,92,255,.55)' : undefined,
                 pointerEvents: 'none',
@@ -240,7 +240,7 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
                 ))}
               </span>
             ))}
-            {draft && <span style={{ position: 'absolute', left: pc(draft.x), top: pc(draft.y), width: pc(draft.w), height: pc(draft.h), border: '2px dashed #7C5CFF', pointerEvents: 'none' }} />}
+            {draft && <span style={{ position: 'absolute', left: pc(draft.x), top: pc(draft.y), width: pc(draft.w), height: pc(draft.h), border: '2px solid #7C5CFF', pointerEvents: 'none' }} />}
           </div>
         </>
       )

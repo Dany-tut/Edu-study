@@ -124,7 +124,7 @@ function Media({ shape, glyph }: { shape: 'image' | 'images' | 'video' | 'canvas
   }
   if (shape === 'canvas') {
     return (
-      <div style={{ ...box, height: 52, border: '1px dashed var(--color-border-medium)', position: 'relative' }}>
+      <div style={{ ...box, height: 52, border: '1px solid transparent', background: 'var(--color-bg-3)', position: 'relative' }}>
         {glyph
           ? <span style={{ fontSize: 24, fontWeight: 300, color: 'var(--color-text-4)', letterSpacing: 2 }}>{glyph}</span>
           : <PenLine size={16} />}
@@ -241,7 +241,7 @@ function Block({ block }: { block: PreviewBlock }) {
       return (
         <div style={{
           minHeight: 26, borderRadius: 8, padding: '4px 6px',
-          border: '1px dashed var(--color-border-medium)', background: 'var(--color-bg)',
+          border: '1px solid transparent', background: 'var(--color-bg)',
           display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4,
         }}>
           {block.items.length > 0
@@ -291,7 +291,7 @@ function Block({ block }: { block: PreviewBlock }) {
           {block.cols.map((c, i) => (
             <div key={i} style={{
               flex: 1, borderRadius: 8, padding: 6, background: 'var(--color-bg)',
-              border: '1px dashed var(--color-border-medium)', display: 'grid', gap: 4, alignContent: 'start',
+              border: '1px solid transparent', display: 'grid', gap: 4, alignContent: 'start',
             }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--color-text-3)' }}>{c.title}</div>
               {c.items.map((it, j) => <Chip key={j} chip={it} />)}
@@ -376,7 +376,7 @@ function Block({ block }: { block: PreviewBlock }) {
                   <span key={j} style={{
                     width: 20, height: 20, borderRadius: 4, display: 'grid', placeItems: 'center',
                     fontSize: 10, fontWeight: 700,
-                    background: cell === null ? 'transparent' : 'var(--color-bg)',
+                    background: cell === null ? 'var(--color-bg-3)' : 'var(--color-bg)',
                     border: cell === null ? '1px solid transparent' : '1px solid var(--color-border-medium)',
                     color: 'var(--color-text-2)',
                   }}>{cell ?? ''}</span>

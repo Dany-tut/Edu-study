@@ -3119,8 +3119,8 @@ export const EN: Record<string, string> = {
   "Две вещи, дальше сам: текст можно слушать, ответы проверяются кнопкой внизу.":
     "Two things, then you're on your own: the text can be played aloud, answers are checked with the button below.",
   "Перевод любого слова": "Any word, translated",
-  "Наведи курсор или нажми на слово — рядом появится перевод и грамматическая пометка. Пунктир снизу значит, что слово есть в словаре; у остальных работает озвучка.":
-    "Hover or tap a word — its translation and grammar note appear right next to it. A dotted underline means the word is in the dictionary; the rest can still be played aloud.",
+  "Наведи курсор или нажми на слово — рядом появится перевод и грамматическая пометка. Подчёркивание значит, что слово есть в словаре; у остальных работает озвучка.":
+    "Hover or tap a word — its translation and grammar note appear right next to it. An underline means the word is in the dictionary; the rest can still be played aloud.",
   "Послушать текст": "Listen to the text",
   "Кнопка читает текст вслух целиком. «Медленно» — тот же голос вдвое медленнее, для первого прохода.":
     "The button reads the whole text aloud. \"Slow\" is the same voice at half speed, for the first pass.",

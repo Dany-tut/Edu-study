@@ -139,8 +139,8 @@
 .rmc-playhead { position: absolute; top: -8px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--color-text); border-radius: 1px; pointer-events: none; z-index: 3; }
 .rmc-playhead::before { content: ''; position: absolute; top: -2px; left: -4px; width: 10px; height: 10px; border-radius: 5px; background: var(--color-text); }
 .rmc-slot {
-  width: 42px; flex-shrink: 0; border-radius: 10px; border: 1.5px dashed color-mix(in srgb, var(--color-accent) 60%, transparent);
-  background: transparent; color: var(--color-accent); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  width: 42px; flex-shrink: 0; border-radius: 10px; border: 1.5px solid transparent;
+  background: var(--color-bg-3); color: var(--color-accent); display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
 
 .rmc-under { position: relative; min-height: 34px; margin-right: 48px; }
@@ -189,7 +189,7 @@
 .rmc-clip-text small { font-size: 11px; color: var(--color-text-3); white-space: nowrap; }
 .rmc-add {
   display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 12px;
-  border: 1.5px dashed color-mix(in srgb, var(--color-accent) 60%, transparent); background: transparent;
+  border: 1.5px solid transparent; background: var(--color-bg-3);
   color: var(--color-accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
 }
 .rmc-add:disabled { cursor: progress; opacity: .7; }

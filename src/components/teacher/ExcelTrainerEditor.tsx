@@ -49,7 +49,7 @@ export default function ExcelTrainerEditor({ value, onChange, accent }: { value?
       {parsed.error && <div style={{ fontSize: 13, color: 'var(--color-red-text)' }}>JSON не разбирается: {parsed.error}</div>}
       {issues.map((m, i) => <div key={i} style={{ fontSize: 13, color: 'var(--color-amber-text)' }}>{m}</div>)}
       {parsed.spec && trainerGradable(parsed.spec) && (
-        <div style={{ border: '1px dashed var(--color-border)', borderRadius: 14, padding: 12 }}>
+        <div style={{ border: '1px solid transparent', background: 'var(--color-bg-3)', borderRadius: 14, padding: 12 }}>
           <div style={{ fontSize: 12, color: 'var(--color-muted)', marginBottom: 8 }}>Так увидит ученик</div>
           <ExcelTrainer key={text} spec={parsed.spec} selfCheck />
         </div>

@@ -89,8 +89,8 @@ export default function DeskSwitcher({ config, onSetActive, onAddDesk, onResetDe
             onClick={onAddDesk}
             style={{
               padding: '6px 12px', borderRadius: 100,
-              border: '1.5px dashed var(--color-border-medium)',
-              background: 'transparent', color: 'var(--color-muted)',
+              border: '1.5px solid transparent',
+              background: 'var(--color-bg-3)', color: 'var(--color-muted)',
               fontSize: 13, fontWeight: 500, cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: 4,
             }}

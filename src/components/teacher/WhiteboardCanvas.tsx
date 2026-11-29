@@ -481,7 +481,7 @@ export default function WhiteboardCanvas({
             position: 'absolute',
             left: `${(marquee.x / CANVAS_W) * 100}%`, top: `${(marquee.y / pxH) * 100}%`,
             width: `${(marquee.w / CANVAS_W) * 100}%`, height: `${(marquee.h / pxH) * 100}%`,
-            border: '1.5px dashed var(--color-accent)', background: 'rgba(var(--accent-rgb), 0.10)',
+            border: '1.5px solid var(--color-accent)', background: 'rgba(var(--accent-rgb), 0.10)',
             boxSizing: 'border-box', pointerEvents: 'none', borderRadius: 2,
           }} />
         )}
@@ -496,7 +496,7 @@ export default function WhiteboardCanvas({
               position: 'absolute',
               left: `${(sel.x / CANVAS_W) * 100}%`, top: `${(sel.y / pxH) * 100}%`,
               width: `${(sel.w / CANVAS_W) * 100}%`, height: `${(sel.h / pxH) * 100}%`,
-              border: '1.5px dashed var(--color-accent)', boxSizing: 'border-box',
+              border: '1.5px solid var(--color-accent)', boxSizing: 'border-box',
               cursor: 'move', pointerEvents: 'auto', touchAction: 'none', borderRadius: 2,
               background: 'rgba(var(--accent-rgb), 0.06)',
             }}
@@ -562,7 +562,7 @@ export default function WhiteboardCanvas({
             borderRadius: '50%',
             background: tool === 'eraser' ? 'transparent' : color,
             border: tool === 'eraser'
-              ? '2px dashed var(--color-text-3)'
+              ? '2px solid var(--color-text-3)'
               : `2px solid ${color === '#0B0B0D' ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)'}`,
             boxShadow: 'var(--shadow-1)',
             flexShrink: 0,

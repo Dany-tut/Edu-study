@@ -227,7 +227,7 @@ export default function AdminOnlineNow() {
           {list}
           <div style={{ position: 'sticky', top: 12 }}>
             {person ? <PersonDetail p={person} card /> : (
-              <div style={{ border: '1px dashed var(--color-border-medium)', borderRadius: 20, padding: '40px 24px', textAlign: 'center', fontSize: 14, color: 'var(--color-text-3)' }}>
+              <div style={{ border: '1px solid transparent', background: 'var(--color-bg-3)', borderRadius: 20, padding: '40px 24px', textAlign: 'center', fontSize: 14, color: 'var(--color-text-3)' }}>
                 {t('Выберите человека — здесь будет, когда и как он заходил.')}
               </div>
             )}

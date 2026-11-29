@@ -1036,7 +1036,7 @@ export function ShelfPage({ group, onChange, onOpenSet, studentOptions }: {
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
             height: 42, borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit',
-            border: '1px dashed var(--color-border-medium)', background: 'transparent',
+            border: '1px solid transparent', background: 'var(--color-bg-3)',
             color: 'var(--color-text-2)', fontSize: 13, fontWeight: 700,
           }}
         >

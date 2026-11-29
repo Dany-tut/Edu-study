@@ -179,7 +179,7 @@ export default function CardImportPanel({
   return (
     <div style={{
       borderRadius: 14, padding: variant === 'tiles' ? 0 : 12,
-      border: variant === 'tiles' ? 'none' : `1px dashed ${accent}55`,
+      border: variant === 'tiles' ? 'none' : '1px solid transparent', background: variant === 'tiles' ? 'transparent' : 'var(--color-bg-3)',
       display: 'flex', flexDirection: 'column', gap: 10,
     }}>
       {!found && (

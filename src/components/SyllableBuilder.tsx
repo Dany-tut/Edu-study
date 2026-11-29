@@ -137,7 +137,7 @@ export default function SyllableBuilder({ syllable, value, disabled, showVerdict
           background: 'var(--color-bg-3)',
           border: showVerdict
             ? `2px solid ${correct ? 'rgba(110,231,160,0.6)' : 'rgba(244,139,145,0.55)'}`
-            : '2px dashed var(--color-border-strong)',
+            : '2px solid transparent',
         }}
       >
         <div
@@ -167,8 +167,8 @@ export default function SyllableBuilder({ syllable, value, disabled, showVerdict
                   color: filled ? 'var(--color-text)' : 'var(--color-text-4)',
                   border: filled
                     ? '1.5px solid rgba(var(--accent-rgb), 0.38)'
-                    : '1.5px dashed var(--color-border-strong)',
-                  background: filled ? 'var(--color-purple-soft)' : 'transparent',
+                    : '1.5px solid transparent',
+                  background: filled ? 'var(--color-purple-soft)' : 'var(--color-bg-3)',
                   cursor: disabled || !filled ? 'default' : 'pointer',
                 }}
               >

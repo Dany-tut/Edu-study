@@ -65,7 +65,7 @@ export default function CourseTaskSources({ courseSubject, courseLessonIds = NO_
       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 0,
       flex: collapsed ? '0 0 44px' : '1 1 0', width: collapsed ? 44 : '100%',
       minHeight: 44, padding: collapsed ? 0 : '10px 8px', borderRadius: 13,
-      border: '1.5px dashed var(--color-border)', background: 'transparent',
+      border: '1.5px solid transparent', background: 'var(--color-bg-3)',
       color: 'var(--color-text-2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700,
     }}><span style={{ display: 'flex', flexShrink: 0 }}>{entry.icon}</span>{!collapsed && <FadeText>{entry.label}</FadeText>}</button>
   const inlineSource = inline && (source === 'trainer' || source === 'testly') ? source : null

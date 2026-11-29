@@ -260,7 +260,7 @@ function HintTh({ label, hint, align = 'left' }: { label: string; hint: string; 
         ref={ref}
         onMouseEnter={show}
         onMouseLeave={() => setPos(null)}
-        style={{ borderBottom: '1px dotted var(--color-text-3)', cursor: 'help' }}
+        style={{ borderBottom: '1px solid var(--color-text-3)', cursor: 'help' }}
       >
         {label}
       </span>

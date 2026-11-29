@@ -105,7 +105,7 @@ function AddInline({ onAdd, placeholder, accent }: { onAdd: (v: string) => void;
   if (!open) {
     return (
       <button data-hover="layer" onClick={() => { setOpen(true); setTimeout(() => ref.current?.focus(), 20) }}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, border: `1px dashed ${accent}66`, background: 'transparent', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, border: '1px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
         <Plus size={14} strokeWidth={2.5} /> <OpticalText as="iskra-button-label">{placeholder}</OpticalText>
       </button>
     )
@@ -278,7 +278,7 @@ function SectionCard({ subject, section, accent, accentBg, partFilter }: {
                 </div>
                 <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
                   <button data-hover="layer" onClick={() => addLine(subject, section, partFilter === 2 ? 2 : 1)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, border: `1px dashed ${accent}66`, background: 'transparent', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, border: '1px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                     <Plus size={14} strokeWidth={2.5} /> <OpticalText as="iskra-button-label">{t('Добавить линию')}</OpticalText>
                   </button>
                 </div>

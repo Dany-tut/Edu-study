@@ -1182,8 +1182,8 @@ export default function TeacherAnalytics() {
                   )}
                   {!pathQ && (pathsHidden > 0 || pathsOpen) && (
                     <button data-hover="layer" onClick={() => setPathsOpen(o => !o)} style={{
-                      padding:'8px 12px', borderRadius:10, border:'1px dashed var(--color-border)',
-                      background:'transparent', color:'var(--color-text-3)',
+                      padding:'8px 12px', borderRadius:10, border:'1px solid transparent',
+                      background:'var(--color-bg-3)', color:'var(--color-text-3)',
                       fontSize:12, fontWeight:600, cursor:'pointer',
                     }}>
                       <OpticalText as="iskra-button-label">{pathsOpen ? t('Свернуть') : `+${pathsHidden}`}</OpticalText>

@@ -139,8 +139,8 @@ export default function WordDropSolver({ rows, distractors = [], value, disabled
                     borderRadius: 9, fontFamily: 'inherit', fontSize: 15, fontWeight: 700,
                     textAlign: 'center', verticalAlign: 'middle',
                     color: word ? 'var(--color-text)' : 'var(--color-text-4)',
-                    border: word ? '1.5px solid rgba(var(--accent-rgb), 0.4)' : '1.5px dashed var(--color-border-strong)',
-                    background: word ? 'rgba(var(--glass-rgb), 0.96)' : 'transparent',
+                    border: word ? '1.5px solid rgba(var(--accent-rgb), 0.4)' : '1.5px solid transparent',
+                    background: word ? 'rgba(var(--glass-rgb), 0.96)' : 'var(--color-bg-3)',
                     cursor: disabled ? 'default' : 'pointer',
                   }}
                 >

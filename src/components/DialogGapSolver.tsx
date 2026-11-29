@@ -112,10 +112,10 @@ export default function DialogGapSolver({ dialog, answer, distractors = [], lang
           borderRadius: 8, textAlign: 'center', fontWeight: 700,
           border: showVerdict
             ? `1.5px solid ${correct ? 'var(--color-green-border)' : 'var(--color-red-border)'}`
-            : value?.trim() ? '1.5px solid rgba(var(--accent-rgb), 0.38)' : '1.5px dashed var(--color-border-strong)',
+            : value?.trim() ? '1.5px solid rgba(var(--accent-rgb), 0.38)' : '1.5px solid transparent',
           background: showVerdict
             ? (correct ? 'var(--color-green-soft)' : 'var(--color-red-soft)')
-            : value?.trim() ? 'var(--color-purple-soft)' : 'transparent',
+            : value?.trim() ? 'var(--color-purple-soft)' : 'var(--color-bg-3)',
           color: value?.trim() ? 'var(--color-text)' : 'var(--color-muted)',
         }}>
           {value?.trim() || '…'}

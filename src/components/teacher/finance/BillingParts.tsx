@@ -28,7 +28,7 @@ export function TrackSquare({ state, size = 22 }: { state: TrackState; size?: nu
   const c = CELL[state]
   return <span aria-label={c.label} title={c.label} style={{
     width: size, height: size, borderRadius: 6, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: c.bg, border: `1px ${c.dashed ? 'dashed' : 'solid'} ${c.border}`, color: c.ink, fontSize: 11, fontWeight: 700, lineHeight: 1,
+    background: c.bg, border: `1px solid ${c.border}`, color: c.ink, fontSize: 11, fontWeight: 700, lineHeight: 1,
   }}>{c.glyph}</span>
 }
 

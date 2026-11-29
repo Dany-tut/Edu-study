@@ -139,7 +139,7 @@ export default function FormulaBreakdown({ spec }: { spec: FormulaSpec }) {
         )}
       </div>
       {spec.whatIf && (
-        <div className="xl-card" data-kind="what-if" style={{ border: '1px dashed var(--color-border)', background: 'transparent' }}>
+        <div className="xl-card" data-kind="what-if" style={{ border: '1px solid transparent', background: 'var(--color-bg-3)' }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
             <Lightbulb size={18} aria-hidden style={{ color: 'var(--color-accent)', flex: 'none', marginTop: 2 }} />
             <div style={{ flex: 1, fontSize: 14, lineHeight: 1.45 }}>{spec.whatIf.text}</div>
