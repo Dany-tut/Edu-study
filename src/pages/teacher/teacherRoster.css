@@ -285,3 +285,9 @@
 .roster-compact-row > td {
   padding-block: 5px !important;
 }
+
+@media (min-width: 1024px) {
+  /* Toolbar, header and first row start on the same content line. */
+  .teacher-roster-scroll :is(th, td):first-child { padding-inline-start: 20px !important; }
+  .student-panel-actions > button { min-width: 0; }
+}

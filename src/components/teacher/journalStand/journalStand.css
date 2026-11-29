@@ -652,8 +652,8 @@
 /* PC journal tracks retain their geometry across rosters and matrix tabs. */
 .js-grid-content[data-pc-matrix] { --data-col:var(--work-col); --cell-height:44px; width:calc(var(--student-col) + var(--columns) * var(--data-col)); }
 .js-grid-content[data-pc-matrix] .js-head-slots,
-.js-grid-content[data-pc-matrix] thead th[aria-colindex]:not(:first-child) .js-head-slots { grid-template-rows:28px 30px 14px; }
-.js-grid-content[data-pc-matrix] .js-col-title { align-self:start; height:30px; min-width:0; }
+.js-grid-content[data-pc-matrix] thead th[aria-colindex]:not(:first-child) .js-head-slots { grid-template-rows:28px minmax(54px, auto) 14px; row-gap:6px; }
+.js-grid-content[data-pc-matrix] .js-col-title { align-self:start; height:auto; min-width:0; line-height:18px; }
 .js-grid-content[data-pc-matrix] .js-col-meta { align-self:start; height:28px; align-content:start; justify-content:flex-start; gap:0 6px; }
 .js-grid-content[data-pc-matrix] .js-col-meta > time { flex-basis:100%; }
 .js-today-line { position:absolute; top:0; bottom:0; width:2px; background:var(--color-accent); opacity:.65; z-index:1; pointer-events:none; }
@@ -661,3 +661,14 @@
 .js-grid-content[data-pc-matrix] thead th[data-today-edge=before]::before { left:-1px; }
 .js-grid-content[data-pc-matrix] thead th[data-today-edge=after]::before { right:0; }
 .js-today-label { color:var(--color-accent); font-size:9px; font-weight:700; line-height:14px; }
+
+/* По запросу Дани: таблица остаётся читаемой до нижней границы.
+   Боковые индикаторы сохраняются только там, где скрыты колонки. */
+[data-platform='pc'] .js-matrix > .cj-note { margin: 4px 20px 12px; }
+[data-platform='pc'] .js-matrix > .js-pending-lessons { margin-inline: 20px; }
+.js-grid-content[data-pc-matrix] :is(.js-col-title, .js-work-title-text) {
+  max-height: none !important; overflow: visible !important; --iskra-text-fade-lines: 0 !important; line-height: 18px;
+}
+[data-platform='pc'] :is(.js-matrix-viewport, .teacher-roster-viewport) > .js-fade-bottom { display: none; }
+.js-grid-content[data-pc-matrix] thead th:first-child { padding-inline: 20px; }
+.js-grid-content[data-pc-matrix] tbody th:first-child { padding-inline-start: 13px; }

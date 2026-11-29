@@ -972,9 +972,9 @@ function Card({
  * ПОЯВЛЯЕТСЯ ТОЛЬКО КОГДА ЕСТЬ КОГО ЗВАТЬ и исчезает сама, когда последний
  * переехал: это не раздел кабинета, а работа с концом.
  */
-function DeleteStudentAction({ student, groupName, remove, startEditing = false, onCancel, compact = false }: {
+function DeleteStudentAction({ student, groupName, remove, startEditing = false, onCancel, compact = false, iconOnly = false }: {
   student: Student; groupName: string; remove: () => Promise<void>
-  startEditing?: boolean; onCancel?: () => void; compact?: boolean
+  startEditing?: boolean; onCancel?: () => void; compact?: boolean; iconOnly?: boolean
 }) {
   const t = useT()
   const [editing, setEditing] = useState(startEditing)
@@ -983,10 +983,10 @@ function DeleteStudentAction({ student, groupName, remove, startEditing = false,
   const [failed, setFailed] = useState(false)
   const valid = !!name.trim() && name.trim() === student.name.trim()
   const cancel = () => { setEditing(false); setName(''); setFailed(false); onCancel?.() }
-  if (!editing) return <button data-hover="layer" style={btn('M', 'secondary', compact ? { height: 34, minHeight: 34, borderRadius: 10, fontSize: 13 } : undefined)} onClick={() => setEditing(true)}>
-    <OpticalText as="iskra-button-label">{t('Удалить ученика')}</OpticalText>
+  if (!editing) return <button data-hover="layer" className={iconOnly ? "student-panel-delete" : undefined} aria-label={t('Удалить ученика')} title={t('Удалить ученика')} style={btn('M', 'secondary', compact ? { height: 34, minHeight: 34, borderRadius: 10, fontSize: 13, ...(iconOnly ? { width: 34, padding: 0, color: 'var(--color-red-text)' } : {}) } : undefined)} onClick={() => setEditing(true)}>
+    {iconOnly ? <Trash2 size={16} aria-hidden /> : <OpticalText as="iskra-button-label">{t('Удалить ученика')}</OpticalText>}
   </button>
-  return <form style={{ display: 'grid', gap: 8 }} onKeyDown={e => {
+  return <form style={{ display: 'grid', gap: 8, ...(iconOnly ? { gridColumn: '1 / -1' } : {}) }} onKeyDown={e => {
     if (e.key === 'Escape' && !busy) { e.stopPropagation(); cancel() }
   }} onSubmit={async e => {
     e.preventDefault()
@@ -2118,7 +2118,7 @@ function TracksSection({
   )
 }
 
-function StudentPanel({
+export function StudentPanel({
   student, group, onClose, onDelete, onOpenFullCard, onAddHomework, onSaveComment, onResetPassword,
   siblingCards, onAddCard, onRemoveCard, onOpenCard, onAddToGroup, person, subjectFilter,
 }: { person?: StudentPerson; subjectFilter?: string; student: Student; group: Group; onClose: () => void; onDelete: () => Promise<void>; onOpenFullCard: () => void; onAddHomework: () => void; onSaveComment: (text: string) => Promise<boolean>; onResetPassword: () => Promise<string>; siblingCards?: SiblingCard[]; onAddCard?: (subject: string, level: string) => Promise<void>; onRemoveCard?: (groupId: string) => Promise<void>; onOpenCard?: (groupId: string) => void; onAddToGroup?: () => void }) {
@@ -2384,7 +2384,7 @@ function StudentPanel({
       </OverlayScrollArea>
 
       {/* Sticky footer: assign extra homework + delete */}
-      <div style={{ padding: '10px 20px 12px', flexShrink: 0, borderTop: '1px solid var(--color-border-soft)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="student-panel-actions" style={{ padding: '10px 20px 12px', flexShrink: 0, borderTop: '1px solid var(--color-border-soft)', display: 'grid', gridTemplateColumns: PLATFORM === 'pc' ? (onAddToGroup ? 'minmax(0, 1fr) 34px 34px' : 'minmax(0, 1fr) 34px') : '1fr', gap: 6 }}>
         <button
           onClick={onAddHomework}
           style={{ minHeight: 34,
@@ -2403,6 +2403,7 @@ function StudentPanel({
         {onAddToGroup && (
           <button
             onClick={onAddToGroup}
+            aria-label={t('Добавить в группу')} title={t('Добавить в группу')}
             style={{
               width: '100%', minHeight: 34, padding: '4px 8px',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -2414,10 +2415,10 @@ function StudentPanel({
             onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-purple-soft)' }}
             onMouseLeave={e => { e.currentTarget.style.background = 'var(--color-bg-3)' }}
           >
-            <Users size={16} strokeWidth={2} /> <OpticalText as="iskra-button-label">{t('Добавить в группу')}</OpticalText>
+            <Users size={16} strokeWidth={2} aria-hidden />{PLATFORM !== 'pc' && <OpticalText as="iskra-button-label">{t('Добавить в группу')}</OpticalText>}
           </button>
         )}
-        <DeleteStudentAction key={student.id} student={student} groupName={group.name} remove={onDelete} compact />
+        <DeleteStudentAction key={student.id} student={student} groupName={group.name} remove={onDelete} compact iconOnly={PLATFORM === 'pc'} />
       </div>
     </div>
   )
