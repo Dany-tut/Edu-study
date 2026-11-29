@@ -8,6 +8,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { AlertTriangle, Atom, CheckCircle2, ChevronDown, Copy, Eye, Image as ImageIcon, Lightbulb, Lock, Quote, Sparkles, XCircle } from '../icons/appIcons'
 import { useT } from '../../lib/i18n'
+import { textFadeLines } from '../../lib/textFades'
 import type { BlockTemplate } from '../../lib/konspektBlocks'
 
 export const BLOCK_PREVIEW_W = 300
@@ -108,7 +109,7 @@ function Mock({ id }: { id: string }) {
         {['RU', 'EN'].map((tag, i) => (
           <span key={tag} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '7px 8px', borderTop: i ? '1px solid rgba(var(--accent-rgb), 0.2)' : 0 }}>
             <span style={{ padding: '1px 4px', borderRadius: 4, fontSize: 8.5, fontWeight: 700, background: 'var(--color-bg-card)', color: i ? 'var(--color-text-3)' : 'var(--color-purple-text)' }}>{tag}</span>
-            <span style={{ flex: 1, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 9.5, color: i ? 'var(--color-text-2)' : 'var(--color-purple-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i ? '=IFERROR(TRIM(MID(A2,…)),A2)' : '=ЕСЛИОШИБКА(ПСТР(A2;…);A2)'}</span>
+            <span style={{ flex: 1, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 9.5, color: i ? 'var(--color-text-2)' : 'var(--color-purple-text)', ...textFadeLines(1) }}>{i ? '=IFERROR(TRIM(MID(A2,…)),A2)' : '=ЕСЛИОШИБКА(ПСТР(A2;…);A2)'}</span>
             <span style={{ width: 18, height: 18, borderRadius: 5, display: 'grid', placeItems: 'center', background: 'var(--color-bg-card)', color: 'var(--color-purple-text)' }}><Copy size={10} /></span>
           </span>
         ))}
