@@ -1,0 +1,222 @@
+[
+  {
+    "platform": "pc",
+    "theme": "light",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": true
+  },
+  {
+    "platform": "pc",
+    "theme": "light",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "pc",
+    "theme": "dark",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "pc",
+    "theme": "dark",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "pc-narrow",
+    "theme": "light",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": true
+  },
+  {
+    "platform": "pc-narrow",
+    "theme": "light",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "pc-narrow",
+    "theme": "dark",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "pc-narrow",
+    "theme": "dark",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "iphone",
+    "theme": "light",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "iphone",
+    "theme": "light",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "iphone",
+    "theme": "dark",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "iphone",
+    "theme": "dark",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "ipad",
+    "theme": "light",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "ipad",
+    "theme": "light",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "ipad",
+    "theme": "dark",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "ipad",
+    "theme": "dark",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "android",
+    "theme": "light",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "android",
+    "theme": "light",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "android",
+    "theme": "dark",
+    "students": 1,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  },
+  {
+    "platform": "android",
+    "theme": "dark",
+    "students": 6,
+    "titleTwoLines": true,
+    "headerStable": true,
+    "noExtraTableBlock": true,
+    "countAndHelp": true,
+    "titleClick": true,
+    "negativeControl": false
+  }
+]

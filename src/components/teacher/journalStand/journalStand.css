@@ -234,7 +234,7 @@
 .js-matrix .js-grid-gutter { padding: 0; }
 .js-head-slots { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; row-gap: 3px; }
 /* Keep the sticky header the same height as virtual columns enter and leave. */
-.js-grid-content[data-work-grid] thead th[aria-colindex]:not(:first-child) .js-head-slots {
+.js-grid-content thead th[aria-colindex]:not(:first-child) .js-head-slots {
   grid-template-rows: var(--work-meta-height, 14px) 30px 14px;
 }
 .js-grid-content[data-has-upcoming] { --work-meta-height: 28px; }
@@ -245,7 +245,7 @@
 .js-col-meta { grid-row: 1; flex-wrap: wrap; }
 .js-col-source { grid-row: 3; }
 .js-col-source .js-source { gap: 4px; font-size: inherit; }
-.js-col-title { overflow-wrap: anywhere; line-height: 15px; grid-row: 2; }
+.js-col-title { overflow-wrap: anywhere; line-height: 15px; grid-row: 2; max-height: calc(2 * 1lh); overflow: hidden; }
 .js-col-student { grid-row: 2; align-self: start; line-height: 15px; display: inline-flex; align-items: center; gap: 6px; }
 .js-col-student small { background: var(--color-bg-3); color: var(--color-text-2); padding: 1px 6px; border-radius: 99px; font-size: 10px; }
 .js-matrix td[data-upcoming] { background: color-mix(in srgb, var(--color-accent) 7%, var(--color-bg-card)); }
@@ -652,7 +652,7 @@
 /* PC journal tracks retain their geometry across rosters and matrix tabs. */
 .js-grid-content[data-pc-matrix] { --data-col:var(--work-col); --cell-height:44px; width:calc(var(--student-col) + var(--columns) * var(--data-col)); }
 .js-grid-content[data-pc-matrix] .js-head-slots,
-.js-grid-content[data-pc-matrix] thead th[aria-colindex]:not(:first-child) .js-head-slots { grid-template-rows:28px minmax(54px, auto) 14px; row-gap:6px; }
+.js-grid-content[data-pc-matrix] thead th[aria-colindex]:not(:first-child) .js-head-slots { grid-template-rows:28px 36px 14px; row-gap:6px; }
 .js-grid-content[data-pc-matrix] .js-col-title { align-self:start; height:auto; min-width:0; line-height:18px; }
 .js-grid-content[data-pc-matrix] .js-col-meta { align-self:start; height:28px; align-content:start; justify-content:flex-start; gap:0 6px; }
 .js-grid-content[data-pc-matrix] .js-col-meta > time { flex-basis:100%; }
@@ -673,10 +673,8 @@
 
 /* По запросу Дани: таблица остаётся читаемой до нижней границы.
    Боковые индикаторы сохраняются только там, где скрыты колонки. */
-[data-platform='pc'] .js-matrix > .cj-note { margin: 4px 20px 12px; }
-[data-platform='pc'] .js-matrix > .js-pending-lessons { margin-inline: 20px; }
 .js-grid-content[data-pc-matrix] :is(.js-col-title, .js-work-title-text) {
-  max-height: none !important; overflow: visible !important; --iskra-text-fade-lines: 0 !important; line-height: 18px;
+  max-height: 36px; overflow: hidden; line-height: 18px;
 }
 [data-platform='pc'] :is(.js-matrix-viewport, .teacher-roster-viewport) > .js-fade-bottom { display: none; }
 .js-grid-content[data-pc-matrix] thead th:first-child { padding-inline: 20px; }

@@ -1,4 +1,5 @@
 import OpticalText from '../../OpticalText'
+import Modal from '../../Modal'
 import { type StudentPerson } from '../../../lib/studentPersonRoster'
 import { journalSubjectSlots, journalPersonRows } from '../../../lib/journalSubjectScope'
 import { StudentPersonHint } from '../StudentPersonSubjects'
@@ -384,9 +385,10 @@ function monogram(name: string) {
 /** Статусы работ, из-за которых ученик «требует внимания». */
 const ATTENTION_STATUSES = ['Просрочено', 'На проверке', 'На доработке', 'Ниже порога']
 const needsAttention = (e: RosterEntry) => e.works.some(w => ATTENTION_STATUSES.includes(w.status))
-function MatrixTools({ selected, set, picker, attention, toggle, pendingCount, attentionCount, workViews, transferButton }: Pick<MatrixProps, 'selected' | 'set' | 'picker'> & {
+function MatrixTools({ selected, set, picker, attention, toggle, pendingCount, attentionCount, workViews, transferButton, attendanceHelp }: Pick<MatrixProps, 'selected' | 'set' | 'picker'> & {
   attention: boolean; toggle: () => void; pendingCount: number; attentionCount: number
   transferButton?: ReactNode
+  attendanceHelp?: ReactNode
   /** «По ученикам / По домашкам» — в той же строке, сразу за вкладками. */
   workViews?: ReactNode
 }) {
@@ -431,6 +433,7 @@ function MatrixTools({ selected, set, picker, attention, toggle, pendingCount, a
         </button>
       </span>}
       {workViews}
+      {attendanceHelp}
       {transferButton}
       <div className="js-filter-area" ref={area} onKeyDown={e => {
         if (e.key === 'Escape' && filters) { e.stopPropagation(); setFilters(false); trigger.current?.focus() }
@@ -490,19 +493,26 @@ export function Matrix(props: MatrixProps) {
   useScrollFades(host, true, '.js-tabs, .js-filter-items, .jh-homework-list')
   const [reportHost, setReportHost] = useState<HTMLElement | null>(null)
   const [attention, setAttention] = useState(false)
+  const [attendanceHelpOpen, setAttendanceHelpOpen] = useState(false)
   const [workView, setWorkView] = useState<'students' | 'assignments'>('students')
   // iPad (platforms.md §1.1): «Перенос прошлого» и «Вставить» живут в капсуле
   // справа, а не в тулбаре и не на плашке — без дублей.
   const ipad = PLATFORM === 'ipad'
   const toggleTransfer = () => { const next = !props.transfer; props.onTransfer?.(next); if (next) set({ tab: 'Посещаемость', workRef: '' }) }
   const importScope = () => props.onImport?.(entries.map(e => e.student), props.slots.flatMap(s => s.lesson?.lesson ? [s.lesson] : []))
-  useIpadScreenActions(!ipad ? null : props.onTransfer && selected.tab !== 'Обзор' ? [
-    { id: 'journal-transfer', icon: RotateCcw, label: 'Перенос прошлого', pressed: !!props.transfer, onClick: toggleTransfer },
-    ...(props.transfer && props.onImport ? [{ id: 'journal-paste', icon: ClipboardPaste, label: 'Вставить из таблицы', onClick: importScope }] : []),
-  ] : [])
+  const showAttendanceHelp = selected.tab === 'Посещаемость' && !props.transfer
+  const openAttendanceHelp = () => setAttendanceHelpOpen(true)
+  useIpadScreenActions(!ipad ? null : [
+    ...(props.onTransfer && selected.tab !== 'Обзор' ? [
+      { id: 'journal-transfer', icon: RotateCcw, label: 'Перенос прошлого', pressed: !!props.transfer, onClick: toggleTransfer },
+      ...(props.transfer && props.onImport ? [{ id: 'journal-paste', icon: ClipboardPaste, label: 'Вставить из таблицы', onClick: importScope }] : []),
+    ] : []),
+    ...(showAttendanceHelp ? [{ id: 'journal-help', icon: CalendarCheck, label: 'Отметки', onClick: openAttendanceHelp }] : []),
+  ])
   const overview = selected.tab === 'Обзор'
   const entry = entries.find(e => e.student.id === selected.student)
   const drawerOpen = !!(reportHost && entry && overview)
+  useEffect(() => { if (!showAttendanceHelp) setAttendanceHelpOpen(false) }, [showAttendanceHelp])
   const teacherGuides = useTeacherGuides()
   useEffect(() => { if (drawerOpen) teacherGuides?.enter('learner') }, [drawerOpen, teacherGuides?.enter])
   const drawerHash = drawerOpen && props.profileId ? teacherStudentHash(props.profileId(entry.student)) : null
@@ -528,6 +538,7 @@ export function Matrix(props: MatrixProps) {
   return <section className="course-journal js-matrix" ref={host} data-report-open={drawerOpen || undefined}
     aria-label={'Журнал успеваемости · ' + groupLabel}>
     <div className="js-toolbar-slot"><MatrixTools selected={selected} set={v => {setReportHost(null); set(v)}} picker={picker}
+      attendanceHelp={!ipad && showAttendanceHelp && <button type="button" className="cj-icon-button" aria-label="О посещаемости" title="О посещаемости" onClick={openAttendanceHelp}><CalendarCheck size={16}/></button>}
       pendingCount={props.pendingAttendance?.length ?? 0} attentionCount={entries.filter(needsAttention).length} attention={!overview && attention} toggle={() => setAttention(v => !v)}
       transferButton={!ipad && props.onTransfer && selected.tab !== 'Обзор' && <button type="button" className="cj-button js-transfer-toggle" aria-pressed={!!props.transfer}
         title="Перенос прошлых уроков: отметки без списания с баланса"
@@ -541,16 +552,16 @@ export function Matrix(props: MatrixProps) {
       {props.onImport && <button type="button" className="cj-button" onClick={importScope}><ClipboardPaste size={15} /><OpticalText as="iskra-button-label">Вставить из таблицы</OpticalText></button>}
       <button type="button" className="cj-button cj-primary" onClick={() => props.onTransfer?.(false)}><OpticalText as="iskra-button-label">Готово</OpticalText></button>
     </>} />}
-    {selected.tab === 'Посещаемость' && !!props.pendingAttendance?.length && !props.transfer && <details className="js-pending-lessons">
-      <summary><ChevronRight size={16} aria-hidden="true" />Незаполненная посещаемость · {props.pendingAttendance.length}</summary>
-      <ScrollFade maxHeight="min(24dvh, 180px)">
+    {attendanceHelpOpen && showAttendanceHelp && <Modal title="Посещаемость" onClose={() => setAttendanceHelpOpen(false)}>
+      <p className="cj-note">Нажмите ячейку, чтобы отметить посещаемость или поставить оценку. Название урока открывает отметки для учеников из текущего списка, у которых есть это занятие в расписании.</p>
+      {!!props.pendingAttendance?.length && <div className="js-pending-lessons">
+        <h3>Незаполненная посещаемость · {props.pendingAttendance.length}</h3>
         <p>Занятия за последние 30 дней по всем группам и ученикам. Фильтры журнала на этот список не влияют.</p>
         <ul>{props.pendingAttendance.map(row => <li key={row.scheduleId}>
           {[shortDate(row.date), row.timeStart.slice(0, 5), row.scopeName, row.title].filter(Boolean).join(' · ')}
         </li>)}</ul>
-      </ScrollFade>
-    </details>}
-    {selected.tab === 'Посещаемость' && props.onOpenAttendance && !props.transfer && <p className="cj-note" role="status">Нажмите ячейку, чтобы отметить посещаемость или поставить оценку. Название урока открывает отметки для учеников из текущего списка, у которых есть это занятие в расписании.</p>}
+      </div>}
+    </Modal>}
     {overview ? <GroupOverview key={[selected.strip, groupLabel, selected.course, selected.module].join(':')}
       renderPerson={(student, child) => props.personByRow?.get(student.id) ? <StudentPersonHint person={props.personByRow.get(student.id)!} enabled={!!props.allSubjects && props.personByRow.get(student.id)!.directions.length > 0}>{child}</StudentPersonHint> : child}
       entries={entries} studentId={selected.student} search={selected.search} today={today} scopeLabel={scopeLabel}
@@ -745,7 +756,7 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
                   {withWork ? (onOpenAssignment
                     ? <button type="button" className="js-col-title jh-header-link" title={'Все работы · ' + col.title} aria-label={'Все работы · ' + col.title} onClick={() => onOpenAssignment(col.ref)}><span className="js-work-title-text" style={WORK_TITLE_FADE}><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button>
                     : <span className="js-col-title js-work-title-text" style={WORK_TITLE_FADE} title={col.title}>{col.title}</span>)
-                    : !withWork && onOpenAttendance && attendanceColumns.has(col.ref) ? <button type="button" className="js-col-title jh-header-link" aria-label={'Оценки за урок · ' + col.title} onClick={() => onOpenAttendance(attendanceColumns.get(col.ref)!)}><span className="js-work-title-text" style={PLATFORM === 'pc' ? WORK_TITLE_FADE : undefined}><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button> : <span className="js-col-title" title={col.title} style={PLATFORM === 'pc' ? WORK_TITLE_FADE : undefined}>{col.title}</span>}
+                    : !withWork && onOpenAttendance && attendanceColumns.has(col.ref) ? <button type="button" className="js-col-title jh-header-link" title={col.title} aria-label={'Оценки за урок · ' + col.title} onClick={() => onOpenAttendance(attendanceColumns.get(col.ref)!)}><span className="js-work-title-text" style={WORK_TITLE_FADE}><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button> : <span className="js-col-title" title={col.title} style={WORK_TITLE_FADE}>{col.title}</span>}
                   {transfer && !withWork && (attendanceColumns.has(col.ref) || missingDate.has(col.ref)) && <div className="jt-head-actions">
                     {missingDate.has(col.ref) && onSetDate && <button type="button" className="jt-date-chip" data-hover="layer"
                       onClick={() => onSetDate(col.lesson!, missingDate.get(col.ref)!)}><CalendarCheck size={13} /><OpticalText as="iskra-button-label">Указать дату</OpticalText></button>}

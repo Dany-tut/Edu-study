@@ -1,0 +1,4 @@
+a4fb8a390d614e1fc5eee2ca3bc0a9953117b4fbec3b7a8533e7241d82bc986f  src/components/teacher/journalStand/JournalStand.tsx
+6109478979435a6a7bcce7ebd4e4506cba3c1cf587c9ac643dd8a3ef6caa398d  src/components/teacher/journalStand/journalStand.css
+95429cb74d0bfe7ce555eb650b6186bc15be847707721961bd0dbaacfc1e69e0  qa/journal-two-lines/fixture.tsx
+66cfa68c115ab14cb2736534ce623d006cb20a6761e47136a0163a34e0e4aca1  qa/journal-two-lines/check.mjs
