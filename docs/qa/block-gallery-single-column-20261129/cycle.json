@@ -4,7 +4,7 @@
     "reducedMotion": "no-preference",
     "samples": 51,
     "oneTimer": true,
-    "frames": 183,
+    "frames": 181,
     "status": "PASS"
   },
   {
@@ -12,7 +12,7 @@
     "reducedMotion": "no-preference",
     "samples": 51,
     "oneTimer": true,
-    "frames": 183,
+    "frames": 182,
     "status": "PASS"
   },
   {
@@ -20,7 +20,7 @@
     "reducedMotion": "reduce",
     "samples": 51,
     "oneTimer": true,
-    "frames": 181,
+    "frames": 183,
     "status": "PASS"
   }
 ]
