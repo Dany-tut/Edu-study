@@ -163,3 +163,19 @@ DNS зоны `iskra-study.ru` у Timeweb, записи `media.` нет, поэт
   ограничен Drive API и IP VPS. Ключ лежит на VPS в `/etc/iskra-import.env`
   (`GOOGLE_DRIVE_API_KEY`, 600) — служба читает его оттуда; листинг Google только с VPS.
 - Из РФ без VPN прямая ссылка r2.dev у Дани грузится нормально.
+
+## Одиночная ссылка Google Диска в уроке (29.11.2026)
+
+Ссылка на файл Диска (`drive.google.com/file/d/<id>`) в `lessons.youtube_url` переносится в R2 сама:
+
+- триггер `lessons_drive_enqueue` ставит строку `recording_import_items` с `kind = 'single'` (без папки, `source_id` пуст);
+- служба `iskra-media-sync` берёт её через `media_sync_claim`, читает имя/размер у Drive API, проверяет ролик ffprobe;
+  не web-safe (не H.264 `yuv420p` limited, без faststart) — качает во временную папку службы (`/var/cache/iskra-media-sync`) и перекодирует
+  (`libx264 veryfast crf 23`, `out_range=tv`, `+faststart`); иначе копирует потоком;
+- `media_sync_finish(..., p_meta)` ставит ссылку R2 (`youtube_url` и `chapter_variants.source`), если в уроке всё ещё тот же файл Диска;
+  длительность, кодек и вид перекода — в `recording_import_items.media_meta`;
+- триггер `lessons_drive_keep_r2`: если редактор со старым состоянием пришлёт ссылку того же файла Диска обратно, остаётся копия R2;
+- неудача (закрыт доступ) — повтор при новом сохранении урока (не чаще раза в 10 минут) или смене ссылки.
+
+В редакторе: при вставке ссылки — подсказка «Запись перенесём в хранилище Искры — так засчитывается просмотр»,
+под плеером — статус «Копируем в хранилище Искры… / Готово». Пока копия не готова, ученик видит iframe Диска.

@@ -16,7 +16,7 @@ import { makeExamTaskDraft, needsExamCondition } from '../../lib/examTaskDraft'
 import { importBankTask } from '../../lib/bankTaskImport'
 import './lessonRow.css'
 import { LessonRecordingCloud, ModuleRecordingsButton } from '../../components/teacher/ModuleRecordings'
-import { useCourseRecordings, type RecordingItem } from '../../lib/recordingImports'
+import { useCourseRecordings, useLessonDriveCopy, type RecordingItem } from '../../lib/recordingImports'
 import { isModelRef, modelRefLabel } from '../../lib/models3d/registry'
 import Model3DThumb from '../../components/Model3DThumb'
 import Model3DPicker from '../../components/teacher/Model3DPicker'
@@ -73,7 +73,7 @@ import {
   X, FileText, NotebookPen, FolderOpen, Layers,
   GripVertical, ChevronLeft, ChevronUp, Unlock, Check, Calendar,
   TimedTest, Clock, Trash2, FolderInput, Table as TableIcon, Search, ArrowUpDown, ArrowUp, ArrowDown, Camera, Atom, Copy, RefreshCw,
-  ListVideo, Play, ListPlus, RotateCcw, Loader2, ExternalLink, Info, Sparkles,
+  ListVideo, Play, ListPlus, RotateCcw, Loader2, ExternalLink, Info, Sparkles, Cloud,
 } from '../../components/icons/appIcons'
 import { optimizePhoto, ImageTooLargeError } from '../../lib/imageOptim'
 import FadeText from '../../components/FadeText'
@@ -134,7 +134,7 @@ import {
 import { authoredLesson } from '../../data/authoredLessons'
 import { DEFAULT_IMAGE_SIZE } from '../../data/taskTypes'
 import LessonVideoPlayer, { PLAYER_MAX_H, PLAYER_MAX_W, type LessonVideoHandle } from '../../components/LessonVideoPlayer'
-import { isDriveLink, parseVideoSource } from '../../lib/videoSource'
+import { isDriveFileLink, isDriveLink, parseVideoSource } from '../../lib/videoSource'
 import {
   uploadLessonFile, uploadLessonFileToR2, deleteLessonFile, parseLessonFiles, formatFileSize, isLinkFile,
   LessonFileTooLargeError, type LessonFile, type LessonFiles,
@@ -1965,6 +1965,9 @@ export function CenterRecording({
   // Файл с компьютера при ссылке — тот же ролик: учитель смотрит и ставит главы
   // по нему (Google Диск в iframe не перематывается), ученики — по ссылке.
   const linkSource = useMemo(() => lesson.videoUrl ? parseVideoSource(lesson.videoUrl) : undefined, [lesson.videoUrl])
+  // Ссылка на файл Google Диска сама переезжает в R2 (служба iskra-media-sync).
+  const driveFile = isDriveFileLink(lesson.videoUrl)
+  const driveCopy = useLessonDriveCopy(lesson.persistedShortId, driveFile && !preview)
   const source = useMemo(() => localFile && localUrl ? { kind: 'file' as const, url: localUrl } : linkSource,
     [localFile, localUrl, linkSource])
   const localInput = useRef<HTMLInputElement>(null)
@@ -2253,11 +2256,27 @@ export function CenterRecording({
                     border: '1px solid var(--color-border-soft)',
                     fontSize: 12, lineHeight: 1.45, color: 'var(--color-text-3)',
                   }}>
-                    <Info size={14} style={{ flexShrink: 0, marginTop: 1, color: 'var(--color-text-3)' }} />
+                    {driveFile
+                      ? <span className="rec-cloud" data-tone={!driveCopy || driveCopy.status === 'confirmed' || driveCopy.status === 'copying' ? 'busy' : driveCopy.status === 'applied' ? 'ok' : 'bad'}
+                          aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
+                          <Cloud size={14} />
+                          <span className="rec-cloud-dot" />
+                        </span>
+                      : <Info size={14} style={{ flexShrink: 0, marginTop: 1, color: 'var(--color-text-3)' }} />}
+                    {driveFile ? (
+                      <span role="status">
+                        {!driveCopy || driveCopy.status === 'confirmed' || driveCopy.status === 'copying'
+                          ? <>{t('Копируем в хранилище Искры… Пока копия не готова, ученик смотрит запись на Диске. Доступ на Диске: ')}<b style={{ color: 'var(--color-text-2)' }}>{t('«Все, у кого есть ссылка»')}</b>.</>
+                          : driveCopy.status === 'applied'
+                            ? t('Готово: запись в хранилище Искры, просмотр засчитывается. Обновите страницу, чтобы открыть её в своём плеере.')
+                            : <>{t('Не удалось перенести запись с Диска')}{driveCopy.error ? `: ${driveCopy.error}` : ''}. {t('Поставьте доступ ')}<b style={{ color: 'var(--color-text-2)' }}>{t('«Все, у кого есть ссылка»')}</b>{t(' и сохраните ссылку ещё раз.')}</>}
+                      </span>
+                    ) : (
                     <span>
                       {t('Видео с Google Диска играет в плеере Google, без ускорения и таймкодов. Для своего плеера загрузите файл записи кнопкой «Файл». Если вместо записи — «Нет доступа», поставьте на Диске доступ ')}
                       <b style={{ color: 'var(--color-text-2)' }}>{t('«Все, у кого есть ссылка»')}</b>.
                     </span>
+                    )}
                   </div>
                 )}
               </>

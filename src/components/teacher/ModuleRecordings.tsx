@@ -31,6 +31,13 @@ const KIND_LABEL: Record<string, string> = { number: 'по номеру', title:
 function useItemLabel() {
   const t = useT()
   return (i: RecordingItem) => {
+    if (i.kind === 'single') switch (i.status) {
+      case 'applied': return t('Готово: запись в хранилище Искры')
+      case 'confirmed': case 'copying': return t('Копируем в хранилище Искры…')
+      case 'conflict': return t('Не перенесли: ссылку в уроке поменяли')
+      case 'failed': return `${t('Не удалось перенести с Диска')}: ${i.error ?? ''}`
+      default: return t('Google Диск')
+    }
     switch (i.status) {
       case 'applied': return `${t('Запись в Искре')} · ${i.file_name}`
       case 'confirmed': return `${t('В очереди на копирование')} · ${i.file_name}`

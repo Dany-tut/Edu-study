@@ -35,6 +35,11 @@ export function r2CachedUrl(url: string): string | undefined {
 
 export const isDriveLink = (url: string | null | undefined) => !!url && /drive\.google\.com\//i.test(url)
 
+/** Ссылка на ФАЙЛ Google Диска (не папку). Такой урок служба iskra-media-sync
+ *  сама переносит в R2 — триггер lessons_drive_enqueue, см. design/recordings-import. */
+export const isDriveFileLink = (url: string | null | undefined) =>
+  !!url && /^https?:\/\/(?:drive|docs)\.google\.com\/(?:(?:a\/[^/]+\/)?file\/d\/[\w-]{10,}|(?:open|uc)\?(?:[^#]*&)?id=[\w-]{10,})/i.test(url.trim())
+
 export function parseVideoSource(raw?: string | null): VideoSource | undefined {
   const url = raw?.trim()
   if (!url) return undefined

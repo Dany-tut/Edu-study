@@ -5,12 +5,26 @@ import AuthFadeInput from '../AuthFadeInput'
 import { btn } from '../../lib/pillStyles'
 import { useT } from '../../lib/i18n'
 import { uploadRecordingFile } from '../../lib/lessonFiles'
-import { Check, Loader2, Upload, X } from '../icons/appIcons'
+import { Check, Cloud, Loader2, Upload, X } from '../icons/appIcons'
+import { isDriveFileLink } from '../../lib/videoSource'
 import TeacherSaveButton, { teacherSaveStyle } from './TeacherSaveButton'
 
 /** Только то, что parseVideoSource узнаёт по расширению как файл или звук:
  *  иначе ссылка R2 ушла бы в iframe и показала бы голый файл. */
 const RECORDING_ACCEPT = '.mp4,.m4v,.mov,.webm,.ogv,.mp3,.m4a,.aac,.wav,.opus,.oga,.flac'
+
+/** Подсказка при вставке ссылки на файл Google Диска: запись сама переедет в R2. */
+export function DriveToStorageHint({ style }: { style?: CSSProperties }) {
+  const t = useT()
+  return <div role="note" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 12px', borderRadius: 12,
+    background: 'var(--color-bg-2)', border: '1px solid var(--color-border-soft)', fontSize: 12, lineHeight: 1.45, color: 'var(--color-text-3)', ...style }}>
+    <Cloud size={14} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+    <span>
+      {t('Запись перенесём в хранилище Искры — так засчитывается просмотр. Доступ на Диске: ')}
+      <b style={{ color: 'var(--color-text-2)' }}>{t('«Все, у кого есть ссылка»')}</b>.
+    </span>
+  </div>
+}
 
 /**
  * Кнопка «Файл»: выбрать запись с компьютера, залить её в R2 и сохранить
@@ -121,6 +135,7 @@ export function RecordingInlineEdit({ initialUrl, onSave, onClose, onPickFile, u
         <X size={15} />
       </button>
     </div>
+    {!message && isDriveFileLink(url) && url.trim() !== initialUrl.trim() && <DriveToStorageHint style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: 2, background: 'var(--color-surface)', boxShadow: '0 4px 14px rgba(0,0,0,0.12)' }} />}
     {message && <div role="alert" style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 2, maxWidth: '100%', boxSizing: 'border-box', padding: '6px 12px', borderRadius: 10, background: 'var(--color-surface)', boxShadow: '0 4px 14px rgba(0,0,0,0.12)', fontSize: 12, color: 'var(--color-text)' }}>{message}</div>}
   </div>
 }
@@ -163,6 +178,7 @@ export default function RecordingLinkForm({ initialUrl, onSave, onClose, unavail
           onUploaded={async next => { const ok = await onSave(next); if (ok) onClose(); return ok }}
           style={{ flexShrink: 0, minHeight: 44 }} />
       </div>
+      {isDriveFileLink(url) && <DriveToStorageHint />}
       <div style={{ display: 'flex', gap: 8 }}>
         <button data-hover="layer" disabled={busy} onClick={onClose} style={{ ...btn('M', 'secondary'), minHeight: 44 }}><OpticalText as="iskra-button-label">{t('Отмена')}</OpticalText></button>
         <TeacherSaveButton label={t('Сохранить')} savingLabel={t('Сохраняем…')} saving={saving} disabled={busy || !!unavailable}

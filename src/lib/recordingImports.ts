@@ -15,7 +15,9 @@ export interface RecordingSource {
   auto_sync: boolean; last_scan_at: string | null; last_error: string | null
 }
 export interface RecordingItem {
-  id: string; source_id: string; lesson_id: string | null; lesson_short_id: string | null
+  /** 'single' — одиночная ссылка Google Диска из урока (без папки модуля). */
+  kind?: 'folder' | 'single'
+  id: string; source_id: string | null; lesson_id: string | null; lesson_short_id: string | null
   provider_file_id: string; file_name: string; size_bytes: number | null
   match_kind: MatchKind | null; status: RecordingStatus; error: string | null
   expected_old_url: string | null; media_url: string | null; updated_at: string
@@ -95,14 +97,19 @@ export function useCourseRecordings(moduleIds: string[]) {
     const { data: src } = await supabase.from('course_module_recording_sources')
       .select('id, module_id, provider, folder_url, auto_sync, last_scan_at, last_error').in('module_id', key.split(','))
     const list = (src ?? []) as RecordingSource[]
-    let rows: RecordingItem[] = []
-    if (list.length) {
-      const { data } = await supabase.from('recording_import_items')
-        .select('id, source_id, lesson_id, provider_file_id, file_name, size_bytes, match_kind, status, error, expected_old_url, media_url, updated_at, lessons(short_id)')
-        .in('source_id', list.map(s => s.id)).order('file_name')
-      rows = ((data ?? []) as unknown as Array<Omit<RecordingItem, 'lesson_short_id'> & { lessons?: { short_id: string } | { short_id: string }[] | null }>)
-        .map(({ lessons, ...r }) => ({ ...r, lesson_short_id: (Array.isArray(lessons) ? lessons[0]?.short_id : lessons?.short_id) ?? null }))
-    }
+    type Row = Omit<RecordingItem, 'lesson_short_id'> & { lessons?: { short_id: string } | { short_id: string }[] | null }
+    const shape = (data: unknown) => ((data ?? []) as Row[])
+      .map(({ lessons, ...r }) => ({ ...r, lesson_short_id: (Array.isArray(lessons) ? lessons[0]?.short_id : lessons?.short_id) ?? null }))
+    const cols = 'id, kind, source_id, lesson_id, provider_file_id, file_name, size_bytes, match_kind, status, error, expected_old_url, media_url, updated_at'
+    // Папки модулей и одиночные ссылки Диска из уроков (их копирует та же служба).
+    const [folder, single] = await Promise.all([
+      list.length
+        ? supabase.from('recording_import_items').select(`${cols}, lessons(short_id)`).in('source_id', list.map(s => s.id)).order('file_name')
+        : Promise.resolve({ data: [] }),
+      supabase.from('recording_import_items').select(`${cols}, lessons!inner(short_id, module_id)`)
+        .eq('kind', 'single').in('lessons.module_id', key.split(',')),
+    ])
+    const rows: RecordingItem[] = [...shape(folder.data), ...shape(single.data)]
     if (!alive.current) return
     setSources(Object.fromEntries(list.map(s => [s.module_id, s])))
     setItems(rows)
@@ -122,4 +129,32 @@ export function useCourseRecordings(moduleIds: string[]) {
 export const formatBytes = (n: number | null | undefined) => {
   if (!n) return ''
   return n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1).replace('.', ',')} ГБ` : `${Math.max(1, Math.round(n / 1024 ** 2))} МБ`
+}
+
+/** Перенос одиночной ссылки Google Диска этого урока в R2 (kind 'single').
+ *  Включён, пока в уроке ссылка на файл Диска; пока копируем — опрос раз в 10 с. */
+export function useLessonDriveCopy(lessonShortId: string | undefined, enabled: boolean) {
+  const [item, setItem] = useState<RecordingItem | null>(null)
+  const [misses, setMisses] = useState(0)
+  useEffect(() => { setMisses(0) }, [enabled, lessonShortId])
+  const refresh = useCallback(async () => {
+    if (!enabled || !lessonShortId) { setItem(null); return }
+    const { data } = await supabase.from('recording_import_items')
+      .select('id, kind, source_id, lesson_id, provider_file_id, file_name, size_bytes, match_kind, status, error, expected_old_url, media_url, updated_at, lessons!inner(short_id)')
+      .eq('kind', 'single').eq('lessons.short_id', lessonShortId).order('updated_at', { ascending: false }).limit(1)
+    const row = (data?.[0] ?? null) as (RecordingItem & { lessons?: unknown }) | null
+    setItem(row ? { ...row, lesson_short_id: lessonShortId } : null)
+    if (!row) setMisses(n => n + 1)
+  }, [enabled, lessonShortId])
+  useEffect(() => { void refresh() }, [refresh])
+  const busy = !!item && ACTIVE.includes(item.status)
+  // Триггер ставит урок в очередь при сохранении ссылки: первые секунды строки
+  // может ещё не быть — переспрашиваем, пока статус не «готово»/«ошибка».
+  const waiting = enabled && (busy || (!item && misses < 6))
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(() => { void refresh() }, 10000)
+    return () => clearInterval(timer)
+  }, [waiting, refresh])
+  return item
 }

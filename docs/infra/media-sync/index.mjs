@@ -7,6 +7,11 @@
 // предъявляя свой секрет (в БД лежит его SHA-256), и одной Edge-функцией
 // media-sync-sign, которая подписывает PUT-ссылку в R2.
 //
+// Кроме папок служба берёт одиночные ссылки Google Диска из уроков (kind 'single'):
+// их ставит в очередь триггер lessons_drive_to_r2. Ролик проверяется ffprobe и,
+// если он не web-safe (не H.264 yuv420p limited / без faststart), перекодируется
+// во временной папке службы. Длительность и кодек — в p_meta media_sync_finish.
+//
 // HTTP (через nginx: https://api.iskra-study.ru/media-sync/…), с JWT учителя:
 //   POST /media-sync/scan  { url, module_id } → папка, файлы и предложенные уроки
 //   POST /media-sync/kick  { source_id }      → перепроверить папку сейчас + разбудить очередь
@@ -15,6 +20,10 @@
 import http from 'node:http'
 import https from 'node:https'
 import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import pathMod from 'node:path'
+import { spawn } from 'node:child_process'
 import { Readable } from 'node:stream'
 
 const SB = (process.env.SUPABASE_URL || 'https://igsdwvwiqnozgwczzycx.supabase.co').replace(/\/+$/, '')
@@ -28,6 +37,10 @@ const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?iskra-study\.ru$/, /^https:\/\/edu-
   /^https?:\/\/127\.0\.0\.1(:\d+)?$/]
 const VIDEO_RE = /\.(mp4|m4v|mov|webm|mkv|avi)$/i
 const PLAYABLE_RE = /\.(mp4|m4v|mov|webm)$/i
+// Перекод на месте: CacheDirectory службы (диск, не tmpfs). Без ffmpeg — копия как есть.
+const WORK_DIR = process.env.CACHE_DIRECTORY || process.env.MEDIA_SYNC_WORK_DIR || os.tmpdir()
+const FFMPEG = process.env.FFMPEG || '/usr/bin/ffmpeg'
+const FFPROBE = process.env.FFPROBE || '/usr/bin/ffprobe'
 const RESCAN_MS = 10 * 60 * 1000
 const QUEUE_MS = 60 * 1000
 
@@ -182,18 +195,30 @@ export function matchFiles(files, lessons, taken = new Set()) {
 }
 
 // ── Копирование в R2 ────────────────────────────────────────────────────────
-async function openDownload(item) {
-  let url
+// Одиночный файл Диска из урока (kind 'single'): имя и размер берём у Google.
+async function driveMeta(fileId) {
+  if (!GKEY) throw new Error('Не настроен ключ Google Drive API на сервере')
+  const q = new URLSearchParams({ fields: 'name,size,mimeType,videoMediaMetadata', supportsAllDrives: 'true', key: GKEY })
+  try { return await getJson(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?${q}`) } catch (e) {
+    if (e.status === 404 || e.status === 403) throw new Error('Файл на Диске закрыт — нужен доступ «Все, у кого есть ссылка»')
+    throw e
+  }
+}
+
+async function sourceUrl(item) {
   if (item.provider === 'yadisk') {
     const q = new URLSearchParams({ public_key: item.folder_ref, path: item.provider_file_id })
-    url = (await getJson(`https://cloud-api.yandex.net/v1/disk/public/resources/download?${q}`)).href
-  } else {
-    url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(item.provider_file_id)}?alt=media&supportsAllDrives=true&key=${GKEY}`
+    return (await getJson(`https://cloud-api.yandex.net/v1/disk/public/resources/download?${q}`)).href
   }
+  if (!GKEY) throw new Error('Не настроен ключ Google Drive API на сервере')
+  return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(item.provider_file_id)}?alt=media&supportsAllDrives=true&key=${GKEY}`
+}
+
+async function openDownload(url, sizeHint) {
   const res = await fetch(url, { redirect: 'follow' })
   if (!res.ok || !res.body) throw new Error(`скачивание: HTTP ${res.status}`)
   if (/text\/html/i.test(res.headers.get('content-type') || '')) throw new Error('Диск вернул страницу вместо файла (квота или доступ)')
-  const size = Number(res.headers.get('content-length')) || Number(item.size_bytes) || 0
+  const size = Number(res.headers.get('content-length')) || Number(sizeHint) || 0
   if (!size) { res.body.cancel().catch(() => {}); throw new Error('неизвестен размер файла') }
   return { stream: Readable.fromWeb(res.body), size }
 }
@@ -211,20 +236,121 @@ function putStream(url, stream, size, contentType) {
   })
 }
 
+function run(cmd, args, { timeoutMs = 6 * 3600e3 } = {}) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    let out = '', err = ''
+    p.stdout.on('data', c => { if (out.length < 1e6) out += c })
+    p.stderr.on('data', c => { err = (err + c).slice(-4000) })
+    const timer = setTimeout(() => p.kill('SIGKILL'), timeoutMs)
+    p.on('error', e => { clearTimeout(timer); reject(e) })
+    p.on('close', code => { clearTimeout(timer); code === 0 ? resolve(out) : reject(new Error(`${pathMod.basename(cmd)} ${code}: ${err.split('\n').filter(Boolean).slice(-2).join(' | ').slice(0, 300)}`)) })
+  })
+}
+const hasFfmpeg = () => fs.existsSync(FFMPEG) && fs.existsSync(FFPROBE)
+
+/** Кодек, диапазон цвета и длительность (ffprobe читает по Range, файл не качаем). */
+export async function probe(url) {
+  const out = await run(FFPROBE, ['-v', 'error', '-print_format', 'json', '-show_entries',
+    'stream=codec_type,codec_name,pix_fmt,color_range,width,height:format=duration,format_name', url], { timeoutMs: 120e3 })
+  const j = JSON.parse(out)
+  const v = (j.streams ?? []).find(s => s.codec_type === 'video') || null
+  const a = (j.streams ?? []).find(s => s.codec_type === 'audio') || null
+  return { video: v, audio: a, duration: Number(j.format?.duration) || null, format: j.format?.format_name || '' }
+}
+
+/** moov до mdat — ролик играет до полной загрузки (faststart). */
+export async function isFaststart(url) {
+  const res = await fetch(url, { headers: { Range: 'bytes=0-65535' }, redirect: 'follow', signal: AbortSignal.timeout(30000) })
+  const buf = Buffer.from(await res.arrayBuffer())
+  let off = 0
+  while (off + 8 <= buf.length) {
+    let size = buf.readUInt32BE(off)
+    const type = buf.toString('latin1', off + 4, off + 8)
+    if (type === 'moov') return true
+    if (type === 'mdat') return false
+    if (size === 1 && off + 16 <= buf.length) size = Number(buf.readBigUInt64BE(off + 8))
+    if (size < 8) return false
+    off += size
+  }
+  return false // moov дальше первых 64 КБ — значит за большим блоком, не faststart
+}
+
+/** Что нужно сделать с роликом, чтобы он играл везде: ничего / пересобрать / перекодировать. */
+export function webSafePlan(info, faststart) {
+  const v = info.video
+  const goodVideo = v && v.codec_name === 'h264' && v.pix_fmt === 'yuv420p' && v.color_range !== 'pc'
+  const goodAudio = !info.audio || info.audio.codec_name === 'aac' || info.audio.codec_name === 'mp3'
+  const mp4 = /mp4|mov/.test(info.format)
+  if (goodVideo && goodAudio && mp4) return faststart ? 'copy' : 'remux'
+  return 'transcode'
+}
+
 const MIME = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' }
+const EXT_BY_MIME = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-m4v': 'm4v' }
 async function copyItem(item) {
-  const ext = (item.file_name.match(/\.([a-z0-9]{2,4})$/i)?.[1] || '').toLowerCase()
-  if (!MIME[ext]) throw new Error(`формат .${ext || '?'} не играет в браузере — нужен mp4/mov/webm`)
+  const meta = {}
+  let fileName = item.file_name, sizeHint = item.size_bytes
+  if (item.kind === 'single') {
+    const m = await driveMeta(item.provider_file_id)
+    fileName = m.name || fileName
+    sizeHint = Number(m.size) || sizeHint
+    meta.file_name = fileName
+    if (!/\.[a-z0-9]{2,4}$/i.test(fileName) && EXT_BY_MIME[m.mimeType]) fileName += `.${EXT_BY_MIME[m.mimeType]}`
+    if (m.mimeType && !/^video\//.test(m.mimeType)) throw new Error('по ссылке не видео')
+  }
+  let ext = (fileName.match(/\.([a-z0-9]{2,4})$/i)?.[1] || '').toLowerCase()
+  if (!MIME[ext] && !(hasFfmpeg() && VIDEO_RE.test(fileName))) throw new Error(`формат .${ext || '?'} не играет в браузере — нужен mp4/mov/webm`)
   if (!item.course_id || !item.lesson_short_id) throw new Error('урок удалён')
   const slug = String(item.lesson_short_id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'lesson'
   const tag = crypto.createHash('sha1').update(`${item.provider}:${item.provider_file_id}`).digest('hex').slice(0, 8)
+  const url = await sourceUrl(item)
+
+  let plan = 'copy', audioCodec = ''
+  if (hasFfmpeg()) {
+    try {
+      const info = await probe(url)
+      meta.duration_s = info.duration
+      meta.width = info.video?.width ?? null; meta.height = info.video?.height ?? null
+      audioCodec = info.audio?.codec_name || ''
+      meta.source_codec = [info.video?.codec_name, info.video?.pix_fmt, info.video?.color_range].filter(Boolean).join('/')
+      plan = ext === 'webm' ? 'copy' : webSafePlan(info, /mp4|mov/.test(info.format) ? await isFaststart(url) : false)
+    } catch (e) { log('probe failed', item.id, e.message) }
+  }
+  if (plan !== 'copy') ext = 'mp4'
   const key = `rec/${item.course_id}/${slug}-${tag}.${ext}`
-  const dl = await openDownload(item)
-  const sign = await sb('/functions/v1/media-sync-sign', { method: 'POST', body: { secret: SECRET, key, size: dl.size } })
   const t0 = Date.now()
-  await putStream(sign.uploadUrl, dl.stream, dl.size, MIME[ext])
-  log('copied', key, `${(dl.size / 1048576).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(0)} s`)
-  return { key, url: `${R2_PUBLIC}/${key}` }
+
+  if (plan === 'copy') {
+    const dl = await openDownload(url, sizeHint)
+    const sign = await sb('/functions/v1/media-sync-sign', { method: 'POST', body: { secret: SECRET, key, size: dl.size } })
+    await putStream(sign.uploadUrl, dl.stream, dl.size, MIME[ext])
+    log('copied', key, `${(dl.size / 1048576).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+  } else {
+    // Перекод/пересборка требует файла целиком: качаем во временную папку службы.
+    const need = (Number(sizeHint) || 0) * 2.5
+    const free = (() => { try { const st = fs.statfsSync(WORK_DIR); return st.bavail * st.bsize } catch { return Infinity } })()
+    if (need && free < need + 1024 ** 3) throw new Error('мало места на сервере для перекода')
+    const dir = fs.mkdtempSync(pathMod.join(WORK_DIR, 'job-'))
+    try {
+      const src = pathMod.join(dir, 'src'), out = pathMod.join(dir, 'out.mp4')
+      const dl = await openDownload(url, sizeHint)
+      await new Promise((resolve, reject) => { const w = fs.createWriteStream(src); dl.stream.on('error', reject); w.on('error', reject); w.on('finish', resolve); dl.stream.pipe(w) })
+      const args = plan === 'remux'
+        ? ['-y', '-v', 'error', '-i', src, '-map', '0:v:0', '-map', '0:a?', '-c', 'copy', '-movflags', '+faststart', out]
+        : ['-y', '-v', 'error', '-i', src, '-map', '0:v:0', '-map', '0:a?',
+          '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2:in_range=auto:out_range=tv,format=yuv420p',
+          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-profile:v', 'high', '-color_range', 'tv',
+          ...(audioCodec === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '128k']), '-movflags', '+faststart', out]
+      await run('nice', ['-n', '15', FFMPEG, ...args])
+      const size = fs.statSync(out).size
+      const sign = await sb('/functions/v1/media-sync-sign', { method: 'POST', body: { secret: SECRET, key, size } })
+      await putStream(sign.uploadUrl, fs.createReadStream(out), size, 'video/mp4')
+      meta.transcoded = plan
+      log(plan, key, `${(size / 1048576).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  }
+  return { key, url: `${R2_PUBLIC}/${key}`, meta }
 }
 
 let queueBusy = false
@@ -241,7 +367,7 @@ async function runQueue() {
         const item = items[0]
         try {
           const done = await copyItem(item)
-          const r = await rpc('media_sync_finish', { p_secret: SECRET, p_item_id: item.id, p_ok: true, p_r2_key: done.key, p_media_url: done.url })
+          const r = await rpc('media_sync_finish', { p_secret: SECRET, p_item_id: item.id, p_ok: true, p_r2_key: done.key, p_media_url: done.url, p_meta: done.meta })
           log('finish', item.id, r)
         } catch (e) {
           log('copy failed', item.id, e.message)

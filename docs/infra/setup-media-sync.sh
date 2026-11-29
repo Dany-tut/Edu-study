@@ -14,6 +14,8 @@ scp -i "$KEY" -q "$DIR/media-sync/index.mjs" "$HOST:/tmp/iskra-media-sync.mjs"
 ssh -i "$KEY" "$HOST" ANON="$ANON" bash -s <<'EOF'
 set -euo pipefail
 command -v node >/dev/null || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs >/dev/null; }
+# ffmpeg/ffprobe — проверка кодека и перекод не web-safe записей (full-range, HEVC, без faststart).
+command -v ffprobe >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
 install -d -m 755 /opt/iskra-media-sync
 install -m 644 /tmp/iskra-media-sync.mjs /opt/iskra-media-sync/index.mjs
 if [ ! -f /etc/iskra-media-sync.env ]; then umask 077; printf "MEDIA_SYNC_SECRET=%s\n" "$(openssl rand -hex 32)" > /etc/iskra-media-sync.env; fi
@@ -33,7 +35,10 @@ ExecStart=/usr/bin/node /opt/iskra-media-sync/index.mjs
 Restart=always
 RestartSec=5
 DynamicUser=yes
-MemoryMax=300M
+# Перекод: файл и результат лежат в /var/cache/iskra-media-sync (диск, не tmpfs).
+CacheDirectory=iskra-media-sync
+MemoryMax=700M
+Nice=10
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
