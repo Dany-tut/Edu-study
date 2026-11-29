@@ -16,9 +16,17 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 interface AppIconPlugin {
   get(): Promise<{ supported: boolean; name: string | null }>
   set(o: { name?: string }): Promise<void>
+  showMoreSetting(options: {
+    setting: 'theme' | 'language' | 'icon'
+    title: string
+    errorTitle: string
+    dark: boolean
+    selected: string
+    options: { id: string; title: string; native?: string | null; preview?: string }[]
+  }): Promise<{ selected?: string }>
 }
 
-const AppIcon = registerPlugin<AppIconPlugin>('AppIcon')
+export const AppIcon = registerPlugin<AppIconPlugin>('AppIcon')
 
 /** native — имя набора в Assets.xcassets; null = основная иконка сборки. */
 export type AppIconOption = { id: string; native: string | null; title: string; preview: string }

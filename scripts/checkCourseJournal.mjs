@@ -29,7 +29,11 @@ const watched = { ...absent, work: [...absent.work, { id: 'watch', student_id: s
 assert.equal(cell(watched).studied, true)
 assert.equal(cell(watched).present, false, 'Watching a recording must not erase absence')
 const recording = { ...chem[0], lesson: { ...chem[0].lesson, delivery_mode: 'recording' } }
-assert.equal(cell(data, student, recording).studied, false, 'Attendance cannot invent a video credit for a recording-only lesson')
+assert.equal(cell(data, student, recording).studied, true, 'Teacher attendance credits a recording taught live')
+assert.equal(cell(data, student, recording).watched, false, 'Attendance must not invent video completion')
+assert.equal(cell(absent, student, recording).studied, false, 'Absence without watching earns no credit')
+assert.equal(cell(watched, student, recording).studied, true)
+assert.equal(cell(watched, student, recording).present, false, 'Watching must preserve absence')
 
 const current = data.work.find(w => w.student_id === student.id && w.lesson_ref === chem[0].id)
 const retake = { ...data, work: data.work.map(w => w === current ? { ...w, score: 35 } : w), attempts: [...data.attempts, {

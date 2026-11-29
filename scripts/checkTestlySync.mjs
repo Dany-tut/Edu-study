@@ -66,11 +66,20 @@ console.log('PASS: course owner row')
 
 function fakeDb(progress, standalone = []) {
   const writes = []
+  const jsonFilters = []
   const table = name => {
     const q = { filters: {}, op: 'select', payload: null }
     const api = {
       select: () => api, contains: () => api, in: () => api, is: () => api, maybeSingle: () => api,
       eq: (k, v) => { q.filters[k] = v; return api },
+      filter: (column, operator, value) => {
+        assert.equal(column, 'basic_tasks')
+        assert.equal(operator, 'cs')
+        assert.equal(typeof value, 'string', 'JSONB containment must use serialized JSON')
+        q.testId = JSON.parse(value)[0].testly.id
+        jsonFilters.push({ column, operator, value })
+        return api
+      },
       update: p => { q.op = 'update'; q.payload = p; return api },
       insert: p => { q.op = 'insert'; q.payload = p; return api },
       then: (ok, bad) => {
@@ -79,14 +88,14 @@ function fakeDb(progress, standalone = []) {
         else if (name === 'lessons') out.data = [{ short_id: 'c-37', course_id: 'c', homework: { hwTasks: tasks } }]
         else if (name === 'courses') out.data = [{ id: 'c', short_id: 'c', status: 'published', student_ids: [], group_ids: ['g1'] }]
         else if (name === 'lesson_progress') out.data = progress
-        else if (name === 'homework') out.data = standalone
+        else if (name === 'homework') out.data = standalone.filter(hw => !q.testId || hw.basic_tasks.some(task => task.testly?.id === q.testId))
         else if (name === 'groups') out.data = [{ id: 'g2', subject: 'Химия' }]
         return Promise.resolve(out).then(ok, bad)
       },
     }
     return api
   }
-  return { db: { from: table }, writes }
+  return { db: { from: table }, writes, jsonFilters }
 }
 let f = fakeDb({ id: 'p', status: 'current', attachments: null, updated_at: 't0' })
 await ensureTestlySnapshots(f.db, [personal, grouped], 'kw', 'iskra:u', done)
@@ -113,6 +122,7 @@ console.log('PASS: server snapshot fills an empty row, inserts a missing one, ne
 const personalHw = [{ id: 'h1', group_id: 'g2', status: 'active', basic_tasks: tasks }]
 f = fakeDb(null, personalHw)
 await ensureTestlySnapshots(f.db, [personal], 'kw', 'iskra:u', done)
+assert.ok(f.jsonFilters.some(filter => JSON.parse(filter.value)[0].testly.id === 'kw'))
 assert.equal(f.writes.length, 1)
 assert.equal(f.writes[0].op, 'insert')
 assert.equal(f.writes[0].payload.student_id, 'personal')

@@ -1,21 +1,10 @@
-import { Capacitor, registerPlugin } from '@capacitor/core'
-import { APP_ICONS, useAppIcon } from './appIcon'
+import { Capacitor } from '@capacitor/core'
+import { AppIcon, APP_ICONS, useAppIcon } from './appIcon'
 import { useLang } from './i18n'
 import { useTheme } from '../store/themeStore'
 
 type Setting = 'theme' | 'language' | 'icon'
 type Option = { id: string; title: string; native?: string | null; preview?: string }
-
-const plugin = registerPlugin<{
-  showMoreSetting(options: {
-    setting: Setting
-    title: string
-    errorTitle: string
-    dark: boolean
-    selected: string
-    options: Option[]
-  }): Promise<{ selected?: string }>
-}>('AppIcon')
 
 export const nativeMoreEnabled = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios'
   && import.meta.env.VITE_IOS_NATIVE_MORE !== 'off'
@@ -30,7 +19,7 @@ export async function openNativeMoreSetting(setting: Setting, t: (text: string) 
       ? [{ id: 'ru', title: 'Русский' }, { id: 'en', title: 'English' }]
       : APP_ICONS.map(icon => ({ ...icon, title: t(icon.title) }))
   try {
-    const { selected } = await plugin.showMoreSetting({
+    const { selected } = await AppIcon.showMoreSetting({
       setting,
       title: t(setting === 'theme' ? 'Тема оформления' : setting === 'language' ? 'Язык' : 'Иконка приложения'),
       errorTitle: t('Не получилось сменить иконку'),
