@@ -448,10 +448,16 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
                     const hint = document.createElement('span')
                     hint.className = 'kx-inline-hint'
                     hint.textContent = t('или нажмите /')
-                    row.append(button, hint)
+                    // Stable hit area: the lifted square must not leave its own hover target.
+                    const anchor = document.createElement('span')
+                    anchor.className = 'kx-inline-anchor'
+                    anchor.append(button)
+                    row.append(anchor, hint)
                     let timer: ReturnType<typeof setTimeout> | undefined
+                    let hoverTimer: ReturnType<typeof setTimeout> | undefined
                     let held = false
-                    const cancel = () => { clearTimeout(timer); timer = undefined }
+                    const cancelHover = () => { clearTimeout(hoverTimer); hoverTimer = undefined }
+                    const cancel = () => { clearTimeout(timer); timer = undefined; cancelHover() }
                     const open = () => {
                       cancel()
                       if (!button.isConnected) return
@@ -461,13 +467,19 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
                       menuTrigger.current = button
                       setMenu({ left: r.left, top: r.bottom + 6, origin: { left: r.left, top: r.top, width: r.width, height: r.height } })
                     }
+                    anchor.addEventListener('pointerenter', event => {
+                      if (event.pointerType !== 'mouse' || event.buttons !== 0) return
+                      cancelHover()
+                      hoverTimer = setTimeout(open, 500)
+                    })
+                    anchor.addEventListener('pointerleave', cancel)
                     button.addEventListener('mousedown', event => event.preventDefault())
                     button.addEventListener('pointerdown', event => {
                       if (event.button !== 0) return
                       cancel(); held = false
                       timer = setTimeout(() => { held = true; open() }, 1200)
                     })
-                    for (const event of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(event, cancel)
+                    for (const event of ['pointerup', 'pointercancel']) button.addEventListener(event, cancel)
                     window.addEventListener('blur', cancel)
                     button.addEventListener('click', event => {
                       event.preventDefault()

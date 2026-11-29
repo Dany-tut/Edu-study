@@ -191,20 +191,20 @@ button.kx-tile { cursor: pointer; }
   background: var(--color-bg-2); color: var(--color-text-3);
   font: 20px/1 system-ui; cursor: pointer; user-select: none;
 }
-.kx-inline-add:hover { background: var(--color-purple-soft); color: var(--color-purple-text); }
 .kx-inline-add:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* PC insertion controls are decorations; neither label nor icon enters the lesson. */
+.kx-inline-anchor { display: inline-grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; }
 .kx-inline-insert { display: inline-flex; align-items: center; gap: 12px; vertical-align: middle; user-select: none; }
 .kx-inline-icon { display: flex; }
 .kx-inline-add svg { display: block; }
-.kx-inline-add { transition: transform 220ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms, background 180ms, color 180ms; transform-origin: center; }
+.kx-inline-add { transition: transform 220ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms; transform-origin: 50% 50%; --loop-detail: currentColor; }
 .kx-inline-hint { color: var(--color-text-3); font-size: 13px; line-height: 1.4; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
-  .kx-inline-add:hover { transform: translateY(-4px) scale(1.12); box-shadow: 0 8px 16px rgba(0,0,0,.18); }
+  .kx-inline-anchor:hover .kx-inline-add { transform: translateY(-10px) scale(1.4); box-shadow: 0 12px 22px rgba(0,0,0,.22); }
 }
-.kx-inline-add:focus-visible { transform: translateY(-4px) scale(1.12); }
+.kx-inline-add:focus-visible { transform: translateY(-10px) scale(1.4); }
 @media (prefers-reduced-motion: reduce) {
   .kx-inline-add { transition: none; }
-  .kx-inline-add:is(:hover, :focus-visible) { transform: none; }
+  .kx-inline-anchor:hover .kx-inline-add, .kx-inline-add:focus-visible { transform: none; }
 }
