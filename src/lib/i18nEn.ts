@@ -13,7 +13,6 @@ export const EN: Record<string, string> = {
   'Оглавление домашки': 'Homework contents',
   'Задания и прогресс': 'Tasks and progress',
   'Номера заданий': 'Task numbers',
-  'Есть ответ': 'Answered',
   'Прогресс домашней работы': 'Homework progress',
 
   "Оглавление": "Table of contents",
