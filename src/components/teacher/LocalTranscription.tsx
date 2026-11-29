@@ -666,7 +666,7 @@ function TranscriptionActionState(props: ActionProps) {
         <span className="transcript-saved" role="status"><Check size={15}/>Добавлено</span>}
       <button data-hover="layer" aria-label="Повторить обработку" title="Повторить обработку" disabled={saving} onClick={chapters.generate}><RotateCcw size={16}/></button>
       {draft && <MontageAction label="Открыть разбор" draft={draft} change={change} corrected={corrected} disabled={saving} file={props.file ?? props.localFile} token={connected ? localStorage.getItem(tokenKey(props.owner)) || undefined : undefined} trend={props.trend} recap={props.recap} recapSignal={props.recapSignal} />}
-      <button data-hover="layer" aria-label="Посмотреть как ученик" title="Посмотреть как ученик" onClick={() => setView('preview')}><Eye size={16}/></button>
+      <button data-hover="layer" aria-label="Посмотреть как ученик" title="Посмотреть как ученик" onClick={() => { setView('preview'); setSheetOpen(true) }}><Eye size={16}/></button>
     </div>
   </>
   if (!props.source && !props.file) return <section className="transcription-inline">
