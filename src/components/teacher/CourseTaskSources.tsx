@@ -43,13 +43,16 @@ export default function CourseTaskSources({ courseSubject, courseLessonIds = NO_
   ]
   const active = entries.find(entry => entry.key === source)
   return <>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
     {entries.map(entry => <button key={entry.key} type="button" data-hover="layer" aria-haspopup="dialog"
       onClick={() => setSource(entry.key)} style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
-        minHeight: 44, padding: '10px 12px', borderRadius: 13,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', minWidth: 0,
+        gridColumn: entry.key === 'fipi' ? '1 / -1' : undefined,
+        minHeight: 44, padding: '10px 8px', borderRadius: 13,
         border: '1.5px dashed var(--color-border)', background: 'transparent',
         color: 'var(--color-text-2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700,
-      }}>{entry.icon}<span>{entry.label}</span></button>)}
+      }}><span style={{ display: 'flex', flexShrink: 0 }}>{entry.icon}</span><FadeText>{entry.label}</FadeText></button>)}
+    </div>
     <AnimatePresence>
       {source && <Modal key={source} title={active?.label} icon={active?.icon} onClose={close} width={680}
         cardStyle={source === 'fipi' ? { height: 'min(720px, 85dvh)' } : undefined}
