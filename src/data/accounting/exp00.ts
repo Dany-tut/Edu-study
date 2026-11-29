@@ -7,9 +7,11 @@ import { accFlow, accTable } from './accFigures'
 import type { AccLesson, AccModule } from './types'
 import type { HomeworkQuizQuestion } from '../lessonContent'
 
-/** Открытый вопрос без эталона: ответ уходит преподавателю (как «Развёрнутый ответ»). */
+/** Открытый вопрос без эталона: ответ уходит преподавателю (как «Развёрнутый ответ»).
+ *  Ответ можно надиктовать (VoiceDictation); запись остаётся преподавателю. */
 const open = (id: string, prompt: string, explanation: string): HomeworkQuizQuestion => ({
   id, prompt, type: 'extended', options: [], correctOptionId: '', explanation,
+  voiceInput: true, voiceKeep: true,
 })
 
 // Урок-знакомство: курс узнаёт, как устроена работа ученика, ДО уроков.
