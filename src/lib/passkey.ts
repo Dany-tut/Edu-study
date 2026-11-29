@@ -1,6 +1,8 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabase'
+import { PLATFORM } from './platform'
 
 /**
  * Вход по ключу доступа (passkey, Supabase Auth). Ключ привязан к домену
@@ -8,13 +10,13 @@ import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabase'
  * с одного домена НЕ работает на другом — сменится домен, пользователи
  * пересоздадут ключ в «Способах входа».
  *
- * Переезд app на iskra-study.ru (docs/infra/domain-migration.md): кнопку ключа
- * показываем на ОБОИХ доменах из PASSKEY_HOSTS, чтобы при переключении RP ID в
- * Supabase не требовался второй деплой. Реально сработает только тот домен, что
- * сейчас выставлен RP ID в дашборде; на другом — вход по паролю/коду (он всегда
- * основной на переходе). Мост для старых ключей — Related Origin Requests
- * (public/.well-known/webauthn, отдаётся с домена RP ID), но поддержка браузеров
- * неполная, поэтому на него НЕ закладываемся.
+ * Переезд app на iskra-study.ru (docs/infra/domain-migration.md) завершён:
+ * RP ID в Supabase — iskra-study.ru (проверено 29.11.2026). Ключи, созданные
+ * на edu-study-app.vercel.app, больше не работают; там кнопку входа ключом не
+ * показываем, а в «Способах входа» ведём на iskra-study.ru.
+ *
+ * Вход ключом засчитывается как пройденная двухфакторная защита (amr passkey):
+ * src/lib/mfa.ts, public.mfa_ok(), supabase/functions/_shared/mfa.ts.
  *
  * В браузере системное окно открывает сам supabase-js (navigator.credentials).
  * В приложении iOS страница живёт на capacitor://localhost, где WebAuthn не
@@ -22,7 +24,10 @@ import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabase'
  * (ios/App/App/PasskeyPlugin.swift), а запрос и проверку делает тот же
  * supabase-js двумя шагами — сессия остаётся в общем клиенте.
  */
-export const PASSKEY_HOSTS = ['edu-study-app.vercel.app', 'iskra-study.ru'] as const
+export const PASSKEY_HOSTS = ['iskra-study.ru'] as const
+/** Прежний адрес: ключи с него не работают, ведём на iskra-study.ru. */
+export const OLD_PASSKEY_HOST = 'edu-study-app.vercel.app'
+export const isOldPasskeyHost = () => typeof window !== 'undefined' && window.location.hostname === OLD_PASSKEY_HOST
 /** Домен RP ID по умолчанию (совместимость; UI ориентируется на PASSKEY_HOSTS). */
 export const PASSKEY_HOST = PASSKEY_HOSTS[0]
 function isPasskeyHost(hostname: string): boolean {
@@ -79,17 +84,41 @@ export function isPasskeyCancel(error: unknown): boolean {
     || e.code === 'cancelled' || /NotAllowedError|cancel|abort|отмен/i.test(e.message ?? ''))
 }
 
-export async function signInWithPasskey() {
+/** Вход ключом. client — общий или временный клиент входа по почте (authActions). */
+export async function signInWithPasskey(client: SupabaseClient = supabase) {
   if (!native()) {
-    const { error } = await supabase.auth.signInWithPasskey()
+    const { error } = await client.auth.signInWithPasskey()
     if (error) throw error
     return
   }
-  const { data: start, error: startError } = await supabase.auth.passkey.startAuthentication()
+  const { data: start, error: startError } = await client.auth.passkey.startAuthentication()
   if (startError || !start) throw startError ?? new Error('Не удалось начать вход по ключу.')
   const { credential } = await nativePasskey.authenticate({ options: start.options })
-  const { error } = await supabase.auth.passkey.verifyAuthentication({ challengeId: start.challenge_id, credential: credential as never })
+  const { error } = await client.auth.passkey.verifyAuthentication({ challengeId: start.challenge_id, credential: credential as never })
   if (error) throw error
+}
+
+/**
+ * Чем человек подтверждает ключ на этом устройстве — для подписи кнопки.
+ * Точно знать нельзя (у айфона Face ID или Touch ID, у ПК — Touch ID Мака
+ * или Windows Hello), поэтому называем то, что бывает на этой платформе.
+ */
+export function passkeyUnlockLabel(): string {
+  if (PLATFORM === 'iphone' || PLATFORM === 'ipad') return 'Face ID или Touch ID'
+  if (PLATFORM === 'android') return 'отпечаток'
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
+  if (/Macintosh|Mac OS X/.test(ua)) return 'Touch ID'
+  if (/Windows/.test(ua)) return 'Windows Hello'
+  return 'ключ доступа'
+}
+
+/** Надпись кнопки подтверждения ключом. */
+export function passkeyConfirmLabel(): string {
+  const unlock = passkeyUnlockLabel()
+  if (unlock === 'отпечаток') return 'Войти по отпечатку'
+  if (unlock === 'ключ доступа') return 'Войти ключом доступа'
+  if (unlock === 'Windows Hello') return 'Войти через Windows Hello'
+  return `Войти с ${unlock}`
 }
 
 export async function registerPasskey() {
@@ -107,8 +136,8 @@ export async function registerPasskey() {
 
 export type PasskeyItem = { id: string; name: string; createdAt: string }
 
-export async function listPasskeys(): Promise<PasskeyItem[]> {
-  const { data, error } = await supabase.auth.passkey.list()
+export async function listPasskeys(client: SupabaseClient = supabase): Promise<PasskeyItem[]> {
+  const { data, error } = await client.auth.passkey.list()
   if (error) throw error
   return (data ?? []).map(p => ({ id: p.id, name: p.friendly_name ?? '', createdAt: p.created_at }))
 }
@@ -125,7 +154,7 @@ export function passkeyErrorRu(error: unknown, fallback: string) {
   if (/credential_exists|already|InvalidStateError/i.test(text)) return 'Этот ключ уже добавлен.'
   if (/not.?found|no.?credential|unknown credential/i.test(text)) return 'Ключ не найден. Войдите по почте и создайте ключ в «Способах входа».'
   if (/validating origin|origin.*(?:invalid|not allowed)|webauthn_verification_failed/i.test(text)) {
-    return 'Вход по ключу не настроен для iskra-study.ru. Войдите через Google или почту.'
+    return 'Ключи доступа работают только на iskra-study.ru. Откройте этот адрес или войдите через Google или почту.'
   }
   return fallback
 }

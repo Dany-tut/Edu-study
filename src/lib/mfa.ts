@@ -22,11 +22,28 @@ export async function readMfa(): Promise<MfaState> {
     supabase.auth.mfa.listFactors(),
   ])
   const factor = factors?.totp?.find(f => f.status === 'verified') ?? null
+  const passed = aal?.currentLevel === 'aal2' || passkeyMethod(aal?.currentAuthenticationMethods)
   return {
     factor,
     verified: aal?.currentLevel === 'aal2',
-    needsCode: aal?.currentLevel === 'aal1' && aal?.nextLevel === 'aal2',
+    needsCode: !passed && aal?.currentLevel === 'aal1' && aal?.nextLevel === 'aal2',
   }
+}
+
+/**
+ * Вход ключом доступа засчитывается как второй шаг: ключ сам двухфакторный
+ * (устройство + Face ID, Touch ID, отпечаток). Supabase даёт такому входу aal1
+ * с amr = passkey. То же правило — public.mfa_ok() и _shared/mfa.ts.
+ */
+function passkeyMethod(methods: ReadonlyArray<{ method?: string } | string> | null | undefined) {
+  return !!methods?.some(entry => (typeof entry === 'string' ? entry : entry?.method) === 'passkey')
+}
+
+/** Сторож экрана: нужен ли ещё второй шаг (код или ключ). */
+export async function secondStepNeeded(client: SupabaseClient = supabase) {
+  const { data: aal } = await client.auth.mfa.getAuthenticatorAssuranceLevel()
+  if (!aal || aal.currentLevel !== 'aal1' || aal.nextLevel !== 'aal2') return false
+  return !passkeyMethod(aal.currentAuthenticationMethods)
 }
 
 export type MfaEnrollment = { factorId: string; qr: string; secret: string }
@@ -86,14 +103,20 @@ export async function recoverWithBackupCode(code: string, client: SupabaseClient
  * кодом (миграция mfa_enforce). Поэтому всё, что вход читает из базы —
  * профиль ученика, роль учителя, — идёт ПОСЛЕ кода. */
 
-function sessionAal(session: Session) {
-  try { return JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal as string | undefined }
-  catch { return undefined }
+function sessionClaims(session: Session): { aal?: string; amr?: Array<{ method?: string }> } {
+  try { return JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) }
+  catch { return {} }
 }
 
-/** У аккаунта есть подтверждённый фактор, а сессия ещё без кода. */
+/** Второй шаг пройден: код из приложения (aal2) или вход ключом доступа. */
+const sessionPassed = (session: Session) => {
+  const claims = sessionClaims(session)
+  return claims.aal === 'aal2' || (Array.isArray(claims.amr) && passkeyMethod(claims.amr))
+}
+
+/** У аккаунта есть подтверждённый фактор, а сессия ещё без второго шага. */
 export const sessionNeedsCode = (session: Session | null | undefined) =>
-  !!session && !!session.user.factors?.some(f => f.status === 'verified') && sessionAal(session) !== 'aal2'
+  !!session && !!session.user.factors?.some(f => f.status === 'verified') && !sessionPassed(session)
 
 export type LoginCodeRequest = { client: SupabaseClient; resolve: () => void; reject: (error: unknown) => void }
 let loginRequest: LoginCodeRequest | null = null
@@ -160,6 +183,7 @@ export function mfaErrorRu(error: unknown) {
   const e = error as { code?: string; message?: string }
   if (e?.code === 'mfa_verification_failed' || /invalid totp|verification failed/i.test(e?.message ?? '')) return 'Код не подошёл. Проверьте время на телефоне и введите новый код.'
   if (e?.code === 'mfa_challenge_expired') return 'Код устарел — введите новый из приложения.'
+  if (e?.code === 'insufficient_aal') return 'Чтобы изменить защиту, войдите с кодом из приложения.'
   if (e?.code === 'over_request_rate_limit') return 'Слишком много попыток. Подождите минуту.'
   if (e?.code === 'mfa_totp_enroll_not_enabled' || e?.code === 'mfa_totp_verify_not_enabled') return 'Двухфакторная защита пока недоступна. Обратитесь в поддержку.'
   return e?.message && /[А-Яа-я]/.test(e.message) ? e.message : 'Не получилось. Попробуйте ещё раз.'

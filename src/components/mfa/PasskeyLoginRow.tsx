@@ -2,7 +2,7 @@ import OpticalText from '../OpticalText'
 import { useCallback, useEffect, useState } from 'react'
 import { textFadeStyle } from '../../lib/textFades'
 import { useT } from '../../lib/i18n'
-import { deletePasskey, isPasskeyCancel, listPasskeys, passkeyErrorRu, registerPasskey, usePasskeyAvailable, type PasskeyItem } from '../../lib/passkey'
+import { deletePasskey, isOldPasskeyHost, isPasskeyCancel, listPasskeys, passkeyErrorRu, registerPasskey, usePasskeyAvailable, PASSKEY_HOSTS, type PasskeyItem } from '../../lib/passkey'
 import { supabase } from '../../lib/supabase'
 import { Alert } from '../Alert'
 import { confirmDialog } from '../ConfirmHost'
@@ -30,7 +30,7 @@ export default function PasskeyLoginRow() {
     return () => subscription.unsubscribe()
   }, [on, load])
 
-  if (!on) return null
+  if (!on) return isOldPasskeyHost() ? <OldHostRow /> : null
 
   const create = async () => {
     setBusy(true)
@@ -63,7 +63,7 @@ export default function PasskeyLoginRow() {
       <span style={{ display: 'grid', placeItems: 'center', color: has ? 'var(--color-green-text)' : 'var(--color-purple-text)' }}><KeyRound size={22} /></span>
       <div style={{ minWidth: 0, color: 'var(--color-text)', fontSize: 14 }}>
         <strong>{t('Ключ доступа')}</strong>
-        <div style={{ marginTop: 3, color: 'var(--color-muted)', fontSize: 12, lineHeight: 1.35 }}>{t('Вход без пароля — по Face ID или отпечатку')}</div>
+        <div style={{ marginTop: 3, color: 'var(--color-muted)', fontSize: 12, lineHeight: 1.35 }}>{t('Вход без пароля и без кода — по Face ID, Touch ID или отпечатку')}</div>
       </div>
       <button type="button" onClick={() => void create()} disabled={keys === null || busy}
         style={{ ...pill, background: 'var(--color-purple-soft)', color: 'var(--color-purple-text)', cursor: 'pointer', opacity: keys === null || busy ? 0.55 : 1 }}>
@@ -82,6 +82,23 @@ export default function PasskeyLoginRow() {
       </button>
     </div>)}
     {error && <div style={{ marginBottom: 12 }}><Alert tone="danger" text={t(error)} /></div>}
+  </div>
+}
+
+/** Прежний адрес: ключи там не работают — ведём на iskra-study.ru, на тот же экран. */
+function OldHostRow() {
+  const t = useT()
+  const href = `https://${PASSKEY_HOSTS[0]}/${window.location.hash}`
+  return <div style={{ borderTop: '1px solid var(--color-border-soft)', display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, minHeight: 76, padding: '12px 0' }}>
+    <span style={{ display: 'grid', placeItems: 'center', color: 'var(--color-purple-text)' }}><KeyRound size={22} /></span>
+    <div style={{ minWidth: 0, color: 'var(--color-text)', fontSize: 14 }}>
+      <strong>{t('Ключ доступа')}</strong>
+      <div style={{ marginTop: 3, color: 'var(--color-muted)', fontSize: 12, lineHeight: 1.35 }}>{t('Ключи работают на новом адресе — iskra-study.ru')}</div>
+    </div>
+    <a href={href} data-hover="layer"
+      style={{ ...pill, display: 'grid', placeItems: 'center', background: 'var(--color-purple-soft)', color: 'var(--color-purple-text)', textDecoration: 'none' }}>
+      <OpticalText as="iskra-button-label">{t('Открыть')}</OpticalText>
+    </a>
   </div>
 }
 

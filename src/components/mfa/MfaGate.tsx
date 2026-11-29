@@ -7,11 +7,13 @@ import { useT } from '../../lib/i18n'
 import { lockNativeMfaScroll } from '../../lib/nativeGlass'
 import { IS_APP, PLATFORM } from '../../lib/platform'
 import './mfaKeyboard.css'
-import { currentLoginCodeRequest, mfaErrorRu, recoverWithBackupCode, subscribeLoginCodeRequest, verifyCode } from '../../lib/mfa'
+import { currentLoginCodeRequest, mfaErrorRu, recoverWithBackupCode, secondStepNeeded, subscribeLoginCodeRequest, verifyCode } from '../../lib/mfa'
+import { isPasskeyCancel, listPasskeys, passkeyConfirmLabel, passkeyErrorRu, signInWithPasskey, usePasskeyAvailable } from '../../lib/passkey'
+import { KeyRound } from '../icons/appIcons'
 import { Alert } from '../Alert'
 import AuthHero from '../AuthHero'
 import ScrollFade from '../ScrollFade'
-import { CodeCells, CodeSubmitButton, linkButton, primaryButton } from './MfaParts'
+import { CodeCells, CodeSubmitButton, IconButton, linkButton, primaryButton } from './MfaParts'
 
 type GateState = 'checking' | 'open' | 'code'
 
@@ -19,6 +21,8 @@ type GateState = 'checking' | 'open' | 'code'
  * Сторож двухфакторной защиты — над всем приложением.
  * После любого входа (почта, Google, Apple), если у аккаунта есть фактор, а вход
  * ещё на уровне aal1, вместо кабинета — экран «Код подтверждения».
+ * Вход ключом доступа (amr passkey) уже считается вторым шагом; на экране кода
+ * ключом можно подтвердить и вход через Google/почту.
  * Включать защиту или нет — решает сам человек в «Способах входа».
  */
 export default function MfaGate({ children }: { children: ReactNode }) {
@@ -27,8 +31,7 @@ export default function MfaGate({ children }: { children: ReactNode }) {
   const check = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session || session.user.is_anonymous) { setState('open'); return }
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-    setState(aal?.currentLevel === 'aal1' && aal.nextLevel === 'aal2' ? 'code' : 'open')
+    setState(await secondStepNeeded() ? 'code' : 'open')
   }, [])
 
   useEffect(() => {
@@ -153,6 +156,8 @@ export function MfaChallengeScreen({ onPassed, client = supabase, onCancel }: { 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [factorId, setFactorId] = useState<string | null>(null)
+  const passkeyOn = usePasskeyAvailable()
+  const [hasPasskey, setHasPasskey] = useState(false)
 
   useEffect(() => {
     void client.auth.mfa.listFactors().then(({ data, error }) => {
@@ -160,6 +165,42 @@ export function MfaChallengeScreen({ onPassed, client = supabase, onCancel }: { 
       setFactorId(data?.totp?.[0]?.id ?? null)
     })
   }, [client])
+
+  // Кнопка ключа — только если у аккаунта есть ключ (список не прочитался —
+  // покажем: системное окно само скажет, что ключа нет).
+  useEffect(() => {
+    if (!passkeyOn) return
+    let alive = true
+    void listPasskeys(client).then(list => { if (alive) setHasPasskey(list.length > 0) }, () => { if (alive) setHasPasskey(true) })
+    return () => { alive = false }
+  }, [client, passkeyOn])
+
+  /**
+   * Подтверждение ключом: вход ключом в тот же клиент. Новая сессия (amr
+   * passkey) уже считается прошедшей защиту. Ключ обязан быть от этого же
+   * аккаунта — иначе возвращаем прежнюю сессию (временный клиент) или выходим.
+   */
+  const confirmWithPasskey = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    const { data: { session: before } } = await client.auth.getSession()
+    try {
+      try { await signInWithPasskey(client) }
+      catch (e) {
+        if (!isPasskeyCancel(e)) setError(passkeyErrorRu(e, 'Не получилось войти по ключу. Введите код из приложения.'))
+        return
+      }
+      const { data: { session: after } } = await client.auth.getSession()
+      if (!after || !before || after.user.id !== before.user.id) {
+        if (client === supabase) { await signOut(); return }
+        if (before) await client.auth.setSession({ access_token: before.access_token, refresh_token: before.refresh_token }).catch(() => {})
+        setError('Этот ключ от другого аккаунта. Подтвердите вход кодом из приложения.')
+        return
+      }
+      onPassed()
+    } finally { setBusy(false) }
+  }
 
   const submit = async (value = code) => {
     if (busy || value.length !== 6 || !factorId) return
@@ -200,6 +241,10 @@ export function MfaChallengeScreen({ onPassed, client = supabase, onCancel }: { 
         <CodeCells value={code} onChange={value => { setCode(value); setError('') }} onComplete={value => void submit(value)} disabled={busy} invalid={!!error} label={t('Код из приложения')} />
         {error && <Alert tone="danger" text={t(error)} />}
         <CodeSubmitButton code={code} busy={busy} ready={!!factorId} onPaste={value => { setCode(value); setError(''); void submit(value) }} />
+        {hasPasskey && <IconButton icon={<KeyRound size={18} />} disabled={busy} onClick={() => void confirmWithPasskey()}
+          style={{ width: '100%', minHeight: 48, fontSize: 15 }}>
+          <OpticalText as="iskra-button-label">{t(passkeyConfirmLabel())}</OpticalText>
+        </IconButton>}
         <button data-hover="layer" type="button" onClick={() => { setBackup(true); setError('') }} style={linkButton}><OpticalText as="iskra-button-label">{t('Использовать запасной код')}</OpticalText></button>
       </form>}
     <button data-hover="layer" type="button" onClick={() => { if (onCancel) onCancel(); else void signOut() }} style={{ ...linkButton, width: '100%', color: 'var(--color-muted)' }}><OpticalText as="iskra-button-label">{t(onCancel ? 'Отмена' : 'Выйти')}</OpticalText></button>
