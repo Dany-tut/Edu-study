@@ -5952,7 +5952,7 @@ export function RightPanelLessons({
       style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
       onDragEnd={clearDrag}
     >
-      <div style={{ padding: RAIL_PAD, borderBottom: '1px solid var(--color-border-soft)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ padding: RAIL_PAD, borderBottom: `1px solid ${thumb.overflow && fade.top > 0 ? 'var(--color-border-soft)' : 'transparent'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text)' }}>{t('Уроки')}</span>
         <span style={{ fontSize: 11, color: 'var(--color-muted)' }}>{course.lessons.length} {t('шт.')}</span>
       </div>
@@ -6267,7 +6267,7 @@ export function RightPanelLessons({
         </div>
       </div>
 
-      <div data-lesson-rail-footer style={{ padding: RAIL_PAD, borderTop: '1px solid var(--color-border-soft)', flexShrink: 0 }}>
+      <div data-lesson-rail-footer style={{ padding: RAIL_PAD, borderTop: `1px solid ${thumb.overflow && fade.bottom > 0 ? 'var(--color-border-soft)' : 'transparent'}`, flexShrink: 0 }}>
         {addingModule ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: footerGap }}>
             <input
