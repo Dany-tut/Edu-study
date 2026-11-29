@@ -520,7 +520,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
                     anchor.addEventListener('pointerenter', event => {
                       if (event.pointerType !== 'mouse' || event.buttons !== 0) return
                       cancelHover()
-                      hoverTimer = setTimeout(open, 500)
+                      hoverTimer = setTimeout(open, 300)
                     })
                     anchor.addEventListener('pointerleave', cancel)
                     button.addEventListener('mousedown', event => event.preventDefault())
