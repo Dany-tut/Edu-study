@@ -380,6 +380,8 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   const onTheoryRef = useRef(onTheory); onTheoryRef.current = onTheory
   const [menu, setMenu] = useState<{ left: number; top: number; origin?: { left: number; top: number; width: number; height: number } } | null>(null)
   const menuTrigger = useRef<HTMLButtonElement | null>(null)
+  const suppressedHoverTrigger = useRef<HTMLButtonElement | null>(null)
+  const lastPointerPosition = useRef<{ x: number; y: number } | null>(null)
   const insertIcon = useRef<HTMLSpanElement | null>(null)
   const [linkDraft, setLinkDraft] = useState<string | null>(null)
   const desktop = PLATFORM === 'pc'
@@ -519,10 +521,15 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
                     }
                     anchor.addEventListener('pointerenter', event => {
                       if (event.pointerType !== 'mouse' || event.buttons !== 0) return
+                      lastPointerPosition.current = { x: event.clientX, y: event.clientY }
+                      if (suppressedHoverTrigger.current === button) return
                       cancelHover()
                       hoverTimer = setTimeout(open, 300)
                     })
-                    anchor.addEventListener('pointerleave', cancel)
+                    anchor.addEventListener('pointerleave', () => {
+                      cancel()
+                      if (suppressedHoverTrigger.current === button) suppressedHoverTrigger.current = null
+                    })
                     button.addEventListener('mousedown', event => event.preventDefault())
                     button.addEventListener('pointerdown', event => {
                       if (event.button !== 0) return
@@ -620,6 +627,22 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
     return () => document.removeEventListener('keydown', escape)
   }, [writingModes, props.writingFocus, props.onWritingFocusChange, structureOpen])
 
+  useEffect(() => {
+    const trackPointer = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return
+      lastPointerPosition.current = { x: event.clientX, y: event.clientY }
+      const suppressed = suppressedHoverTrigger.current
+      if (suppressed) {
+        const rect = suppressed.getBoundingClientRect()
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+          suppressedHoverTrigger.current = null
+        }
+      }
+    }
+    window.addEventListener('pointermove', trackPointer)
+    return () => window.removeEventListener('pointermove', trackPointer)
+  }, [])
+
   useLayoutEffect(() => {
     if (editor && revealAfterInsert.current && !welcome) {
       revealAfterInsert.current = false
@@ -681,6 +704,14 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   }), [props.figureSrc, props.isModel, props.renderModelThumb, props.removeFigure, props.replaceModel])
 
   function closeMenu() {
+    const trigger = menuTrigger.current
+    const pointer = lastPointerPosition.current
+    if (menu?.origin && trigger?.isConnected && pointer) {
+      const rect = trigger.getBoundingClientRect()
+      suppressedHoverTrigger.current = pointer.x >= rect.left && pointer.x <= rect.right && pointer.y >= rect.top && pointer.y <= rect.bottom ? trigger : null
+    } else {
+      suppressedHoverTrigger.current = null
+    }
     setMenu(null)
     if (menuTrigger.current?.isConnected) menuTrigger.current.focus()
     else editor?.commands.focus()

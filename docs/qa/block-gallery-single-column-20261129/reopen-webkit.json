@@ -1,0 +1,16 @@
+[
+  {
+    "engine": "webkit",
+    "theme": "light",
+    "stationaryClose": "stays closed 650ms",
+    "leaveReturn": "first hover opens at 300ms",
+    "status": "PASS"
+  },
+  {
+    "engine": "webkit",
+    "theme": "dark",
+    "stationaryClose": "stays closed 650ms",
+    "leaveReturn": "first hover opens at 300ms",
+    "status": "PASS"
+  }
+]

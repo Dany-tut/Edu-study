@@ -29,16 +29,16 @@ function groupOf(tpl: BlockTemplate): Group {
     : tpl.group === 'Текст' && !['h2', 'h3'].includes(tpl.id) ? 'Текст' : 'Структура'
 }
 
-// Geometry depends only on the opening anchor and viewport, never on filtered content.
-function menuPosition(anchor: { left: number; top: number }) {
-  const width = Math.min(740, window.innerWidth - 24)
-  const height = Math.min(660, window.innerHeight - 24)
-  const left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12))
-  const top = Math.max(12, Math.min(anchor.top, window.innerHeight - height - 12))
+// The gallery is a centered modal; its frame never shifts when filters change.
+function menuPosition(_anchor: { left: number; top: number }) {
+  const width = Math.min(740, window.innerWidth - 32)
+  const height = Math.min(660, window.innerHeight - 32)
+  const left = Math.round((window.innerWidth - width) / 2)
+  const top = Math.round((window.innerHeight - height) / 2)
   return { left, top, width, height }
 }
 
-/** PC popover; the existing mobile insert menu keeps its own layout. */
+/** PC modal gallery; the existing mobile insert menu keeps its own layout. */
 export default function BlockInsertMenu({ anchor, onPick, onClose }: {
   anchor: { left: number; top: number }
   onPick: (template: BlockTemplate) => void
@@ -77,6 +77,17 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
 
   function navigate(event: KeyboardEvent) {
     const items = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[data-block-option]') ?? [])
+    if (event.key === 'Tab') {
+      const focusable = Array.from(ref.current?.querySelectorAll<HTMLElement>('input:not(:disabled),button:not(:disabled),[tabindex]:not([tabindex="-1"])') ?? [])
+        .filter(element => element.getClientRects().length > 0 && !element.closest('[inert],[aria-hidden="true"]'))
+      const active = focusable.indexOf(document.activeElement as HTMLElement)
+      const next = active < 0 || (event.shiftKey ? active === 0 : active === focusable.length - 1)
+      if (next && focusable.length) {
+        event.preventDefault()
+        focusable[event.shiftKey ? focusable.length - 1 : 0].focus()
+      }
+      return
+    }
     const index = items.indexOf(document.activeElement as HTMLButtonElement)
     const grid = ref.current?.querySelector<HTMLElement>('.bim-options')
     const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 1
@@ -93,8 +104,10 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
     }
   }
 
-  return createPortal(<div ref={ref} className="bim" role="dialog" aria-label={t('Добавить блок')}
-    style={{ left: position.left, top: position.top, height: position.height, width: position.width, zIndex: Z.popover }} onKeyDown={navigate}>
+  return createPortal(<>
+    <div className="bim-backdrop" aria-hidden="true" style={{ zIndex: Z.modal }} />
+    <div ref={ref} className="bim" role="dialog" aria-modal="true" aria-label={t('Добавить блок')}
+    style={{ left: position.left, top: position.top, height: position.height, width: position.width, zIndex: Z.modal + 1 }} onKeyDown={navigate}>
     <div className="bim-heading"><strong>{t('Добавить блок')}</strong><button type="button" data-hover="layer" className="bim-close" aria-label={t('Закрыть')} onClick={onClose}><X size={16} /></button></div>
     <FloatField autoFocus label={t('Поиск блока')} value={query} onChange={setQuery} />
     <div className="bim-groups" role="group" aria-label={t('Группа блоков')}>
@@ -116,5 +129,6 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
       </div>
     </ScrollFade>
 
-  </div>, document.body)
+    </div>
+  </>, document.body)
 }

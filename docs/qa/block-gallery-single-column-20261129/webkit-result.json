@@ -1,0 +1,58 @@
+[
+  {
+    "name": "17 cards show real previews before hover; preview and text clicks pass original template exactly once",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 1440x900 light",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 1440x900 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 1280x720 light",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 1280x720 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 1024x700 light",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 1024x700 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 720x450 light",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 720x450 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 600x450 light",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 600x450 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 390x700 light",
+    "status": "PASS"
+  },
+  {
+    "name": "frame, keyboard, filters, fades 390x700 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "search Enter, outside pointer and close button preserve cancellation/selection semantics",
+    "status": "PASS"
+  }
+]
