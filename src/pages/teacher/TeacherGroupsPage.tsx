@@ -1,5 +1,6 @@
 import OpticalText from '../../components/OpticalText'
 import { hasStudentPaymentTracking, type RosterPaymentInfo } from '../../lib/rosterPayments'
+import { useRosterPanelLayout } from '../../lib/useRosterPanelLayout'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import StudentDetailsEditor from '../../components/teacher/StudentDetailsEditor'
 import { profileReadLifetime } from '../../lib/profileReadLifetime'
@@ -2563,6 +2564,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
   }, [searchExpanded])
   const [rosterFilter, setRosterFilter] = useState<RosterFilter>('all')
   const tableRef = useRef<HTMLDivElement>(null)
+  const panelLayout = useRosterPanelLayout(activeStudentId, tableRef, setSearchExpanded, studentPanelWidth + studentPanelGap - rosterInset)
 
   useEffect(() => {
     const visibleGroups = availableGroupIds ? groups.filter(g => !g.isIndividual && availableGroupIds.has(g.id)) : groups
@@ -2849,6 +2851,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
             <motion.div
               ref={tableRef}
               className="teacher-roster-card-wrap"
+              onAnimationComplete={panelLayout.finish}
               key="student-table"
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0, marginRight: activeStudentId ? studentPanelWidth + studentPanelGap - rosterInset : 0 }}
@@ -2857,7 +2860,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
             >
               <Card style={{ padding: 0, overflow: 'hidden' }}>
                 {/* Table header */}
-                <div className={'teacher-table-toolbar' + (isDesktop ? ' roster-responsive-toolbar' : '')} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div data-panel-compact={isDesktop && panelLayout.compact || undefined} className={'teacher-table-toolbar' + (isDesktop ? ' roster-responsive-toolbar' : '')} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {/* Single header row: name left, pills center, search right */}
                   <div className="group-roster-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 12, position: 'relative', flexWrap: 'wrap' }}>
                     {/* Фильтры учеников — та же сегмент-таблетка, что во вкладках

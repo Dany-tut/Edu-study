@@ -110,7 +110,18 @@
   gap: 10px;
   flex: none;
 }
-.roster-search-toggle { display: none; }
+.roster-search-toggle {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-text-3);
+  cursor: pointer;
+}
 
 .roster-add-student {
   display: inline-flex;
@@ -129,9 +140,11 @@
   cursor: pointer;
 }
 
-@container roster-toolbar (max-width: 1160px) {
+/* Switch before the full filter + scope + search row can wrap. */
+@container roster-toolbar (max-width: 1260px) {
   .roster-responsive-toolbar .group-roster-toolbar .js-scope {
-    flex: 1 1 244px;
+    flex: 1 1 0;
+    min-width: 0;
     flex-wrap: nowrap;
   }
 
@@ -147,18 +160,7 @@
 
   .roster-add-student span { display: none; }
 
-  .roster-search-toggle {
-    display: inline-grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border: 1px solid var(--color-border-soft);
-    border-radius: 10px;
-    background: var(--color-bg);
-    color: var(--color-text-3);
-    cursor: pointer;
-  }
+  .roster-search-toggle { display: inline-grid; }
   .roster-search-toggle[data-filtered],
   .roster-search-toggle[aria-expanded='true'] {
     color: var(--color-accent);
@@ -166,6 +168,26 @@
   }
   .roster-search-actions:not([data-search-expanded]) .teacher-table-search { display: none; }
 }
+
+/* The margin animates across the container breakpoint. Use the final compact
+   mode from the first opening frame and retain it through the closing frame. */
+.roster-responsive-toolbar[data-panel-compact] .group-roster-toolbar .js-scope {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.roster-responsive-toolbar[data-panel-compact] .js-scope :is(.js-scope-course, .js-scope-module) {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.roster-responsive-toolbar[data-panel-compact] .roster-add-student { width: 40px; padding: 0; }
+.roster-responsive-toolbar[data-panel-compact] .roster-add-student span { display: none; }
+.roster-responsive-toolbar[data-panel-compact] .roster-search-toggle { display: inline-grid; }
+.roster-responsive-toolbar[data-panel-compact] .roster-search-toggle:is([data-filtered], [aria-expanded='true']) {
+  color: var(--color-accent);
+  background: var(--color-purple-soft);
+}
+.roster-responsive-toolbar[data-panel-compact] .roster-search-actions:not([data-search-expanded]) .teacher-table-search { display: none; }
 
 .student-panel-close,
 .student-panel-full-card {
