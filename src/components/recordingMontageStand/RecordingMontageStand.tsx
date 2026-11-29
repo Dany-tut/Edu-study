@@ -34,7 +34,7 @@ export default function RecordingMontageStand() {
   const clips = useMemo(() => edit ? playerClips(edit) : undefined, [edit])
   if (!edit) return <div role="status" style={{ padding: 32 }}>Читаем длину записей…</div>
   return <div style={{ minHeight: '100vh', background: 'var(--color-bg)', padding: '24px 32px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 1120 }}>
-    <RecordingSteps step={step} onStep={setStep} edit={edit} chapters={0} onNext={() => setStep('review')} />
+    <RecordingSteps step={step} onStep={setStep} edit={edit} onNext={() => setStep('review')} />
     <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
       <div style={{ flex: 1, minWidth: 0, maxWidth: 640 }}>
         <LessonVideoPlayer ref={player} source={{ kind: 'file', url: edit.clips[0].url }} title="Стенд монтажа" initialWatch={watch} onPersist={() => {}}

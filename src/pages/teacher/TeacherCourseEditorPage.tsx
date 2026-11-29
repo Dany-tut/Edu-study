@@ -2195,7 +2195,7 @@ export function CenterRecording({
     return (
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '18px 16px 22px 16px' }}>
         {montageReady && !diskOnly && <RecordingSteps step={step} onStep={value => { setStep(value); setSel(null); setAsStudent(false) }} edit={edit}
-          chapters={(chapters?.codes ?? rail?.draft.timecodes ?? codes).length} onNext={() => { setStep('review'); setSel(null); setAsStudent(false) }} />}
+          onNext={() => { setStep('review'); setSel(null); setAsStudent(false) }} />}
         {diskOnly && linkRow}
         {diskOnly ? (
           // Диск, который не встраивается в iframe (Яндекс, Dropbox, OneDrive,

@@ -7,7 +7,7 @@
 // (lib/lessonEdit.ts). Полоса под плеером — шкала; справа — «Записи урока».
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AudioLines, ArrowRight, Check, Clapperboard, Eye, GripVertical, Link2, ListVideo, Play, Plus, Scissors, Undo2, Upload, Video, X } from '../icons/appIcons'
+import { AudioLines, ArrowRight, Check, Clapperboard, Eye, GripVertical, Link2, Play, Plus, Scissors, Undo2, Upload, Video, X } from '../icons/appIcons'
 import OpticalText from '../OpticalText'
 import { btn } from '../../lib/pillStyles'
 import { textFadeStyle } from '../../lib/textFades'
@@ -45,11 +45,11 @@ export function clipSource(url: string) {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' }
 }
 
-// ── Шаги вкладки «Запись»: Монтаж → Разбор → Главы ─────────────────────────
+// ── Шаги вкладки «Запись»: Монтаж → Разбор (главы — справа, в рейле) ───────
 export type RecordingStep = 'montage' | 'review'
-export function RecordingSteps({ step, onStep, edit, chapters, onNext }: {
+export function RecordingSteps({ step, onStep, edit, onNext }: {
   step: RecordingStep; onStep(step: RecordingStep): void
-  edit?: LessonEdit; chapters: number; onNext(): void
+  edit?: LessonEdit; onNext(): void
 }) {
   const total = edit ? editTotal(edit) : 0
   return <div className="rmc-steps" role="tablist" aria-label="Этапы записи">
@@ -61,10 +61,6 @@ export function RecordingSteps({ step, onStep, edit, chapters, onNext }: {
     <span className="rmc-step-line" aria-hidden />
     <button data-hover="layer" type="button" role="tab" aria-selected={step === 'review'} className={'rmc-step' + (step === 'review' ? ' is-on' : '')} onClick={() => onStep('review')}>
       <AudioLines size={15} /><OpticalText as="iskra-button-label">Разбор</OpticalText><small>текст, паузы, голоса</small>
-    </button>
-    <span className="rmc-step-line" aria-hidden />
-    <button data-hover="layer" type="button" role="tab" aria-selected={false} className="rmc-step" onClick={() => onStep('review')}>
-      <ListVideo size={15} /><OpticalText as="iskra-button-label">Главы</OpticalText>{chapters > 0 && <small>{chapters}</small>}
     </button>
     {step === 'montage' && <button data-hover="layer" type="button" className="rmc-next" onClick={onNext}>
       <ArrowRight size={14} /><OpticalText as="iskra-button-label">Дальше: разбор</OpticalText>
