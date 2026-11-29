@@ -16,7 +16,9 @@ export const testlyRef = (x: TestlyTest): TestlyRef => ({
   ...(useTestlyModule.getState().teacherId ? { owner: useTestlyModule.getState().teacherId } : {}),
 })
 
-export default function TestlyPicker({ onPick, addedIds, compact = false }: {
+export default function TestlyPicker({ onPick, addedIds, compact = false, query: externalQuery }: {
+  /** Search can live in the source button while this component renders its results. */
+  query?: string
   onPick: (test: TestlyTest) => void
   /** id тестов, уже стоящих в домашке, — у них «Добавлен» вместо «Добавить». */
   addedIds?: Set<string>
@@ -26,7 +28,8 @@ export default function TestlyPicker({ onPick, addedIds, compact = false }: {
   const t = useT()
   const [tests, setTests] = useState<TestlyTest[] | null>(null)
   const [error, setError] = useState('')
-  const [query, setQuery] = useState('')
+  const [localQuery, setQuery] = useState('')
+  const query = externalQuery ?? localQuery
 
   useEffect(() => {
     let alive = true
@@ -81,7 +84,7 @@ export default function TestlyPicker({ onPick, addedIds, compact = false }: {
   if (compact) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {search}
+        {externalQuery === undefined && search}
         {status ?? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 260, overflowY: 'auto' }}>
             {shown.map(x => {
@@ -110,7 +113,7 @@ export default function TestlyPicker({ onPick, addedIds, compact = false }: {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {search}
+      {externalQuery === undefined && search}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px', fontSize: 12, color: 'var(--color-text-3)' }}>
         {tests && <span>{tests.length} {t('в вашем Тестли')}</span>}
         <a data-hover="link" href={testlyNewUrl()} target="_blank" rel="noopener noreferrer" style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--color-accent)', fontWeight: 600, textDecoration: 'none' }}>

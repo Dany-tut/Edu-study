@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import Modal from '../Modal'
+import { PLATFORM } from '../../lib/platform'
+import { useScrollFades } from '../../lib/useScrollFades'
+import ScrollFade from '../ScrollFade'
 import FloatField from '../FloatField'
 import FadeText from '../FadeText'
-import { BookOpen, GraduationCap, Loader2, Plus } from '../icons/appIcons'
+import { BookOpen, GraduationCap, Loader2, Plus, X } from '../icons/appIcons'
 import { TestlyTile } from '../TestlyMark'
 import { useT } from '../../lib/i18n'
 import { getSubject } from '../../lib/subjects'
@@ -18,7 +21,7 @@ import FipiPicker from './FipiPicker'
 type Source = 'trainer' | 'testly' | 'fipi'
 const NO_LESSONS: string[] = []
 
-/** Three independent sources. Opening a picker never expands the palette rail. */
+/** Independent sources; PC search expands inside the selected source control. */
 export default function CourseTaskSources({ courseSubject, courseLessonIds = NO_LESSONS, addedTestlyIds,
   onPickTask, onPickTestly, onPickExam,
 }: {
@@ -31,30 +34,70 @@ export default function CourseTaskSources({ courseSubject, courseLessonIds = NO_
 }) {
   const t = useT()
   const [source, setSource] = useState<Source | null>(null)
+  const [queries, setQueries] = useState({ trainer: '', testly: '' })
+  const host = useRef<HTMLDivElement>(null)
+  const focusAfterClose = useRef<Source | null>(null)
+  useLayoutEffect(() => {
+    if (source || !focusAfterClose.current) return
+    host.current?.querySelector<HTMLButtonElement>(`[data-source="${focusAfterClose.current}"]`)?.focus()
+    focusAfterClose.current = null
+  }, [source])
+  const inline = PLATFORM === 'pc'
+  useScrollFades(host, inline)
   const connected = useTestlyModule(s => s.connected)
   const moduleLoaded = useTestlyModule(s => s.loaded)
   const loadModule = useTestlyModule(s => s.load)
   useEffect(() => { void loadModule() }, [loadModule])
-  const close = () => setSource(null)
+  const close = () => {
+    focusAfterClose.current = source
+    setSource(null)
+  }
   const entries = [
     { key: 'trainer' as const, label: t('Тренажёр'), icon: <BookOpen size={16} /> },
     { key: 'testly' as const, label: t('Тестли'), icon: <TestlyTile size={16} tone="brand" /> },
     { key: 'fipi' as const, label: t('ЕГЭ / ОГЭ · ФИПИ'), icon: <GraduationCap size={16} /> },
   ]
   const active = entries.find(entry => entry.key === source)
-  return <>
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-    {entries.map(entry => <button key={entry.key} type="button" data-hover="layer" aria-haspopup="dialog"
-      onClick={() => setSource(entry.key)} style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', minWidth: 0,
-        gridColumn: entry.key === 'fipi' ? '1 / -1' : undefined,
-        minHeight: 44, padding: '10px 8px', borderRadius: 13,
-        border: '1.5px dashed var(--color-border)', background: 'transparent',
-        color: 'var(--color-text-2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700,
-      }}><span style={{ display: 'flex', flexShrink: 0 }}>{entry.icon}</span><FadeText>{entry.label}</FadeText></button>)}
-    </div>
+  const sourceButton = (entry: typeof entries[number], collapsed = false) => <button key={entry.key} type="button" data-hover="layer"
+    data-source={entry.key} aria-label={entry.label} title={collapsed ? entry.label : undefined}
+    aria-expanded={source === entry.key} aria-haspopup={inline && entry.key !== 'fipi' ? undefined : 'dialog'}
+    onClick={() => setSource(entry.key)} style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 0,
+      flex: collapsed ? '0 0 44px' : '1 1 0', width: collapsed ? 44 : '100%',
+      minHeight: 44, padding: collapsed ? 0 : '10px 8px', borderRadius: 13,
+      border: '1.5px dashed var(--color-border)', background: 'transparent',
+      color: 'var(--color-text-2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700,
+    }}><span style={{ display: 'flex', flexShrink: 0 }}>{entry.icon}</span>{!collapsed && <FadeText>{entry.label}</FadeText>}</button>
+  const inlineSource = inline && (source === 'trainer' || source === 'testly') ? source : null
+  return <div ref={host} onKeyDown={event => {
+    if (inlineSource && event.key === 'Escape') { event.stopPropagation(); close() }
+  }} style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+    {inline ? <>
+      <div aria-label={t('Источник задания')} style={{ display: 'flex', gap: 8, minWidth: 0 }}>
+        {entries.slice(0, 2).map(entry => inlineSource === entry.key ? <div key={entry.key}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 0', minWidth: 0, minHeight: 44,
+            padding: '0 8px', borderRadius: 13, border: '1.5px solid var(--color-accent)', background: 'var(--color-bg-input)', color: 'var(--color-text-2)' }}>
+          <span style={{ display: 'flex', flexShrink: 0 }}>{entry.icon}</span>
+          <input autoFocus aria-label={entry.key === 'trainer' ? t('Поиск задания…') : t('Найти тест в Тестли')}
+            placeholder={t('Поиск…')} value={queries[inlineSource]}
+            onChange={event => setQueries(current => ({ ...current, [inlineSource]: event.target.value }))}
+            style={{ width: '100%', minWidth: 0, padding: 0, border: 0, outline: 0, background: 'transparent', color: 'var(--color-text)', font: 'inherit', fontSize: 12 }} />
+          <button type="button" data-hover="layer" aria-label={t('Закрыть поиск')} onClick={close}
+            style={{ display: 'grid', placeItems: 'center', flexShrink: 0, width: 24, height: 32, padding: 0, border: 0, borderRadius: 8,
+              background: 'transparent', color: 'var(--color-text-3)', cursor: 'pointer' }}><X size={14} /></button>
+        </div> : sourceButton(entry, !!inlineSource))}
+      </div>
+      {inlineSource === 'trainer' && <ScrollFade maxHeight={300}><TrainerTasks courseSubject={courseSubject} lessonIds={courseLessonIds}
+        query={queries.trainer} onPick={task => onPickTask(task)} /></ScrollFade>}
+      {inlineSource === 'testly' && (connected
+        ? <TestlyPicker compact query={queries.testly} addedIds={addedTestlyIds} onPick={test => onPickTestly(test)} />
+        : moduleLoaded ? <TestlyLockedButton /> : <Loader2 aria-label={t('Загрузка…')} size={20} />)}
+      {sourceButton(entries[2])}
+    </> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+      {entries.map(entry => <div key={entry.key} style={{ display: 'flex', gridColumn: entry.key === 'fipi' ? '1 / -1' : undefined }}>{sourceButton(entry)}</div>)}
+    </div>}
     <AnimatePresence>
-      {source && <Modal key={source} title={active?.label} icon={active?.icon} onClose={close} width={680}
+      {source && (!inline || source === 'fipi') && <Modal key={source} title={active?.label} icon={active?.icon} onClose={close} width={680}
         cardStyle={source === 'fipi' ? { height: 'min(720px, 85dvh)' } : undefined}
         bodyStyle={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         {source === 'trainer' && <TrainerTasks courseSubject={courseSubject} lessonIds={courseLessonIds}
@@ -66,11 +109,12 @@ export default function CourseTaskSources({ courseSubject, courseLessonIds = NO_
           onAdd={(subtype, line, catalog) => { onPickExam(subtype, line, catalog); close() }} />}
       </Modal>}
     </AnimatePresence>
-  </>
+  </div>
 }
 
 /** Same task bank and course sets as the student's BankTrainer; Testly is never read here. */
-function TrainerTasks({ courseSubject, lessonIds, onPick }: {
+function TrainerTasks({ courseSubject, lessonIds, onPick, query: externalQuery }: {
+  query?: string
   courseSubject?: string
   lessonIds: string[]
   onPick: (task: Task) => void
@@ -79,8 +123,10 @@ function TrainerTasks({ courseSubject, lessonIds, onPick }: {
   const tasks = useTaskBank(s => s.tasks)
   const load = useTaskBank(s => s.load)
   const loadCourseSet = useTaskBank(s => s.loadCourseSet)
-  const [query, setQuery] = useState('')
+  const [localQuery, setQuery] = useState('')
+  const query = externalQuery ?? localQuery
   const [visible, setVisible] = useState(40)
+  useEffect(() => setVisible(40), [query])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const subject = getSubject(courseSubject)?.id
@@ -108,7 +154,7 @@ function TrainerTasks({ courseSubject, lessonIds, onPick }: {
       && (!q || `${task.question} ${task.section} ${task.topic}`.toLocaleLowerCase().includes(q)))
   }, [tasks, subject, lessonIds, query])
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-    <FloatField label={t('Поиск задания…')} value={query} onChange={value => { setQuery(value); setVisible(40) }} />
+    {externalQuery === undefined && <FloatField label={t('Поиск задания…')} value={query} onChange={value => { setQuery(value); setVisible(40) }} />}
     {loading ? <div role="status"><Loader2 size={18} /> {t('Загрузка…')}</div>
       : error ? <div role="alert">{t('Не удалось загрузить задания')}</div>
       : shown.length === 0 ? <div style={{ padding: 16, color: 'var(--color-text-3)' }}>{t('Ничего не найдено')}</div>
