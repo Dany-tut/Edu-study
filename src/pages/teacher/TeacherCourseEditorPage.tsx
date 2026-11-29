@@ -2183,7 +2183,8 @@ export function CenterRecording({
         </>)}
       </div>
     )
-    const diskOnly = !!disk && source?.kind === 'iframe'
+    // Google Диск встраивается страницей /preview (kind 'iframe'), а не заглушкой.
+    const diskOnly = !!disk && source?.kind === 'iframe' && !isDriveLink(lesson.videoUrl)
     return (
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '18px 16px 22px 16px' }}>
         {montageReady && !diskOnly && <RecordingSteps step={step} onStep={value => { setStep(value); setSel(null); setAsStudent(false) }} edit={edit}
@@ -2192,7 +2193,7 @@ export function CenterRecording({
         {diskOnly ? (
           // Диск, который не встраивается в iframe (Яндекс, Dropbox, OneDrive,
           // Облако Mail.ru, MEGA): плеера и таймкодов нет — ученик открывает
-          // запись по ссылке. Google Диск сюда не попадает (kind 'gdrive').
+          // запись по ссылке. Google Диск сюда не попадает (isDriveLink).
           <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center', maxWidth: 380 }}>
               <div style={{ width: 56, height: 56, borderRadius: 16, background: 'var(--color-bg-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-3)' }}>
