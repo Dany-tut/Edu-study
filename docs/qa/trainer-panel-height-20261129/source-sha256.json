@@ -1,0 +1,7 @@
+{
+  "src/components/teacher/CourseTaskSources.tsx": "b6a13d22c191a932f1e02d153ce3dadde2e2c0a765ab39b9fbe5d776dd0689f7",
+  "src/components/teacher/TestlyPicker.tsx": "7135a1f7383adad810852606f8172ada76010959473db8076f014085411ffb26",
+  "src/pages/teacher/TeacherCourseEditorPage.tsx": "9d8df9e15f97c09a6bbc81f14747209b69aed16d9f62831c411c039b8fd3593d",
+  "qa/course-source-inline/stand.tsx": "6fba057cefa5b0fe6bf2f9e5aec121295205d318f612d8cd67fa5aea5d4e4d38",
+  "qa/course-source-inline/check.mjs": "e09a94bbcbb991215a295251984380882e37520b2d1bd48d8d3e3df6cb741f10"
+}

@@ -16,7 +16,7 @@ export const testlyRef = (x: TestlyTest): TestlyRef => ({
   ...(useTestlyModule.getState().teacherId ? { owner: useTestlyModule.getState().teacherId } : {}),
 })
 
-export default function TestlyPicker({ onPick, addedIds, compact = false, query: externalQuery }: {
+export default function TestlyPicker({ onPick, addedIds, compact = false, scrollWithin = true, query: externalQuery }: {
   /** Search can live in the source button while this component renders its results. */
   query?: string
   onPick: (test: TestlyTest) => void
@@ -24,6 +24,8 @@ export default function TestlyPicker({ onPick, addedIds, compact = false, query:
   addedIds?: Set<string>
   /** Узкая колонка (палитра урока, карточка задания): строки вместо карточек. */
   compact?: boolean
+  /** The enclosing source panel can own scrolling and its edge fades. */
+  scrollWithin?: boolean
 }) {
   const t = useT()
   const [tests, setTests] = useState<TestlyTest[] | null>(null)
@@ -86,7 +88,7 @@ export default function TestlyPicker({ onPick, addedIds, compact = false, query:
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {externalQuery === undefined && search}
         {status ?? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 260, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: scrollWithin ? 260 : undefined, overflowY: scrollWithin ? 'auto' : undefined }}>
             {shown.map(x => {
               const added = addedIds?.has(x.id)
               return (

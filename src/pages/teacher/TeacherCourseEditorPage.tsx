@@ -4837,7 +4837,7 @@ function HwSlotSwitch({ lesson, onUpdate, hwTab, setHwTab, hardMode, onToggleHar
 
 // ─── LEFT: Homework meta + task-type picker ──────────────────────────────────
 
-function HomeworkLeftPanel({
+export function HomeworkLeftPanel({
   lesson, onUpdate, hwTab, setHwTab, isLanguage = false, courseSubject, courseLessonIds,
 }: {
   lesson: CELesson
@@ -4857,6 +4857,7 @@ function HomeworkLeftPanel({
 
   // Режим палитры: обычные типы или сложные (кнопка «★ Сложное» наверху).
   const [hardMode, setHardMode] = useState(false)
+  const [sourceExpanded, setSourceExpanded] = useState(false)
   const { ref: hwScrollRef, fade: hwFade, thumb: hwThumb, onScroll: onHwScroll } = useOverlayScroll()
   const basicCount = tasks.filter(t => !t.isHard).length
   const hardCount = tasks.filter(t => t.isHard).length
@@ -4889,12 +4890,13 @@ function HomeworkLeftPanel({
       // 100vh вылезали за неё и обрезали низ списка типов заданий.
       maxHeight: '100%', position: 'relative', overflow: 'hidden',
     }}>
-      <ScrollOverlays thumb={hwThumb} />
-      <div ref={hwScrollRef} onScroll={onHwScroll} className="no-scrollbar" style={{
+      {!sourceExpanded && <ScrollOverlays thumb={hwThumb} />}
+      <div inert={sourceExpanded} ref={hwScrollRef} onScroll={onHwScroll} className="no-scrollbar" style={{
         // overflowX hidden: с overflowY auto браузер делает auto и по X — любой
         // слишком широкий ряд (английские подписи) давал боковую прокрутку.
         flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain',
         padding: RAIL_PAD, display: 'flex', flexDirection: 'column', gap: 12,
+        visibility: sourceExpanded ? 'hidden' : undefined,
         ...fadeMask(hwFade),
       }}>
       <HwSlotSwitch lesson={lesson} onUpdate={onUpdate} hwTab={hwTab} setHwTab={setHwTab}
@@ -4950,10 +4952,12 @@ function HomeworkLeftPanel({
       )}
       </div>
       <div style={{
+        // Keep the hidden palette's viewport unchanged while the source is absolute.
+        minHeight: 2 * 44 + 8 + 2 * RAIL_PAD + 1,
         flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8,
-        padding: RAIL_PAD, borderTop: '1px solid var(--color-border-soft)',
+        padding: RAIL_PAD, borderTop: sourceExpanded ? '1px solid transparent' : '1px solid var(--color-border-soft)',
       }}>
-        <CourseTaskSources key={`${lesson.id}:${slot.tab}:${hardMode}`} courseSubject={courseSubject} courseLessonIds={courseLessonIds} addedTestlyIds={testlyIds}
+        <CourseTaskSources expandToRail onInlineOpenChange={setSourceExpanded} key={`${lesson.id}:${slot.tab}:${hardMode}`} courseSubject={courseSubject} courseLessonIds={courseLessonIds} addedTestlyIds={testlyIds}
           onPickTask={task => addFromBank(task, hardMode)}
           onPickTestly={test => onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, { ...makeHWTask('testly', hardMode), question: test.title, testly: testlyRef(test) }] }))}
           onPickExam={(subtype, line, catalog) => onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, { ...makeExamTaskDraft(subtype, line, catalog, uid()), isHard: hardMode }] }))}
