@@ -8,6 +8,7 @@ import { useT } from '../../lib/i18n'
 import { useAsyncTask } from '../../lib/useAsyncTask'
 import { decideOAuthConsent } from '../../lib/oauthConsent'
 import ScrollFade from '../../components/ScrollFade'
+import ClaudeMark from '../../components/icons/ClaudeMark'
 import Switch from '../../components/Switch'
 import { MCP_SCOPES, type McpScope, setMcpScopes } from '../../lib/mcpAccess'
 
@@ -40,6 +41,10 @@ export default function OAuthConsentPage() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   const [details, setDetails] = useState<ConsentDetails | null>(null)
   const [problem, setProblem] = useState('')
+  // Разделители у шапки и кнопок: появляются, когда за краем есть содержимое,
+  // и плавно гаснут, когда прокрутка у этого края закончилась.
+  const cardRef = useRef<HTMLElement | null>(null)
+  const [edges, setEdges] = useState({ top: false, bottom: false })
   // Права выбирает учитель; по умолчанию — чтение без фото и без записи.
   const [chosen, setChosen] = useState<Set<McpScope>>(() => new Set(MCP_SCOPES.filter(s => s.byDefault).map(s => s.id)))
 
@@ -87,6 +92,22 @@ export default function OAuthConsentPage() {
     return () => { alive = false; owner.current = null; listener.subscription.unsubscribe() }
   }, [authorizationId])
 
+  useEffect(() => {
+    const el = cardRef.current?.querySelector<HTMLElement>('.oauth-consent-scroll')
+    if (!el) return
+    const update = () => {
+      const top = el.scrollTop > 1
+      const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 1
+      setEdges(prev => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }))
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    if (el.firstElementChild) ro.observe(el.firstElementChild)
+    return () => { el.removeEventListener('scroll', update); ro.disconnect() }
+  }, [details, problem, signedIn])
+
   if (signedIn === false) return <TeacherLoginPage onLogin={() => window.location.reload()} />
 
   function decide(allow: boolean) {
@@ -122,10 +143,12 @@ export default function OAuthConsentPage() {
 
   return (
     <main style={appStyle}>
-      <section style={cardStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '22px 24px', flexShrink: 0 }}>
+      <section ref={cardRef} style={cardStyle}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: '22px 24px', flexShrink: 0 }}>
           <IskraMark size={40} />
           <div style={{ fontSize: 14, fontWeight: 700 }}>{t("Искра · подключение приложения")}</div>
+          {/* Разделитель виден, только пока над ним есть прокрученное содержимое. */}
+          <span aria-hidden style={{ ...edgeLine, bottom: 0, opacity: edges.top ? 1 : 0 }} />
         </div>
         <ScrollFade maxHeight="100%" style={{ minHeight: 0, flex: 1 }} scrollClassName="oauth-consent-scroll" scrollStyle={{ padding: '0 24px 16px' }}>
         {problem ? (
@@ -138,10 +161,11 @@ export default function OAuthConsentPage() {
         ) : (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 15, display: 'grid', placeItems: 'center', background: 'var(--color-purple-soft)', color: 'var(--color-purple-text)' }}><Sparkles size={22} /></div>
+              {(() => { const claude = /^(?:.+\.)?claude\.(?:ai|com)$/.test(redirectInfo(details.redirect_uri).host); return (
+                <div style={{ width: 44, height: 44, borderRadius: 15, display: 'grid', placeItems: 'center', background: claude ? 'var(--color-bg-3)' : 'var(--color-purple-soft)', color: 'var(--color-purple-text)' }}>{claude ? <ClaudeMark size={26} /> : <Sparkles size={22} />}</div>) })()}
               <div>
                 <div style={{ fontWeight: 750, fontSize: 18, overflowWrap: 'anywhere' }}>{details.client.name}</div>
-                <div style={{ marginTop: 2, fontSize: 12, color: 'var(--color-text-3)' }}>{t("Запрашивает доступ к Искре")} · {t("имя приложение сообщает само")}</div>
+                <div style={{ marginTop: 2, fontSize: 12, color: 'var(--color-text-3)' }}>{t("Запрашивает доступ к Искре")}</div>
               </div>
             </div>
             {(() => { const r = redirectInfo(details.redirect_uri); return (
@@ -173,7 +197,8 @@ export default function OAuthConsentPage() {
           </>
         )}
         </ScrollFade>
-        {(problem || (signedIn && details)) && <footer style={{ padding: '14px 24px 20px', flexShrink: 0, borderTop: '1px solid var(--color-border-medium)' }}>
+        {(problem || (signedIn && details)) && <footer style={{ position: 'relative', padding: '14px 24px 20px', flexShrink: 0 }}>
+          <span aria-hidden style={{ ...edgeLine, top: 0, opacity: edges.bottom ? 1 : 0 }} />
           {problem ? <>
             <button data-hover="layer" type="button" onClick={() => window.location.reload()} style={primaryButton}><OpticalText as="iskra-button-label">{t('Попробовать ещё раз')}</OpticalText></button>
             <button data-hover="layer" type="button" onClick={() => { window.location.href = '/#/teacher' }} style={{ ...primaryButton, marginTop: 6, background: 'var(--color-bg-3)', color: 'var(--color-text)' }}><OpticalText as="iskra-button-label">{t('Перейти в Искру')}</OpticalText></button>
@@ -185,6 +210,11 @@ export default function OAuthConsentPage() {
       </section>
     </main>
   )
+}
+
+const edgeLine: React.CSSProperties = {
+  position: 'absolute', left: 0, right: 0, height: 1, background: 'var(--color-border-medium)',
+  transition: 'opacity .2s ease', pointerEvents: 'none',
 }
 
 const primaryButton: React.CSSProperties = {

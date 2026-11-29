@@ -167,7 +167,6 @@ export const EN: Record<string, string> = {
   "отозван": "revoked",
   "ошибка": "error",
   "Выберите хотя бы одно право.": "Choose at least one permission.",
-  "имя приложение сообщает само": "name is self-reported by the app",
   "Доступ получит адрес": "Access goes to",
   "приложение на этом компьютере": "app on this computer",
   "Незнакомый адрес. Разрешайте, только если вы сами начали подключение в этом приложении, а не перешли по присланной ссылке.": "Unfamiliar address. Allow only if you started the connection in this app yourself, not from a link someone sent you.",
