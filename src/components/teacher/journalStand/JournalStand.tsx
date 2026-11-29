@@ -639,6 +639,16 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     console.debug('[journal-matrix] ' + JSON.stringify({ students: entries.length, columns: columns.length, cells: all.length, grades }))
   }, [entries, columns, withWork])
   const todayEdge = PLATFORM === 'pc' ? todayBoundary(columns.map(c => c.displayDate), today) : null
+  useLayoutEffect(() => {
+    const grid = frame.current?.querySelector<HTMLElement>('.js-grid-content')
+    const header = grid?.querySelector('thead')
+    if (todayEdge === null || !grid || !header) return
+    const measure = () => grid.style.setProperty('--js-today-header-height', `${header.getBoundingClientRect().height}px`)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [frame, todayEdge, window.start, window.end])
   const columnCount = columns.length
   const trackCount = Math.max(1, columnCount)
   // Reserve the source line across the roster when a work column mixes sources.

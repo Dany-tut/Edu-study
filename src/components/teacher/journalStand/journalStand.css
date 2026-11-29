@@ -656,7 +656,16 @@
 .js-grid-content[data-pc-matrix] .js-col-title { align-self:start; height:auto; min-width:0; line-height:18px; }
 .js-grid-content[data-pc-matrix] .js-col-meta { align-self:start; height:28px; align-content:start; justify-content:flex-start; gap:0 6px; }
 .js-grid-content[data-pc-matrix] .js-col-meta > time { flex-basis:100%; }
-.js-today-line { position:absolute; top:0; bottom:0; width:2px; background:var(--color-accent); opacity:.65; z-index:1; pointer-events:none; }
+.js-today-line { position:absolute; top:0; bottom:0; width:2px; background:color-mix(in srgb, var(--color-accent) 65%, transparent); z-index:1; pointer-events:none; }
+/* Glass covers only the body of the table and spills 8 px below it.
+   Header geometry comes from its actual height, including wrapped titles. */
+.js-today-line::after {
+  content: ''; position: absolute; top: var(--js-today-header-height, 100%); bottom: -8px;
+  left: -6px; width: 14px;
+  background: rgba(var(--glass-rgb), .18);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  pointer-events: none;
+}
 .js-grid-content[data-pc-matrix] thead th[data-today-edge]::before { content:''; position:absolute; top:0; bottom:0; width:2px; background:var(--color-accent); pointer-events:none; }
 .js-grid-content[data-pc-matrix] thead th[data-today-edge=before]::before { left:-1px; }
 .js-grid-content[data-pc-matrix] thead th[data-today-edge=after]::before { right:0; }
