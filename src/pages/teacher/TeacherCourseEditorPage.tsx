@@ -1,3 +1,4 @@
+import FloatField from '../../components/FloatField'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import CodeHomeworkPreview from '../../components/teacher/CodeHomeworkPreview'
 import OpticalText from '../../components/OpticalText'
@@ -4832,9 +4833,10 @@ function HwSlotSwitch({ lesson, onUpdate, hwTab, setHwTab, hardMode, onToggleHar
   )
 }
 
-// ─── Bank picker (collapsible «Из тренажёра» list) ───────────────────────────
+// ─── Bank picker (tasks and optional Testly results) ───────────────────────────
 
-function BankPicker({ onPick, hard, open: openProp, onToggle, courseSubject }: {
+function BankPicker({ onPick, hard, open: openProp, onToggle, courseSubject, testly }: {
+  testly?: { connected: boolean; loaded: boolean; addedIds: Set<string>; onPick: (test: TestlyTest) => void }
   courseSubject?: string
   onPick: (bt: BankTask) => void
   hard?: boolean
@@ -4863,12 +4865,12 @@ function BankPicker({ onPick, hard, open: openProp, onToggle, courseSubject }: {
 
   return (
     <div>
-      <button data-hover="layer" onClick={() => setOpen(o => !o)} style={{
+      <button aria-expanded={open} data-hover="layer" onClick={() => setOpen(o => !o)} style={{
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
         padding: '10px 12px', borderRadius: 13, border: `1.5px dashed ${border}`,
         background: accentBg, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color: accent,
       }}>
-        <BookOpen size={14} /> <OpticalText as="iskra-button-label">{open ? t('Скрыть тренажёр') : t('Из тренажёра')}</OpticalText>
+        {testly ? <TestlyTile size={16} tone="brand" /> : <BookOpen size={14} />} <OpticalText as="iskra-button-label">{testly ? t('Тренажёр') : open ? t('Скрыть тренажёр') : t('Из тренажёра')}</OpticalText>
       </button>
       <AnimatePresence initial={false}>
         {open && (
@@ -4877,16 +4879,9 @@ function BankPicker({ onPick, hard, open: openProp, onToggle, courseSubject }: {
             transition={{ duration: 0.22 }} style={{ overflow: 'hidden' }}
           >
             <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ position: 'relative' }}>
-                <Search size={12} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-4)' }} />
-                <input
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  placeholder={t('Поиск задания…')}
-                  style={{ ...inputSt, fontSize: 12, padding: '6px 10px 6px 26px' }}
-                />
-              </div>
+              <FloatField label={testly ? t('Поиск заданий и тестов') : t('Поиск задания…')} value={search} onChange={setSearch} />
               <OverlayScrollArea style={{ maxHeight: 'min(240px, 26vh)' }} scrollStyle={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {testly && <div style={{ padding: '6px 10px', fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)' }}>{t('Задания')}</div>}
                 {filtered.slice(0, 80).map(bt => (
                   <button data-hover="layer"
                     key={bt.id}
@@ -4903,36 +4898,17 @@ function BankPicker({ onPick, hard, open: openProp, onToggle, courseSubject }: {
                     {bankTasks.length === 0 ? t('Банк пуст') : t('Ничего не найдено')}
                   </div>
                 )}
+                {testly && <>
+                  <div style={{ padding: '6px 10px', fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)' }}>{t('Тесты')}</div>
+                  {testly.connected
+                    ? <TestlyPicker compact embedded externalQuery={search} addedIds={testly.addedIds} onPick={testly.onPick} />
+                    : testly.loaded && <TestlyLockedButton />}
+                </>}
               </OverlayScrollArea>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
-  )
-}
-
-/** «Из Тестли» под «Из тренажёра»: та же пунктирная кнопка, список раскрывается под ней. */
-function TestlyButton({ onPick, addedIds, open: openProp, onToggle }: {
-  onPick: (x: TestlyTest) => void
-  addedIds: Set<string>
-  open?: boolean
-  onToggle?: () => void
-}) {
-  const t = useT()
-  const [openSelf, setOpenSelf] = useState(false)
-  const open = openProp ?? openSelf
-  const setOpen = onToggle ? () => onToggle() : setOpenSelf
-  return (
-    <div>
-      <button data-hover="layer" onClick={() => setOpen(o => !o)} style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
-        padding: '10px 12px', borderRadius: 13, border: '1.5px dashed var(--color-border)',
-        background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color: 'var(--color-text-2)',
-      }}>
-        <TestlyTile size={16} tone="brand" /> {open ? t('Скрыть Тестли') : t('Из Тестли')}
-      </button>
-      {open && <div style={{ marginTop: 6 }}><TestlyPicker compact addedIds={addedIds} onPick={onPick} /></div>}
     </div>
   )
 }
@@ -4959,8 +4935,8 @@ function HomeworkLeftPanel({
   // Режим палитры: обычные типы или сложные (кнопка «★ Сложное» наверху).
   const [hardMode, setHardMode] = useState(false)
   // Импорты открываются по одному. ФИПИ занимает место палитры.
-  const [footOpen, setFootOpen] = useState<'bank' | 'testly' | 'fipi' | null>(null)
-  const toggleFoot = (k: 'bank' | 'testly' | 'fipi') => setFootOpen(o => (o === k ? null : k))
+  const [footOpen, setFootOpen] = useState<'bank' | 'fipi' | null>(null)
+  const toggleFoot = (k: 'bank' | 'fipi') => setFootOpen(o => (o === k ? null : k))
   const fipiOpen = !hardMode && footOpen === 'fipi'
   const { ref: hwScrollRef, fade: hwFade, thumb: hwThumb, onScroll: onHwScroll } = useOverlayScroll()
   const basicCount = tasks.filter(t => !t.isHard).length
@@ -4975,7 +4951,7 @@ function HomeworkLeftPanel({
     onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, hwTaskFromBank(bt, isHard)] }))
   }
 
-  // Тест из Тестли — кнопкой под «Из тренажёра», когда модуль подключён.
+  // Задания банка и тесты Тестли доступны через общий тренажёр.
   const testlyOn = useTestlyModule(s => s.connected)
   const testlyLoaded = useTestlyModule(s => s.loaded)
   const loadTestly = useTestlyModule(s => s.load)
@@ -5072,10 +5048,10 @@ function HomeworkLeftPanel({
       }}>
         {!hardMode ? (
           <>
-            <BankPicker courseSubject={courseSubject} open={footOpen === 'bank'} onToggle={() => toggleFoot('bank')} onPick={bt => addFromBank(bt, false)} />
-            {testlyOn
-              ? <TestlyButton open={footOpen === 'testly'} onToggle={() => toggleFoot('testly')} addedIds={testlyIds} onPick={x => onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, { ...makeHWTask('testly', false), question: x.title, testly: testlyRef(x) }] }))} />
-              : testlyLoaded && <TestlyLockedButton />}
+            <BankPicker courseSubject={courseSubject} open={footOpen === 'bank'} onToggle={() => toggleFoot('bank')} onPick={bt => addFromBank(bt, false)}
+              testly={{ connected: testlyOn, loaded: testlyLoaded, addedIds: testlyIds,
+                onPick: x => onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, { ...makeHWTask('testly', false), question: x.title, testly: testlyRef(x) }] })),
+              }} />
             <FipiToggle open={fipiOpen} onToggle={() => toggleFoot('fipi')} />
           </>
         ) : (

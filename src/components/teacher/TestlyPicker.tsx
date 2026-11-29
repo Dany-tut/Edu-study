@@ -1,6 +1,6 @@
 // Список тестов из Тестли — одно место выбора теста для всего кабинета:
-// вкладка «Из Тестли» в создании ДЗ (wide), кнопка «Из Тестли» под «Из
-// тренажёра» в уроке курса и «Другой тест» в карточке задания (compact).
+// вкладка «Из Тестли» в создании ДЗ (wide), общий «Тренажёр»
+// в уроке курса и «Другой тест» в карточке задания (compact).
 // Тесты живут в Тестли; сюда приходит только карточка (testly-bridge).
 import OpticalText from '../OpticalText'
 import { useEffect, useMemo, useState } from 'react'
@@ -16,12 +16,15 @@ export const testlyRef = (x: TestlyTest): TestlyRef => ({
   ...(useTestlyModule.getState().teacherId ? { owner: useTestlyModule.getState().teacherId } : {}),
 })
 
-export default function TestlyPicker({ onPick, addedIds, compact = false }: {
+export default function TestlyPicker({ onPick, addedIds, compact = false, externalQuery, embedded = false }: {
   onPick: (test: TestlyTest) => void
   /** id тестов, уже стоящих в домашке, — у них «Добавлен» вместо «Добавить». */
   addedIds?: Set<string>
   /** Узкая колонка (палитра урока, карточка задания): строки вместо карточек. */
   compact?: boolean
+  /** Shared trainer search. Embedded results use the parent scroll area. */
+  externalQuery?: string
+  embedded?: boolean
 }) {
   const t = useT()
   const [tests, setTests] = useState<TestlyTest[] | null>(null)
@@ -38,9 +41,9 @@ export default function TestlyPicker({ onPick, addedIds, compact = false }: {
   }, [])
 
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = (externalQuery ?? query).trim().toLowerCase()
     return (tests ?? []).filter(x => !q || x.title.toLowerCase().includes(q))
-  }, [tests, query])
+  }, [tests, query, externalQuery])
 
   const search = (
     <div style={{ position: 'relative', flex: 1 }}>
@@ -81,9 +84,9 @@ export default function TestlyPicker({ onPick, addedIds, compact = false }: {
   if (compact) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {search}
+        {externalQuery === undefined && search}
         {status ?? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 260, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, ...(embedded ? {} : { maxHeight: 260, overflowY: 'auto' as const }) }}>
             {shown.map(x => {
               const added = addedIds?.has(x.id)
               return (
