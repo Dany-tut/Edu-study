@@ -1,0 +1,349 @@
+diff --git a/src/components/teacher/BlockInsertMenu.tsx b/src/components/teacher/BlockInsertMenu.tsx
+new file mode 100644
+index 000000000..52bb0c6e5
+--- /dev/null
++++ b/src/components/teacher/BlockInsertMenu.tsx
+@@ -0,0 +1,114 @@
++import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
++import { createPortal } from 'react-dom'
++import { BLOCK_TEMPLATES, type BlockTemplate } from '../../lib/konspektBlocks'
++import { useT } from '../../lib/i18n'
++import { Z } from '../../lib/layers'
++import { textFadeLines } from '../../lib/textFades'
++import FloatField from '../FloatField'
++import ScrollFade from '../ScrollFade'
++import { Atom, Calculator, Eye, FileText, Image, Layers, Lightbulb, ListPlus, Quote, Sparkles, Type, X } from '../icons/appIcons'
++import KonspektBlockPreview from './KonspektBlockPreview'
++import './blockInsertMenu.css'
++
++export function blockIcon(id: string) {
++  if (id === 'steps') return ListPlus
++  if (id === 'formula') return Calculator
++  if (id === 'image') return Image
++  if (id === 'model') return Atom
++  if (id === 'quote') return Quote
++  if (id === 'tip' || id === 'warn') return Lightbulb
++  if (id === 'after' || id === 'check') return Eye
++  if (id === 'fast' || id === 'prompt') return Sparkles
++  if (id === 'h2' || id === 'h3') return Layers
++  return id === 'p' ? Type : FileText
++}
++type Group = 'Текст' | 'Структура' | 'Excel' | 'Медиа'
++const GROUPS: Group[] = ['Текст', 'Структура', 'Excel', 'Медиа']
++function groupOf(tpl: BlockTemplate): Group {
++  return tpl.id === 'formula' ? 'Excel' : tpl.group === 'Медиа' ? 'Медиа'
++    : tpl.group === 'Текст' && !['h2', 'h3'].includes(tpl.id) ? 'Текст' : 'Структура'
++}
++
++/** PC popover; the existing mobile insert menu keeps its own layout. */
++export default function BlockInsertMenu({ anchor, onPick, onClose }: {
++  anchor: { left: number; top: number }
++  onPick: (template: BlockTemplate) => void
++  onClose: () => void
++}) {
++  const t = useT()
++  const ref = useRef<HTMLDivElement>(null)
++  const [query, setQuery] = useState('')
++  const [category, setCategory] = useState<Group | null>(null)
++  const [preview, setPreview] = useState<BlockTemplate | null>(null)
++  const [position, setPosition] = useState({ left: 12, top: 12, maxHeight: 480, side: 'right' })
++  const shown = BLOCK_TEMPLATES.filter(tpl => (!category || groupOf(tpl) === category)
++    && `${t(tpl.label)} ${t(tpl.hint)}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
++
++  useLayoutEffect(() => {
++    const place = () => {
++      const width = Math.min(360, window.innerWidth - 24)
++      const maxHeight = Math.min(560, window.innerHeight - 24)
++      const height = Math.min(ref.current?.offsetHeight ?? maxHeight, maxHeight)
++      const left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12))
++      const top = Math.max(12, Math.min(anchor.top, window.innerHeight - height - 12))
++      const side = left + width + 324 < window.innerWidth ? 'right' : left >= 324 ? 'left' : 'none'
++      setPosition(previous => previous.left === left && previous.top === top && previous.maxHeight === maxHeight && previous.side === side
++        ? previous : { left, top, maxHeight, side })
++    }
++    place()
++    const observer = new ResizeObserver(place)
++    if (ref.current) observer.observe(ref.current)
++    window.addEventListener('resize', place)
++    return () => { observer.disconnect(); window.removeEventListener('resize', place) }
++  }, [anchor.left, anchor.top])
++
++  useEffect(() => {
++    const outside = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) onClose() }
++    const escape = (event: globalThis.KeyboardEvent) => {
++      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose() }
++    }
++    document.addEventListener('pointerdown', outside)
++    document.addEventListener('keydown', escape, true)
++    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape, true) }
++  }, [onClose])
++
++  function navigate(event: KeyboardEvent) {
++    const items = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[data-block-option]') ?? [])
++    const index = items.indexOf(document.activeElement as HTMLButtonElement)
++    let next = -1
++    if (event.key === 'ArrowDown') next = (index + 1) % items.length
++    if (event.key === 'ArrowUp') next = index <= 0 ? items.length - 1 : index - 1
++    if (event.key === 'Home' && index >= 0) next = 0
++    if (event.key === 'End' && index >= 0) next = items.length - 1
++    if (next >= 0 && items[next]) { event.preventDefault(); items[next].focus() }
++    if (event.key === 'Enter' && event.target instanceof HTMLInputElement && shown[0]) {
++      event.preventDefault(); onPick(shown[0])
++    }
++  }
++
++  return createPortal(<div ref={ref} className="bim" role="dialog" aria-label={t('Добавить блок')}
++    style={{ left: position.left, top: position.top, maxHeight: position.maxHeight, zIndex: Z.popover }} onKeyDown={navigate}>
++    <div className="bim-heading"><strong>{t('Добавить блок')}</strong><button type="button" data-hover="layer" className="bim-close" aria-label={t('Закрыть')} onClick={onClose}><X size={16} /></button></div>
++    <FloatField autoFocus label={t('Поиск блока')} value={query} onChange={value => { setQuery(value); setPreview(null) }} />
++    <div className="bim-groups" role="group" aria-label={t('Группа блоков')}>
++      {[null, ...GROUPS].map(group => <button key={group ?? 'all'} type="button" data-hover="layer" aria-pressed={category === group}
++        onClick={() => { setCategory(group); setPreview(null) }}>{t(group ?? 'Все')}</button>)}
++    </div>
++    <ScrollFade maxHeight={Math.max(100, position.maxHeight - 166)} overlayScrollbar>
++      <div className="bim-options">
++        {GROUPS.map(group => {
++          const items = shown.filter(tpl => groupOf(tpl) === group)
++          return items.length > 0 && <div key={group} className="bim-group"><span className="bim-group-label">{t(group)}</span>
++            {items.map(tpl => { const Icon = blockIcon(tpl.id); return <button key={tpl.id} type="button" data-block-option={tpl.id} data-hover="layer" className="bim-option"
++              onPointerEnter={event => { if (event.pointerType === 'mouse') setPreview(tpl) }} onFocus={() => setPreview(tpl)}
++              onClick={() => onPick(tpl)}>
++              <span className="bim-icon"><Icon size={18} /></span><span className="bim-copy"><strong style={textFadeLines(1)}>{t(tpl.label)}</strong><small style={textFadeLines(2)}>{t(tpl.hint)}</small></span>
++            </button> })}
++          </div>
++        })}
++        {!shown.length && <p className="bim-empty" role="status">{t('Блоки не найдены')}</p>}
++      </div>
++    </ScrollFade>
++    {preview && position.side !== 'none' && <div className="bim-preview" data-side={position.side} aria-hidden="true"><span>{t('Так увидит ученик')}</span><KonspektBlockPreview tpl={preview} /></div>}
++  </div>, document.body)
++}
+diff --git a/src/components/teacher/blockInsertMenu.css b/src/components/teacher/blockInsertMenu.css
+new file mode 100644
+index 000000000..2a3d88ff8
+--- /dev/null
++++ b/src/components/teacher/blockInsertMenu.css
+@@ -0,0 +1,22 @@
++.bim { position:fixed; width:min(360px,calc(100vw - 24px)); box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:16px; border-radius:22px; background:var(--color-bg-card); border:1px solid var(--color-border-medium); box-shadow:var(--shadow-2); color:var(--color-text); animation:bim-in .14s ease-out; }
++.bim-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:17px; }
++.bim-close { width:28px; height:28px; display:grid; place-items:center; border:0; border-radius:8px; color:var(--color-text-3); background:var(--color-bg-3); cursor:pointer; flex-shrink:0; }
++.bim-groups { display:flex; gap:4px; flex-wrap:wrap; }
++.bim-groups button { border:0; border-radius:999px; background:transparent; color:var(--color-text-3); font:inherit; font-size:12px; padding:7px 9px; cursor:pointer; }
++.bim-groups button[aria-pressed=true] { color:var(--color-purple-text); background:var(--color-purple-soft); }
++.bim-options { display:flex; flex-direction:column; gap:12px; }
++.bim-group { display:flex; flex-direction:column; gap:3px; }
++.bim-group-label { padding:0 12px 3px; font-size:11px; font-weight:700; color:var(--color-text-3); }
++.bim-option { display:flex; align-items:center; gap:12px; width:100%; padding:10px 12px; text-align:left; border:0; border-radius:12px; background:transparent; color:var(--color-text); cursor:pointer; font:inherit; }
++.bim-icon { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; flex-shrink:0; background:var(--color-bg-3); color:var(--color-purple-text); }
++.bim-copy { min-width:0; display:grid; gap:3px; }
++.bim-copy strong { font-size:13px; font-weight:650; }
++.bim-copy small,.bim-empty { font-size:12px; color:var(--color-text-3); }
++.bim-preview { position:absolute; top:0; width:300px; padding:16px; box-sizing:border-box; border-radius:22px; background:var(--color-bg-card); border:1px solid var(--color-border-medium); box-shadow:var(--shadow-2); pointer-events:none; animation:bim-in .12s ease-out; }
++.bim-preview[data-side=right] { left:calc(100% + 10px); }
++.bim-preview[data-side=left] { right:calc(100% + 10px); }
++.bim-preview > span { display:block; margin-bottom:16px; font-size:11px; color:var(--color-text-3); }
++.bim-option:focus-visible,.bim-close:focus-visible,.bim-groups button:focus-visible { outline:2px solid var(--color-accent); outline-offset:-2px; }
++@media(hover:hover) and (pointer:fine) { .bim-option:hover,.bim-option:focus-visible { background:var(--color-bg-3); } .bim-close:hover { color:var(--color-text); } }
++@keyframes bim-in { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
++@media(prefers-reduced-motion:reduce) { .bim,.bim-preview { animation:none; } }
+diff --git a/src/components/teacher/konspektRich/KonspektRichEditor.tsx b/src/components/teacher/konspektRich/KonspektRichEditor.tsx
+index 9383cc1db..e5a4a8ab6 100644
+--- a/src/components/teacher/konspektRich/KonspektRichEditor.tsx
++++ b/src/components/teacher/konspektRich/KonspektRichEditor.tsx
+@@ -16,7 +16,7 @@
+ //
+ // Чанк ленивый: TipTap едет только в конструктор, бандл ученика не растёт.
+ // ─────────────────────────────────────────────────────────────────────────────
+-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
++import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+ import { Node as TNode, Extension, InputRule } from '@tiptap/core'
+ import type { Node as PMNode } from '@tiptap/pm/model'
+ import { TextSelection } from '@tiptap/pm/state'
+@@ -27,12 +27,14 @@ import Highlight from '@tiptap/extension-highlight'
+ import Link from '@tiptap/extension-link'
+ import Italic from '@tiptap/extension-italic'
+ import { chunkToJSON, nodeToChunk, theoryToDoc, type JNode } from '../../../lib/konspektDoc'
++import { PLATFORM } from '../../../lib/platform'
++import BlockInsertMenu, { blockIcon } from '../BlockInsertMenu'
+ import { BLOCK_TEMPLATES, type BlockTemplate } from '../../../lib/konspektBlocks'
+ import { BlockMenu } from '../KonspektBlockEditor'
+ import { FIELD } from '../../../lib/fieldStyle'
+ import { useT } from '../../../lib/i18n'
+ import {
+-  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Link2, Lock, Plus, Quote, Sparkles, X,
++  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Link2, Lock, Plus, Quote, Sparkles, X, Info,
+ } from '../../icons/appIcons'
+ import './konspektRich.css'
+ 
+@@ -369,7 +371,14 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
+   const pushed = useRef(theory)
+   const onTheoryRef = useRef(onTheory); onTheoryRef.current = onTheory
+   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null)
++  const menuTrigger = useRef<HTMLButtonElement | null>(null)
+   const [linkDraft, setLinkDraft] = useState<string | null>(null)
++  const desktop = PLATFORM === 'pc'
++  const [empty, setEmpty] = useState(!theory.trim())
++  const [writing, setWriting] = useState(false)
++  const [help, setHelp] = useState(false)
++  const revealAfterInsert = useRef(false)
++  const welcome = desktop && empty && !writing
+ 
+   const remember = (ed: Editor, text: string) => {
+     const chunks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
+@@ -396,6 +405,8 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
+       Placeholder.configure({
+         includeChildren: true,
+         placeholder: ({ node, editor: ed }) => {
++          // Containers and their empty text child must not draw the same hint twice.
++          if (!node.isTextblock) return ''
+           if (node.type.name === 'kTitle') return t('Заголовок')
+           if (node.type.name === 'kHeading') return t('Раздел')
+           if (ed.state.doc.childCount === 1 && ed.state.doc.textContent === '') return props.placeholder
+@@ -408,6 +419,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
+       attributes: { class: 'kx-editor konspekt-col-like', spellcheck: 'true' },
+       handleKeyDown: (view, event) => {
+         if (event.key === '/' && view.state.selection.empty && view.state.selection.$from.parent.content.size === 0) {
++          menuTrigger.current = null
+           const c = view.coordsAtPos(view.state.selection.from)
+           setMenu({ left: c.left, top: c.bottom + 6 })
+           event.preventDefault()
+@@ -417,19 +429,28 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
+         return false
+       },
+     },
+-    onCreate: ({ editor: ed }) => remember(ed as Editor, theory),
++    onCreate: ({ editor: ed }) => { remember(ed as Editor, theory); setEmpty(ed.isEmpty) },
+     onUpdate: ({ editor: ed }) => {
++      setEmpty(ed.isEmpty)
+       const text = serialize(ed.state.doc, srcMap.current)
+       // Пишем только настоящую разницу: выделение и фокус ничего не меняют.
+       if (text !== pushed.current) { pushed.current = text; onTheoryRef.current(text) }
+     },
+   })
+ 
++  useLayoutEffect(() => {
++    if (editor && revealAfterInsert.current && !welcome) {
++      revealAfterInsert.current = false
++      editor.view.focus()
++    }
++  }, [editor, welcome])
++
+   // Чужая правка (картинка, «Исходник», загрузка урока) — перечитываем.
+   useEffect(() => {
+     if (!editor || theory === pushed.current) return
+     pushed.current = theory
+     editor.commands.setContent(theoryToDoc(theory) as never, false)
++    setEmpty(editor.isEmpty)
+     remember(editor as Editor, theory)
+   }, [theory, editor])
+ 
+@@ -449,6 +470,8 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
+       props.onInsertMedia(tpl.action, textIndex(state.doc, before))
+       return
+     }
++    revealAfterInsert.current = welcome
++    setWriting(true)
+     const json = chunkToJSON(tpl.text ?? '')
+     const node = editor.schema.nodeFromJSON(json.type === 'kGeneric' && !(json.content?.length) ? { type: 'kGeneric', content: [{ type: 'kText' }] } : json)
+     const tr = state.tr
+@@ -475,6 +498,12 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
+     removeFigure: props.removeFigure, replaceModel: props.replaceModel,
+   }), [props.figureSrc, props.isModel, props.renderModelThumb, props.removeFigure, props.replaceModel])
+ 
++  function closeMenu() {
++    setMenu(null)
++    if (menuTrigger.current?.isConnected) menuTrigger.current.focus()
++    else editor?.commands.focus()
++  }
++
+   if (!editor) return null
+   return (
+     <Media.Provider value={media}>
+@@ -509,19 +538,33 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
+             <button type="button" className={editor.isActive('kQuote') ? 'is-on' : ''} onClick={() => editor.chain().focus().setNode(editor.isActive('kQuote') ? 'kText' : 'kQuote').run()} title={t('Цитата')}><Quote size={14} /></button>
+           </div>
+         </BubbleMenu>
+-        <EditorContent editor={editor} />
+-        <div className="kx-add">
+-          <button type="button" data-hover="layer" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu(m => m ? null : { left: r.left, top: r.bottom + 6 }) }}>
++        {welcome && <div className="kx-welcome">
++          <h3>{t('С чего начнём конспект?')}</h3>
++          <p>{t('Добавьте текст, шаги решения или иллюстрацию.')}</p>
++          <div className="kx-quick-blocks">
++            {['p', 'steps', 'formula', 'image'].map(id => {
++              const tpl = BLOCK_TEMPLATES.find(item => item.id === id)!
++              const Icon = blockIcon(id)
++              return <button type="button" key={id} data-hover="layer" onClick={() => insert(tpl)}><Icon size={16} />{t(tpl.label)}</button>
++            })}
++            <button type="button" data-hover="layer" onClick={event => { menuTrigger.current = event.currentTarget; const r = event.currentTarget.getBoundingClientRect(); setMenu({ left: r.left, top: r.bottom + 6 }) }}>{t('Ещё')}</button>
++          </div>
++        </div>}
++        <div hidden={welcome}><EditorContent editor={editor} /></div>
++        {(!desktop || !empty || writing) && <div className="kx-add">
++          <button type="button" data-hover="layer" onClick={e => { menuTrigger.current = e.currentTarget; const r = e.currentTarget.getBoundingClientRect(); setMenu(m => m ? null : { left: r.left, top: r.bottom + 6 }) }}>
+             <Plus size={14} /> {t('Блок')}
+           </button>
+-          <span>{t('«/» в пустой строке — выбрать блок · выделите текст — жирный, курсив, маркер, формула, ссылка')}</span>
+-        </div>
++          {desktop ? <button type="button" data-hover="layer" aria-label={t('Подсказки редактора')} aria-expanded={help} onClick={() => setHelp(value => !value)}><Info size={14} /></button>
++            : <span>{t('«/» в пустой строке — выбрать блок · выделите текст — жирный, курсив, маркер, формула, ссылка')}</span>}
++        </div>}
++        {desktop && help && <p className="kx-help">{t('«/» в пустой строке — выбрать блок · выделите текст — жирный, курсив, маркер, формула, ссылка')}</p>}
+       </div>
+-      {menu && (
++      {menu && (desktop ? <BlockInsertMenu anchor={menu} onPick={insert} onClose={closeMenu} /> : (
+         <div style={{ position: 'fixed', left: Math.min(menu.left, window.innerWidth - 660), top: Math.min(menu.top, window.innerHeight - 420), width: 640, zIndex: 3500 }}>
+-          <BlockMenu onPick={insert} onClose={() => { setMenu(null); editor.commands.focus() }} />
++          <BlockMenu onPick={insert} onClose={closeMenu} />
+         </div>
+-      )}
++      ))}
+     </Media.Provider>
+   )
+ }
+diff --git a/src/components/teacher/konspektRich/konspektRich.css b/src/components/teacher/konspektRich/konspektRich.css
+index a23ef3ad6..b05ff973a 100644
+--- a/src/components/teacher/konspektRich/konspektRich.css
++++ b/src/components/teacher/konspektRich/konspektRich.css
+@@ -5,7 +5,7 @@
+ 
+ .kx-shell { position: relative; display: flex; flex-direction: column; gap: 10px; }
+ .kx-editor { outline: none; font-size: 16px; color: var(--color-text); display: flex; flex-direction: column; gap: 14px; max-width: 40em; }
+-.kx-editor .is-empty::before, .kx-editor .is-editor-empty::before {
++.kx-editor :is(.kx-text, .kx-title, .kx-heading, .kx-quote):is(.is-empty, .is-editor-empty)::before {
+   content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--color-text-4);
+ }
+ 
+@@ -172,3 +172,13 @@ button.kx-tile { cursor: pointer; }
+ .kx-editor a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.18em; cursor: text; }
+ .kx-bubble-mark { padding: 0 4px; border-radius: 4px; background: var(--color-yellow-soft); color: var(--color-text); }
+ .kx-bubble-input { width: 220px; height: 28px; margin-left: 4px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--color-border-medium); background: var(--color-bg-card); color: var(--color-text); font: inherit; font-size: 12px; outline: none; }
++
++/* Approved PC empty state. Other platforms retain the existing editable field. */
++.kx-welcome { padding:6px 0 8px; display:flex; flex-direction:column; gap:14px; }
++.kx-welcome h3 { margin:0; font-size:22px; line-height:1.3; font-weight:700; color:var(--color-text); }
++.kx-welcome p,.kx-help { margin:0; font-size:13px; line-height:1.5; color:var(--color-text-3); }
++.kx-quick-blocks { display:flex; flex-wrap:wrap; gap:8px; }
++.kx-quick-blocks button { display:flex; align-items:center; gap:7px; padding:10px 14px; min-height:40px; border:0; border-radius:999px; background:var(--color-bg-2); color:var(--color-text-2); font:inherit; font-size:13px; cursor:pointer; }
++.kx-quick-blocks button:first-child { background:var(--color-purple-soft); color:var(--color-purple-text); }
++.kx-quick-blocks button:focus-visible { outline:2px solid var(--color-accent); outline-offset:2px; }
++@media(hover:hover) and (pointer:fine) { .kx-quick-blocks button:hover { background:var(--color-purple-soft); color:var(--color-purple-text); } }
+diff --git a/src/lib/i18nEn.ts b/src/lib/i18nEn.ts
+index 977851dee..2ef08460f 100644
+--- a/src/lib/i18nEn.ts
++++ b/src/lib/i18nEn.ts
+@@ -10,6 +10,14 @@
+ // поправить надо и там.
+ 
+ export const EN: Record<string, string> = {
++  "С чего начнём конспект?": "Where shall we start?",
++  "Добавьте текст, шаги решения или иллюстрацию.": "Add text, solution steps or an illustration.",
++  "Подсказки редактора": "Editor tips",
++  "Поиск блока": "Search blocks",
++  "Группа блоков": "Block category",
++  "Структура": "Structure",
++  "Блоки не найдены": "No blocks found",
++  "Так увидит ученик": "Student preview",
+   'Скачать все': 'Download all',
+   'собираем архив': 'building archive',
+   'Добавить учеников': 'Add students',

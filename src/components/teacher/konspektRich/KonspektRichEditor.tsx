@@ -16,7 +16,7 @@
 //
 // Чанк ленивый: TipTap едет только в конструктор, бандл ученика не растёт.
 // ─────────────────────────────────────────────────────────────────────────────
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Node as TNode, Extension, InputRule } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
@@ -27,12 +27,14 @@ import Highlight from '@tiptap/extension-highlight'
 import Link from '@tiptap/extension-link'
 import Italic from '@tiptap/extension-italic'
 import { chunkToJSON, nodeToChunk, theoryToDoc, type JNode } from '../../../lib/konspektDoc'
+import { PLATFORM } from '../../../lib/platform'
+import BlockInsertMenu, { blockIcon } from '../BlockInsertMenu'
 import { BLOCK_TEMPLATES, type BlockTemplate } from '../../../lib/konspektBlocks'
 import { BlockMenu } from '../KonspektBlockEditor'
 import { FIELD } from '../../../lib/fieldStyle'
 import { useT } from '../../../lib/i18n'
 import {
-  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Link2, Lock, Plus, Quote, Sparkles, X,
+  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Link2, Lock, Plus, Quote, Sparkles, X, Info,
 } from '../../icons/appIcons'
 import './konspektRich.css'
 
@@ -369,7 +371,14 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   const pushed = useRef(theory)
   const onTheoryRef = useRef(onTheory); onTheoryRef.current = onTheory
   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null)
+  const menuTrigger = useRef<HTMLButtonElement | null>(null)
   const [linkDraft, setLinkDraft] = useState<string | null>(null)
+  const desktop = PLATFORM === 'pc'
+  const [empty, setEmpty] = useState(!theory.trim())
+  const [writing, setWriting] = useState(false)
+  const [help, setHelp] = useState(false)
+  const revealAfterInsert = useRef(false)
+  const welcome = desktop && empty && !writing
 
   const remember = (ed: Editor, text: string) => {
     const chunks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
@@ -396,6 +405,8 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
       Placeholder.configure({
         includeChildren: true,
         placeholder: ({ node, editor: ed }) => {
+          // Containers and their empty text child must not draw the same hint twice.
+          if (!node.isTextblock) return ''
           if (node.type.name === 'kTitle') return t('Заголовок')
           if (node.type.name === 'kHeading') return t('Раздел')
           if (ed.state.doc.childCount === 1 && ed.state.doc.textContent === '') return props.placeholder
@@ -408,6 +419,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
       attributes: { class: 'kx-editor konspekt-col-like', spellcheck: 'true' },
       handleKeyDown: (view, event) => {
         if (event.key === '/' && view.state.selection.empty && view.state.selection.$from.parent.content.size === 0) {
+          menuTrigger.current = null
           const c = view.coordsAtPos(view.state.selection.from)
           setMenu({ left: c.left, top: c.bottom + 6 })
           event.preventDefault()
@@ -417,19 +429,28 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
         return false
       },
     },
-    onCreate: ({ editor: ed }) => remember(ed as Editor, theory),
+    onCreate: ({ editor: ed }) => { remember(ed as Editor, theory); setEmpty(ed.isEmpty) },
     onUpdate: ({ editor: ed }) => {
+      setEmpty(ed.isEmpty)
       const text = serialize(ed.state.doc, srcMap.current)
       // Пишем только настоящую разницу: выделение и фокус ничего не меняют.
       if (text !== pushed.current) { pushed.current = text; onTheoryRef.current(text) }
     },
   })
 
+  useLayoutEffect(() => {
+    if (editor && revealAfterInsert.current && !welcome) {
+      revealAfterInsert.current = false
+      editor.view.focus()
+    }
+  }, [editor, welcome])
+
   // Чужая правка (картинка, «Исходник», загрузка урока) — перечитываем.
   useEffect(() => {
     if (!editor || theory === pushed.current) return
     pushed.current = theory
     editor.commands.setContent(theoryToDoc(theory) as never, false)
+    setEmpty(editor.isEmpty)
     remember(editor as Editor, theory)
   }, [theory, editor])
 
@@ -449,6 +470,8 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
       props.onInsertMedia(tpl.action, textIndex(state.doc, before))
       return
     }
+    revealAfterInsert.current = welcome
+    setWriting(true)
     const json = chunkToJSON(tpl.text ?? '')
     const node = editor.schema.nodeFromJSON(json.type === 'kGeneric' && !(json.content?.length) ? { type: 'kGeneric', content: [{ type: 'kText' }] } : json)
     const tr = state.tr
@@ -474,6 +497,12 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
     figureSrc: props.figureSrc, isModel: props.isModel, renderModelThumb: props.renderModelThumb,
     removeFigure: props.removeFigure, replaceModel: props.replaceModel,
   }), [props.figureSrc, props.isModel, props.renderModelThumb, props.removeFigure, props.replaceModel])
+
+  function closeMenu() {
+    setMenu(null)
+    if (menuTrigger.current?.isConnected) menuTrigger.current.focus()
+    else editor?.commands.focus()
+  }
 
   if (!editor) return null
   return (
@@ -509,19 +538,33 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
             <button type="button" className={editor.isActive('kQuote') ? 'is-on' : ''} onClick={() => editor.chain().focus().setNode(editor.isActive('kQuote') ? 'kText' : 'kQuote').run()} title={t('Цитата')}><Quote size={14} /></button>
           </div>
         </BubbleMenu>
-        <EditorContent editor={editor} />
-        <div className="kx-add">
-          <button type="button" data-hover="layer" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu(m => m ? null : { left: r.left, top: r.bottom + 6 }) }}>
+        {welcome && <div className="kx-welcome">
+          <h3>{t('С чего начнём конспект?')}</h3>
+          <p>{t('Добавьте текст, шаги решения или иллюстрацию.')}</p>
+          <div className="kx-quick-blocks">
+            {['p', 'steps', 'formula', 'image'].map(id => {
+              const tpl = BLOCK_TEMPLATES.find(item => item.id === id)!
+              const Icon = blockIcon(id)
+              return <button type="button" key={id} data-hover="layer" onClick={() => insert(tpl)}><Icon size={16} />{t(tpl.label)}</button>
+            })}
+            <button type="button" data-hover="layer" onClick={event => { menuTrigger.current = event.currentTarget; const r = event.currentTarget.getBoundingClientRect(); setMenu({ left: r.left, top: r.bottom + 6 }) }}>{t('Ещё')}</button>
+          </div>
+        </div>}
+        <div hidden={welcome}><EditorContent editor={editor} /></div>
+        {(!desktop || !empty || writing) && <div className="kx-add">
+          <button type="button" data-hover="layer" onClick={e => { menuTrigger.current = e.currentTarget; const r = e.currentTarget.getBoundingClientRect(); setMenu(m => m ? null : { left: r.left, top: r.bottom + 6 }) }}>
             <Plus size={14} /> {t('Блок')}
           </button>
-          <span>{t('«/» в пустой строке — выбрать блок · выделите текст — жирный, курсив, маркер, формула, ссылка')}</span>
-        </div>
+          {desktop ? <button type="button" data-hover="layer" aria-label={t('Подсказки редактора')} aria-expanded={help} onClick={() => setHelp(value => !value)}><Info size={14} /></button>
+            : <span>{t('«/» в пустой строке — выбрать блок · выделите текст — жирный, курсив, маркер, формула, ссылка')}</span>}
+        </div>}
+        {desktop && help && <p className="kx-help">{t('«/» в пустой строке — выбрать блок · выделите текст — жирный, курсив, маркер, формула, ссылка')}</p>}
       </div>
-      {menu && (
+      {menu && (desktop ? <BlockInsertMenu anchor={menu} onPick={insert} onClose={closeMenu} /> : (
         <div style={{ position: 'fixed', left: Math.min(menu.left, window.innerWidth - 660), top: Math.min(menu.top, window.innerHeight - 420), width: 640, zIndex: 3500 }}>
-          <BlockMenu onPick={insert} onClose={() => { setMenu(null); editor.commands.focus() }} />
+          <BlockMenu onPick={insert} onClose={closeMenu} />
         </div>
-      )}
+      ))}
     </Media.Provider>
   )
 }

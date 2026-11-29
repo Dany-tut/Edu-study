@@ -10,6 +10,14 @@
 // поправить надо и там.
 
 export const EN: Record<string, string> = {
+  "С чего начнём конспект?": "Where shall we start?",
+  "Добавьте текст, шаги решения или иллюстрацию.": "Add text, solution steps or an illustration.",
+  "Подсказки редактора": "Editor tips",
+  "Поиск блока": "Search blocks",
+  "Группа блоков": "Block category",
+  "Структура": "Structure",
+  "Блоки не найдены": "No blocks found",
+  "Так увидит ученик": "Student preview",
   'Скачать все': 'Download all',
   'собираем архив': 'building archive',
   'Добавить учеников': 'Add students',
