@@ -165,3 +165,10 @@ button.kx-tile { cursor: pointer; }
 }
 .kx-add span { font-size: 11px; color: var(--color-muted); }
 .ProseMirror-selectednode.kx-formula, .ProseMirror-selectednode.kx-figure { outline: 2px solid rgba(var(--accent-rgb), 0.5); outline-offset: 2px; border-radius: 12px; }
+
+/* Курсив, маркер, ссылка — как у ученика (lib/markup inlineStyle). */
+.kx-editor em { font-style: italic; }
+.kx-editor mark { background: var(--color-yellow-soft); color: inherit; border-radius: 0.25em; padding: 0 0.12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.kx-editor a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.18em; cursor: text; }
+.kx-bubble-mark { padding: 0 4px; border-radius: 4px; background: var(--color-yellow-soft); color: var(--color-text); }
+.kx-bubble-input { width: 220px; height: 28px; margin-left: 4px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--color-border-medium); background: var(--color-bg-card); color: var(--color-text); font: inherit; font-size: 12px; outline: none; }

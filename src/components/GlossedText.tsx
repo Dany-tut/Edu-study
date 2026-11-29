@@ -8,7 +8,7 @@ import { transcribe } from '../lib/translit'
 import type { WordGloss } from '../data/wordGloss'
 import { useT } from '../lib/i18n'
 import { BREAK_SPACE, bindShortWords, isDenseScript, keepsTogether, langWrap, proseWrap } from '../lib/typography'
-import { BOLD_WEIGHT, isBoldAt, parseBold } from '../lib/markup'
+import { inlineStyleAt, parseInline } from '../lib/markup'
 import { hasTiers, tierLabel, tierNote, wordTier } from '../data/coreWords'
 import { speak, type SpeechHandle } from '../lib/speech'
 import { addCards, deckOwner } from '../data/reviewDeck'
@@ -146,7 +146,8 @@ export default function GlossedText({ text, lang, extra = [], accent, highlight,
   // Выделение **важного** снимается до разбора на слова: иначе звёздочки
   // прилипали бы к соседнему слову и уезжали в словарь вместе с ним
   // («**вытягивать» искалось бы как отдельное слово и не находилось).
-  const { text: body, bold } = useMemo(() => parseBold(text), [text])
+  // Курсив, маркер и ссылка снимаются так же (lib/markup, parseInline).
+  const { text: body, runs } = useMemo(() => parseInline(text), [text])
   // Словарь едет отдельным чанком: пока его нет, разбор отдаёт текст без
   // переводов, а `gloss` в зависимостях пересобирает лексикон, как только он
   // доехал. Без этого текст так и остался бы неразмеченным до перерендера.
@@ -536,14 +537,16 @@ export default function GlossedText({ text, lang, extra = [], accent, highlight,
               // Звучащее слово держится ярче наведения и слабее выбранного в
               // словаре: караоке идёт само по себе и не должно спорить с тем,
               // что ученик спросил руками.
-              background: hit ? `${accent}3d` : said ? `${accent}33` : on ? `${accent}22` : 'transparent',
+              background: hit ? `${accent}3d` : said ? `${accent}33` : on ? `${accent}22` : inlineStyleAt(runs, at)?.background ?? 'transparent',
               boxShadow: hit || said || on
                 ? `0 0 0 2px ${hit ? `${accent}3d` : said ? `${accent}33` : `${accent}22`}`
                 : 'none',
               // Выделенное автором слово остаётся выделенным и разобранным по
               // словарю: жирность — свойство куска текста, а не отдельного слоя
               // разметки поверх него.
-              fontWeight: isBoldAt(bold, at) ? BOLD_WEIGHT : undefined,
+              fontWeight: inlineStyleAt(runs, at)?.fontWeight,
+              fontStyle: inlineStyleAt(runs, at)?.fontStyle,
+              textDecoration: inlineStyleAt(runs, at)?.textDecoration,
               transition: 'background 0.15s ease',
             }}
           >
@@ -586,7 +589,7 @@ export default function GlossedText({ text, lang, extra = [], accent, highlight,
               <span style={{ whiteSpace: 'nowrap' }}>
                 {u.items.map((it, j) => ('seg' in it
                   ? chipFor(segments[it.seg], it.seg, it.at)
-                  : <span key={`p${j}`} style={isBoldAt(bold, it.at) ? { fontWeight: BOLD_WEIGHT } : undefined}>{it.text}</span>))}
+                  : <span key={`p${j}`} style={inlineStyleAt(runs, it.at)}>{it.text}</span>))}
               </span>
               <span style={{
                 fontSize: RUBY_SIZE, lineHeight: 1.4, color: 'var(--color-text-3)',
@@ -605,8 +608,8 @@ export default function GlossedText({ text, lang, extra = [], accent, highlight,
             <span key={k} style={ties && keepsTogether(b.text) ? { whiteSpace: 'nowrap' } : undefined}>
               {b.items.map((it, j) => ('seg' in it
                 ? chipFor(segments[it.seg], it.seg, it.at)
-                : isBoldAt(bold, it.at)
-                  ? <span key={`t${j}`} style={{ fontWeight: BOLD_WEIGHT }}>{it.text}</span>
+                : inlineStyleAt(runs, it.at)
+                  ? <span key={`t${j}`} style={inlineStyleAt(runs, it.at)}>{it.text}</span>
                   : <Fragment key={`t${j}`}>{it.text}</Fragment>))}
             </span>
           )))}

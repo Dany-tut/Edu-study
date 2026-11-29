@@ -23,13 +23,16 @@ import { TextSelection } from '@tiptap/pm/state'
 import { useEditor, EditorContent, NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer, BubbleMenu, type NodeViewProps, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
+import Highlight from '@tiptap/extension-highlight'
+import Link from '@tiptap/extension-link'
+import Italic from '@tiptap/extension-italic'
 import { chunkToJSON, nodeToChunk, theoryToDoc, type JNode } from '../../../lib/konspektDoc'
 import { BLOCK_TEMPLATES, type BlockTemplate } from '../../../lib/konspektBlocks'
 import { BlockMenu } from '../KonspektBlockEditor'
 import { FIELD } from '../../../lib/fieldStyle'
 import { useT } from '../../../lib/i18n'
 import {
-  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Lock, Plus, Quote, Sparkles, X,
+  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Link2, Lock, Plus, Quote, Sparkles, X,
 } from '../../icons/appIcons'
 import './konspektRich.css'
 
@@ -366,6 +369,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   const pushed = useRef(theory)
   const onTheoryRef = useRef(onTheory); onTheoryRef.current = onTheory
   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null)
+  const [linkDraft, setLinkDraft] = useState<string | null>(null)
 
   const remember = (ed: Editor, text: string) => {
     const chunks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
@@ -384,6 +388,11 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
       Doc, KText, KTitle, KHeading, KQuote, KSteps, KStep, KErr, KFormula,
       KGeneric, KHero, KMeta, KCallout, KDetails, KReveal, KPrompt, KErrors, KFigure,
       Shortcuts,
+      // Курсив помнит, чем был размечен в тексте (`_` или старое `*`), чтобы
+      // нетронутый кусок сохранялся теми же знаками.
+      Italic.extend({ addAttributes: () => ({ delim: { default: '_', rendered: false } }) }),
+      Highlight.configure({ multicolor: false }),
+      Link.configure({ openOnClick: false, autolink: false, linkOnPaste: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } }),
       Placeholder.configure({
         includeChildren: true,
         placeholder: ({ node, editor: ed }) => {
@@ -474,7 +483,27 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
           shouldShow={({ editor: ed, state }) => !state.selection.empty && ed.isEditable && !ed.isActive('kFormula') && !ed.isActive('kFigure')}>
           <div className="kx-bubble" role="toolbar" aria-label={t('Форматирование')}>
             <button type="button" className={editor.isActive('bold') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleBold().run()} title="⌘B"><b>Ж</b></button>
+            <button type="button" className={editor.isActive('italic') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleItalic().run()} title="⌘I"><i style={{ fontFamily: 'Georgia, serif' }}>К</i></button>
+            <button type="button" className={editor.isActive('highlight') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleHighlight().run()} title={t('Выделение маркером')}><span className="kx-bubble-mark">М</span></button>
             <button type="button" className={editor.isActive('code') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleCode().run()} title={t('Формула в строке')}><span className="kx-bubble-mono">fx</span></button>
+            <button type="button" className={editor.isActive('link') ? 'is-on' : ''} onClick={() => {
+              if (editor.isActive('link')) { editor.chain().focus().extendMarkRange('link').unsetLink().run(); return }
+              setLinkDraft('https://')
+            }} title={t('Ссылка')}><Link2 size={14} /></button>
+            {linkDraft !== null && (
+              <input autoFocus className="kx-bubble-input" value={linkDraft} placeholder="https://…"
+                onChange={e => setLinkDraft(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Escape') { setLinkDraft(null); editor.commands.focus() }
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    const href = linkDraft.trim()
+                    // Только http(s): javascript: и прочее в конспект ученика не попадёт.
+                    if (/^https?:\/\/\S+$/.test(href)) editor.chain().focus().extendMarkRange('link').setLink({ href }).run()
+                    setLinkDraft(null)
+                  }
+                }} />
+            )}
             <span className="kx-bubble-sep" />
             <button type="button" className={editor.isActive('kHeading', { level: 2 }) ? 'is-on' : ''} onClick={() => editor.chain().focus().setNode(editor.isActive('kHeading') ? 'kText' : 'kHeading', { level: 2 }).run()} title={t('Раздел')}>H</button>
             <button type="button" className={editor.isActive('kQuote') ? 'is-on' : ''} onClick={() => editor.chain().focus().setNode(editor.isActive('kQuote') ? 'kText' : 'kQuote').run()} title={t('Цитата')}><Quote size={14} /></button>
@@ -485,7 +514,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
           <button type="button" data-hover="layer" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu(m => m ? null : { left: r.left, top: r.bottom + 6 }) }}>
             <Plus size={14} /> {t('Блок')}
           </button>
-          <span>{t('«/» в пустой строке — выбрать блок · выделите текст — жирный, формула, раздел, цитата')}</span>
+          <span>{t('«/» в пустой строке — выбрать блок · выделите текст — жирный, курсив, маркер, формула, ссылка')}</span>
         </div>
       </div>
       {menu && (

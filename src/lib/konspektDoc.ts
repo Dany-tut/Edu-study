@@ -15,8 +15,9 @@
 
 import { parseKonspekt, type KBlock } from './konspekt'
 import { revealKind } from './answerReveal'
+import { tokenizeInline, type InlineKind } from './markup'
 
-export type JMark = { type: 'bold' | 'code' }
+export type JMark = { type: 'bold' | 'code' | 'italic' | 'highlight' | 'link'; attrs?: Record<string, unknown> }
 export type JNode = { type: string; attrs?: Record<string, unknown>; content?: JNode[]; text?: string; marks?: JMark[] }
 
 const LEAD = /^\*\*([^*\n]+?)\*\*[ \t]*/
@@ -25,38 +26,57 @@ const FIGURE = /^!\[([^\]]*)\]\(\s*(img:\S+)\s*\)$/
 
 // ─── Строка ⇄ инлайн ─────────────────────────────────────────────────────────
 
-/** «Текст с **жирным** и `кодом`» → текстовые узлы с отметками. */
+const MARK_OF: Record<InlineKind, JMark['type']> = { bold: 'bold', italic: 'italic', mark: 'highlight', link: 'link' }
+
+/** Строка с разметкой (жирный, курсив, маркер, ссылка, `код`) → текстовые узлы. */
 export function inlineToJSON(s: string): JNode[] {
+  // Код прячем за метку до разбора отметок: «**а `б` в**» — это жирный кусок с
+  // кодом внутри, а не две половинки звёздочек вокруг кода.
+  const codes: string[] = []
+  const masked = s.replace(/`[^`\n]+`/g, m => { codes.push(m.slice(1, -1)); return `\uE000${codes.length - 1}\uE001` })
   const out: JNode[] = []
-  const re = /(\*\*[^*\n]+?\*\*|`[^`\n]+`)/g
-  let last = 0
-  let m: RegExpExecArray | null
-  const push = (text: string, marks?: JMark[]) => { if (text) out.push(marks ? { type: 'text', text, marks } : { type: 'text', text }) }
-  while ((m = re.exec(s))) {
-    push(s.slice(last, m.index))
-    const tok = m[0]
-    if (tok.startsWith('**')) push(tok.slice(2, -2), [{ type: 'bold' }])
-    else push(tok.slice(1, -1), [{ type: 'code' }])
-    last = m.index + tok.length
+  for (const seg of tokenizeInline(masked)) {
+    const marks: JMark[] = seg.kinds.map(k => k === 'link' ? { type: 'link', attrs: { href: seg.href } }
+      : k === 'italic' ? { type: 'italic', attrs: { delim: seg.delim ?? '_' } } : { type: MARK_OF[k] })
+    for (const piece of seg.text.split(/(\uE000\d+\uE001)/)) {
+      if (!piece) continue
+      const code = /^\uE000(\d+)\uE001$/.exec(piece)
+      if (code) out.push({ type: 'text', text: codes[Number(code[1])], marks: [{ type: 'code' }] })
+      else out.push(marks.length ? { type: 'text', text: piece, marks } : { type: 'text', text: piece })
+    }
   }
-  push(s.slice(last))
   return out
 }
 
-/** Обратно: отметки → звёздочки и обратные кавычки. */
+/** Отметки куска в разметку: код; иначе курсив → маркер → жирный → ссылка. */
+function wrap(text: string, marks: JMark[]): string {
+  const has = (t: JMark['type']) => marks.find(m => m.type === t)
+  if (has('code')) return '`' + text + '`'
+  // Пробелы по краям выносим за отметку: «_ слово_» курсивом не читается.
+  const lead = /^\s*/.exec(text)![0], trail = /\s*$/.exec(text)![0]
+  let core = text.slice(lead.length, text.length - trail.length)
+  if (!core) return text
+  const it = has('italic')
+  if (it) { const d = it.attrs?.delim === '*' ? '*' : '_'; core = d + core + d }
+  if (has('highlight')) core = '==' + core + '=='
+  if (has('bold')) core = '**' + core + '**'
+  const link = has('link')
+  if (link) core = `[${core}](${String(link.attrs?.href ?? '')})`
+  return lead + core + trail
+}
+
+const sig = (marks: JMark[] = []) => JSON.stringify(marks.map(m => [m.type, m.attrs ?? null]).sort())
+
+/** Обратно: текстовые узлы → разметка; соседние куски с теми же отметками склеены. */
 export function inlineToText(nodes: JNode[] = []): string {
-  // Соседние куски с одной и той же отметкой склеиваем до разметки: иначе
-  // «**а****б**» — четыре звёздочки, которые ученик увидит как текст.
-  const runs: Array<{ text: string; mark: string }> = []
+  const runs: Array<{ text: string; marks: JMark[] }> = []
   for (const n of nodes) {
-    if (n.type === 'hardBreak') { runs.push({ text: '\n', mark: '' }); continue }
-    const marks = n.marks?.map(m => m.type) ?? []
-    const mark = marks.includes('code') ? 'code' : marks.includes('bold') ? 'bold' : ''
+    if (n.type === 'hardBreak') { runs.push({ text: '\n', marks: [] }); continue }
     const prev = runs[runs.length - 1]
-    if (prev && prev.mark === mark && mark) prev.text += n.text ?? ''
-    else runs.push({ text: n.text ?? '', mark })
+    if (prev && sig(prev.marks) === sig(n.marks)) prev.text += n.text ?? ''
+    else runs.push({ text: n.text ?? '', marks: n.marks ?? [] })
   }
-  return runs.map(r => r.mark === 'code' ? '`' + r.text + '`' : r.mark === 'bold' ? '**' + r.text + '**' : r.text).join('')
+  return runs.map(r => r.marks.length ? wrap(r.text, r.marks) : r.text).join('')
 }
 
 /** Подпись лида так, как её видит ученик: без точки или двоеточия в конце. */

@@ -6,6 +6,7 @@ import './index.css'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import KonspektRichEditor from './components/teacher/konspektRich/KonspektRichEditor'
+import Prose from './components/Prose'
 import { ACC_LESSONS } from './data/accounting/accountingLessons'
 import { paragraphsToTheory } from './lib/theoryImages'
 import { joinBlocks, splitBlocks } from './lib/konspektBlocks'
@@ -82,6 +83,10 @@ function Stand() {
         replaceModel={() => {}}
         onInsertMedia={() => {}}
       />
+      {/* Как это увидит ученик: абзацы с курсивом, маркером, ссылкой — через Prose. */}
+      <div id="kbe-student" style={{ marginTop: 16, padding: 16, borderRadius: 16, border: '1px dashed var(--color-border-medium)', fontSize: 16, lineHeight: 1.6, color: 'var(--color-text)' }}>
+        {splitBlocks(theory).filter(c => /==|\]\(https?:|(^|\s)[_*][^_*\s]/.test(c)).slice(0, 6).map((c, i) => <p key={i} style={{ margin: '0 0 8px' }}><Prose text={c} /></p>)}
+      </div>
       <div id="kbe-writes" style={{ marginTop: 12, fontSize: 12, color: 'var(--color-muted)' }}>Записей конспекта: {writes}</div>
       <pre id="kbe-out" style={{ display: 'none' }}>{theory}</pre>
     </div>

@@ -3,7 +3,7 @@ import { CopyCheckIcon } from './icons/CopyCheckIcon'
 import { haptic } from '../lib/feedback'
 import { t } from '../lib/i18n'
 import { BREAK_SPACE, keepsTogether, tidyProse } from '../lib/typography'
-import { BOLD_WEIGHT, parseBold } from '../lib/markup'
+import { inlineStyle, parseInline } from '../lib/markup'
 
 // Учебный текст с правильными переносами.
 //
@@ -273,20 +273,25 @@ export default function Prose({ text }: { text: string }) {
 }
 
 function ProseText({ text }: { text: string }) {
-  // Выделение снимаем ПОСЛЕ типографики: она вставляет в текст невидимые
+  // Отметки снимаем ПОСЛЕ типографики: она вставляет в текст невидимые
   // склейки, и границы, посчитанные до неё, разъехались бы на эти знаки.
-  const { text: clean, bold } = parseBold(tidyProse(text))
-  if (!bold.length) return <>{proseNodes(clean)}</>
+  // Жирный, курсив, маркер, ссылка — lib/markup (parseInline).
+  const { text: clean, runs } = parseInline(tidyProse(text))
+  if (!runs.length) return <>{proseNodes(clean)}</>
 
   const out: ReactNode[] = []
   let at = 0
-  bold.forEach((run, i) => {
+  runs.forEach((run, i) => {
     if (run.start > at) out.push(<Fragment key={`n${i}`}>{proseNodes(clean.slice(at, run.start), `n${i}`)}</Fragment>)
-    out.push(
-      <strong key={`b${i}`} style={{ fontWeight: BOLD_WEIGHT }}>
-        {proseNodes(clean.slice(run.start, run.end), `b${i}`)}
-      </strong>,
-    )
+    const inner = proseNodes(clean.slice(run.start, run.end), `r${i}`)
+    const style = inlineStyle(run.kinds)
+    out.push(run.href
+      ? <a key={`r${i}`} href={run.href} target="_blank" rel="noopener noreferrer" style={style}>{inner}</a>
+      : run.kinds.includes('bold') && run.kinds.length === 1
+        ? <strong key={`r${i}`} style={style}>{inner}</strong>
+        : run.kinds.includes('italic') && run.kinds.length === 1
+          ? <em key={`r${i}`} style={style}>{inner}</em>
+          : <span key={`r${i}`} style={style}>{inner}</span>)
     at = run.end
   })
   if (at < clean.length) out.push(<Fragment key="tail">{proseNodes(clean.slice(at), 'tail')}</Fragment>)
