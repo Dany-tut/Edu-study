@@ -137,6 +137,19 @@ export function ruFailoverFetch(base: typeof fetch, directUrl: string, proxyUrl:
     return (typeof input === 'string' || input instanceof URL) ? [newHref, init] : [new Request(newHref, input), init]
   }
 
+  // Bound database reads only. Storage downloads can legitimately take longer;
+  // auth already supplies its own deadline in authTransport.
+  async function proxyRead(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const own = init?.signal ?? (input instanceof Request ? input.signal : undefined)
+    const [pi, pinit] = toProxy(input, init)
+    if (!new URL(hrefOf(input)).pathname.startsWith('/rest/v1/')) return base(pi, pinit)
+    const deadline = new AbortController()
+    const timer = setTimeout(() => deadline.abort(new DOMException('Proxy read timed out', 'TimeoutError')), 8_000)
+    try {
+      return await base(pi, { ...pinit, signal: own ? AbortSignal.any([own, deadline.signal]) : deadline.signal })
+    } finally { clearTimeout(timer) }
+  }
+
   return async function failover(input, init) {
     let ours = false
     try { ours = new URL(hrefOf(input)).origin === directOrigin } catch { /* относительный адрес — не наш */ }
@@ -169,42 +182,52 @@ export function ruFailoverFetch(base: typeof fetch, directUrl: string, proxyUrl:
       }
     }
 
-    // Уже решили в этой сессии, что прямой недоступен — сразу на прокси.
+    const own = init?.signal ?? (input instanceof Request ? input.signal : undefined)
+    // Only safe reads can move between endpoints. Never replay a mutation.
+    const reset = () => { clearCache(); chosen = null; proxyHookFired = false }
     if (chosen === 'proxy') {
       fireProxyHook()
-      const [pi, pinit] = toProxy(input, init)
-      return base(pi, pinit)
+      try {
+        const res = await proxyRead(input, init)
+        if (res.status < 500) return res
+        // A gateway outage must not pin this tab to a broken cached endpoint.
+      } catch (error) {
+        if (own?.aborted) throw error
+      }
+      reset()
+      // Retry this read on the direct path once, under the caller's deadline.
+      // Do not send it straight back to the proxy that just failed.
+      try {
+        const res = await base(input, init)
+        chosen = 'direct'; writeCache('direct')
+        return res
+      } catch (error) { reset(); throw error }
     }
 
-    // Пробуем прямой с коротким таймаутом; сетевой сбой/таймаут → прокси.
+    // The short timeout discovers connectivity, not query execution speed.
+    // Once direct access has answered, a legitimate >2.5s read must retain the
+    // caller's normal deadline rather than being aborted and sent to Moscow.
     const probe = new AbortController()
-    const timer = setTimeout(
+    const timer = chosen === 'direct' ? undefined : setTimeout(
       () => probe.abort(new DOMException('RU proxy: direct probe timed out', 'TimeoutError')),
       DIRECT_PROBE_MS,
     )
-    const own = init?.signal ?? (input instanceof Request ? input.signal : undefined)
     const signal = own ? AbortSignal.any([own, probe.signal]) : probe.signal
     try {
-      // Прямой ОТВЕТИЛ (любой HTTP-статус, хоть 4xx) — значит доступен.
       const res = await base(input, { ...init, signal })
       if (chosen !== 'direct') { chosen = 'direct'; writeCache('direct') }
       return res
     } catch (e) {
       clearTimeout(timer)
-      // Отмену инициировал сам вызывающий (а не наш пробный таймаут) — пробрасываем.
       if (own?.aborted) throw e
-      // Сюда доходят только чтения. Request-объект мог быть уже прочитан —
-      // повторяем лишь строковый/URL input.
       if (!(typeof input === 'string' || input instanceof URL)) throw e
       try {
-        const res = await base(swapOrigin(hrefOf(input), directOrigin, proxyOrigin), { ...init, signal: own })
-        chosen = 'proxy'; writeCache('proxy'); fireProxyHook()
+        const res = await proxyRead(input, init)
+        // A gateway error does not prove this endpoint is usable.
+        if (res.status < 500) { chosen = 'proxy'; writeCache('proxy'); fireProxyHook() }
+        else reset()
         return res
-      } catch (e2) {
-        // Прокси тоже не ответил — сбрасываем выбор, следующий раз снова пробуем прямой.
-        clearCache(); chosen = null; proxyHookFired = false
-        throw e2
-      }
+      } catch (e2) { reset(); throw e2 }
     } finally { clearTimeout(timer) }
   }
 }
