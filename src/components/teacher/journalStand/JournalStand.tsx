@@ -43,6 +43,8 @@ import { matrixRuns } from './matrixRuns'
 import { todayBoundary } from './matrixTimeline'
 import { columnSpacers } from './columnWindow'
 import { useColumnWindow } from './useColumnWindow'
+import { LessonStatusCard } from './LessonStatusCard'
+import type { RosterPaymentInfo } from '../../../lib/rosterPayments'
 import StudentReportDrawer from './StudentReportDrawer'
 import GroupOverview, { StudentOverviewCard } from './GroupOverview'
 import { studentOverview, type RosterEntry } from './overviewStats'
@@ -344,6 +346,8 @@ export function ProfileWorks({
   )
 }
 interface MatrixProps {
+  lessonPayment?: (student: Student, course: string) => RosterPaymentInfo | null
+  canOpenFinances?: boolean
   personByRow?: Map<string, StudentPerson>
   allSubjects?: boolean
   profileId?: (student: Student) => string
@@ -579,8 +583,10 @@ export function Matrix(props: MatrixProps) {
   </section>
 }
 
-function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate, personByRow, allSubjects }: MatrixProps & {attention: boolean}) {
+function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate, personByRow, allSubjects, lessonPayment, canOpenFinances = false }: MatrixProps & {attention: boolean}) {
   const { viewport, scroller: frame } = useScrollEdges()
+  const [cellMenu, setCellMenu] = useState<{ studentId: string; ref: string; anchor: HTMLButtonElement } | null>(null)
+  const contextEnabled = PLATFORM === 'pc' && !!lessonPayment
   const detail = selected.workRef ?? ''
   const visible = entries.filter(e =>
     e.student.name.toLocaleLowerCase('ru').includes(selected.search.trim().toLocaleLowerCase('ru')) &&
@@ -591,6 +597,9 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
   const byStudent = useMemo(
     () => new Map(entries.map(e => [e.student.id, new Map(e.works.map(w => [w.slot.ref, w]))])), [entries]
   )
+  const menuStudent = cellMenu && visible.find(row => row.student.id === cellMenu.studentId)?.student
+  const menuWork = cellMenu && menuStudent && byStudent.get(menuStudent.id)?.get(cellMenu.ref)
+  useEffect(() => { setCellMenu(null) }, [selected.tab, selected.course, selected.module, selected.search, transfer, attention])
   const withWork = selected.tab === 'Работы'
   // Колесо над шапкой листает таблицу вбок — общий слушатель lib/tableHeaderWheel.
   const attendanceColumns = new Map<string, JournalCell[]>()
@@ -813,8 +822,23 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
                   ].join(' · ')
                   return <td key={col.ref} aria-colindex={(columnPositions.get(col.ref) ?? 0) + 2} colSpan={span} className={!w ? 'js-unassigned-run' : undefined} data-upcoming={!!nearest && upcoming === nearest || undefined}>{w ? (
                     <button type="button" disabled={unavailable} data-selected-work={active || undefined} aria-pressed={active}
-                      className="js-cell" aria-label={label} title={label}
+                      className="js-cell" aria-label={label} title={contextEnabled ? [
+                        ...(!withWork ? [t(w.present === true ? 'Был' : w.present === false ? 'Пропуск' : 'Нет отметки')] : []),
+                        t(w.status),
+                      ].join(' · ') : label}
+                      aria-haspopup={contextEnabled && !unavailable ? 'dialog' : undefined}
+                      aria-expanded={contextEnabled && !unavailable ? cellMenu?.studentId === student.id && cellMenu.ref === col.ref : undefined}
+                      onContextMenu={contextEnabled && !unavailable ? event => {
+                        event.preventDefault()
+                        setCellMenu({ studentId: student.id, ref: col.ref, anchor: event.currentTarget })
+                      } : undefined}
+                      onKeyDown={contextEnabled && !unavailable ? event => {
+                        if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+                        event.preventDefault()
+                        setCellMenu({ studentId: student.id, ref: col.ref, anchor: event.currentTarget })
+                      } : undefined}
                       onClick={() => {
+                        setCellMenu(null)
                         set({ student: student.id, workRef: col.ref })
                         if (withWork) onOpenWork?.(student.id, col.ref)
                         else if (w.attendanceCell) onOpenAttendance?.([w.attendanceCell])
@@ -838,6 +862,19 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
         {(['right', 'bottom'] as const).map(side =>
           <i aria-hidden key={side} className={'js-scroll-fade js-fade-' + side} />)}
         {entry && <StudentPill entry={entry} work={work} open={() => set({tab: 'Обзор', workRef:''})} close={close} />}
+        {contextEnabled && cellMenu && menuStudent && menuWork && <LessonStatusCard
+          key={cellMenu.studentId + ':' + cellMenu.ref}
+          anchor={cellMenu.anchor} name={menuStudent.name} work={menuWork}
+          payment={lessonPayment?.(menuStudent, menuWork.slot.course) ?? null} canOpenFinances={canOpenFinances}
+          onClose={restore => { setCellMenu(null); if (restore) cellMenu.anchor.focus({ preventScroll: true }) }}
+          onAttendance={onOpenAttendance && menuWork.attendanceCell ? () => {
+            setCellMenu(null)
+            onOpenAttendance([menuWork.attendanceCell!])
+          } : undefined}
+          onHomework={onOpenWork ? () => {
+            setCellMenu(null)
+            onOpenWork(menuStudent.id, menuWork.slot.ref)
+          } : undefined}/>}
     </div>
   )
 }
@@ -853,6 +890,7 @@ export default function JournalStand({ owner, user, production = false }: { owne
   const isDesktop = useIsDesktop()
   const pendingAttendance = useJournalPending(null)
   const allowed = useTeacherAccess(s => s.loaded && s.canPage(page))
+  const canOpenFinances = useTeacherAccess(s => s.loaded && s.canPage('finances'))
   const journalActive = ['groups', 'gradebook', 'student'].includes(page)
   const [attendanceCells, setAttendanceCellsState] = useState<{ cells: JournalCell[]; preset?: AttendancePreset } | null>(null)
   const setAttendanceCells = (cells: JournalCell[] | null, preset?: AttendancePreset) => setAttendanceCellsState(cells ? { cells, preset } : null)
@@ -1111,6 +1149,8 @@ export default function JournalStand({ owner, user, production = false }: { owne
                       onImport={(students, columns) => setImportScope({ students, columns })}
                       onSetDate={(column, students) => setLessonDate({ column, students })}
                       onOpenWork={homework.openStudent}
+                      lessonPayment={(student, courseId) => canOpenFinances && !error && index ? coursePaymentStudent(data, index, courseId, student) : null}
+                      canOpenFinances={canOpenFinances}
                       onOpenAssignment={ref => homework.openAssignment(ref, unique.map(e => e.student.id))}
                       groups={data.groups}
                       scopeLabel={scopeLabel}

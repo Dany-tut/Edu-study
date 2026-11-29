@@ -16,7 +16,7 @@
 .admin-test-data-details>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; padding:14px 0; border-top:1px solid var(--color-border); font-size:14px; }
 .admin-test-data-details dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
 .admin-test-data-note { padding:16px; }
-.admin-test-data .admin-test-data-success { color:var(--color-green-text); }
+.admin-test-data .admin-test-data-success { color:var(--color-green-text); margin:0 24px 12px; }
 html[data-platform="iphone"] .admin-test-data-actions,html[data-platform="android"] .admin-test-data-actions { position:sticky; bottom:0; padding:8px 0; }
 html[data-platform="ipad"] .admin-test-data-actions { display:flex; justify-content:flex-end; width:100%; }
 

@@ -1,0 +1,80 @@
+.jl-status-card {
+  position: fixed;
+  width: min(370px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-2);
+  color: var(--color-text);
+  box-shadow: var(--shadow-dropdown);
+}
+.jl-status-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.jl-status-card header strong { font-size: 16px; }
+.jl-status-card header div div, .jl-status-tile small { color: var(--color-text-2); }
+.jl-status-close, .jl-status-tile button {
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: var(--color-bg-3);
+  border-radius: 8px;
+}
+.jl-status-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+.jl-status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.jl-status-tile {
+  --jl-material: #ae96f2;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg-3);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.jl-status-tile[data-wide] { grid-column: 1 / -1; }
+.jl-status-tile[data-tone="rose"] { --jl-material: #efa1b2; }
+.jl-status-tile[data-tone="amber"] { --jl-material: #f8bd7a; }
+.jl-status-tile[data-tone="mint"] { --jl-material: #81caae; }
+.jl-status-label { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--color-text-2); }
+.jl-status-label span {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: #302039;
+  border: 1px solid color-mix(in srgb, var(--jl-material), white 40%);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--jl-material), white 56%), var(--jl-material) 70%);
+  box-shadow: 1px 2px color-mix(in srgb, var(--jl-material), #39213e 45%);
+  transform: rotate(-7deg);
+}
+.jl-status-tile button {
+  justify-self: start;
+  padding: 4px 6px;
+  min-height: 32px;
+  text-align: left;
+  background: var(--color-bg-2);
+}
+.jl-status-payment { margin-top: 7px; padding: 9px; background: var(--color-bg-3); border-radius: 10px; font-size: 13px; }
+.jl-status-payment a { color: inherit; }
