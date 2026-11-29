@@ -475,7 +475,8 @@
 }
 .jo-table-scroll {
   overflow-x: auto;
-  overscroll-behavior-x: contain;
+  /* No rubber band: the bounce would slide the sticky name column away from its edge. */
+  overscroll-behavior-x: none;
   mask-image: linear-gradient(
     to right,
     #000,

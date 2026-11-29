@@ -152,7 +152,6 @@
 
 .cj-table-frame { position:relative; min-width:0; max-width:100%; }
 .cj-table-fade { position:absolute; top:0; bottom:0; width:22px; pointer-events:none; z-index:3; opacity:0; }
-.js-matrix-viewport[data-edges~="left"] th:first-child::before,
 .cj-table-frame[data-edges~="left"] th:first-child::after,
 .jo-table-frame[data-edges~="left"] th:first-child::after {
   content: '';
@@ -161,6 +160,10 @@
   inset: 0 auto 0 100%;
   width: 22px;
   background: linear-gradient(to right, var(--color-bg-2) 2px, transparent);
+}
+/* The overview header is a bg-3 pill: fade into the same colour, not a lighter band. */
+.jo-table-frame[data-edges~="left"] thead th:first-child::after {
+  background: linear-gradient(to right, var(--color-bg-3) 2px, transparent);
 }
 .cj-table-fade-right { right:0; background:linear-gradient(to left,var(--color-bg-2),transparent); }
 .cj-table-frame[data-edges~="left"]>.cj-table-fade-left,.cj-table-frame[data-edges~="right"]>.cj-table-fade-right { opacity:1; }
