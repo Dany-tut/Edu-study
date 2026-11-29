@@ -1,0 +1,10 @@
+{
+  "src/components/HomeworkFlow.tsx": "77950b2f39ccbc60fc65d2b6d64fa39bf28f6a8b03a139ee3b6ccd92f76a624f",
+  "src/components/HomeworkStudyNavigation.tsx": "297aa33e0185abefd4eb70a01b2171e20fc8e76633e9f8bf1c9308fcc0e2c009",
+  "src/components/homeworkStudyNavigation.css": "29b4b03296c70a18306f7baec730152bfdf1c7070b6e61544e0ea8be4f069478",
+  "src/components/teacher/konspektRich/KonspektOutline.tsx": "68fe5eb987068758465c6d99a03921c811964b9609691d90fd953a0327bd1ffa",
+  "src/components/teacher/konspektRich/KonspektRichEditor.tsx": "92eda09187a8e0dbbabe3fad97d094d85502db65bc2d3e0d8905832f55b4dcc5",
+  "src/components/teacher/konspektRich/konspektWritingModes.css": "926740777770104e6a2e89d2e8c6494edcab8bc038ea2fbfa32821db99a1bffd",
+  "src/lib/i18nEn.ts": "5c558e9d5088a208e6630ee179495653077871039d2a8c898a557412188b310d",
+  "src/pages/teacher/TeacherCourseEditorPage.tsx": "bfdd58d308280dbac65fd24f7f560cbda003915cc205ca42719560d6a8506d22"
+}

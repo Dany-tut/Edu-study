@@ -1,10 +1,10 @@
 import ScrollFade from '../../ScrollFade'
-import { ChevronDown, ChevronRight, X } from '../../icons/appIcons'
+import { ChevronDown, ChevronRight } from '../../icons/appIcons'
 import { useT } from '../../../lib/i18n'
 import { textFadeLines } from '../../../lib/textFades'
 import type { StructureSnapshot } from './konspektStructure'
 
-export default function KonspektOutline({ snapshot, active, onJump, onToggle, onAll, onClose }: {
+export default function KonspektOutline({ snapshot, active, onJump, onToggle, onAll }: {
   snapshot: StructureSnapshot; active: string | null; onJump: (id: string) => void
   onToggle: (id: string) => void; onAll: (collapsed: boolean) => void; onClose: () => void
 }) {
@@ -12,7 +12,7 @@ export default function KonspektOutline({ snapshot, active, onJump, onToggle, on
   const byId = new Map(snapshot.headings.map(h => [h.id, h]))
   const visible = snapshot.headings.filter(h => !h.parent || !snapshot.collapsed.has(h.parent))
   return <aside className="kx-outline" aria-label={t('Структура конспекта')}>
-    <div className="kx-outline-header"><strong>{t('Структура')}</strong><small>{snapshot.headings.length}</small><button type="button" data-hover="layer" aria-label={t('Закрыть структуру')} onClick={onClose}><X size={14} /></button></div>
+
     <div className="kx-outline-actions"><button type="button" data-hover="layer" disabled={!snapshot.headings.length} onClick={() => onAll(true)}>{t('Свернуть все')}</button><button type="button" data-hover="layer" disabled={!snapshot.collapsed.size} onClick={() => onAll(false)}>{t('Развернуть все')}</button></div>
     <ScrollFade maxHeight="100%" style={{ flex: 1, minHeight: 0 }} scrollStyle={{ height: '100%' }} overlayScrollbar>
       <nav className="kx-outline-list" aria-label={t('Оглавление')}>

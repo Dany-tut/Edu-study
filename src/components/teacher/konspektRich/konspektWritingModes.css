@@ -44,3 +44,15 @@
 .ce-writing-focus .ce-theory-label { display:none !important; }
 .ce-writing-focus .kx-shell { max-width:1000px; margin:0 auto; }
 .ce-writing-focus .kx-document-scroll .kx-editor { margin:0 auto; }
+
+/* Course editor: contents live under lesson format, outside the document field. */
+.ce-format-host { flex:none; }
+.ce-structure-target:empty { display:none; }
+.ce-structure-target:not(:empty) { display:flex; flex:1; min-height:0; margin-top:14px; }
+.ce-structure-target .kx-outline { position:static; width:100%; max-width:none; height:100%; max-height:none; min-height:0; border:0; background:transparent; border-radius:0; padding:8px 0; }
+.ce-structure-target .kx-outline-list { border-left:1px solid var(--color-border-soft); margin-left:5px; padding-left:5px; }
+.ce-structure-target .kx-outline-actions { border:0; padding-left:10px; }
+.ce-course-editor.ce-writing-focus .ce-course-left:has(.kx-outline) { display:flex !important; width:228px !important; margin:0 !important; }
+.ce-writing-focus .ce-lesson-rail { width:100% !important; padding:0 !important; overflow:hidden !important; }
+.ce-writing-focus .ce-format-host { display:none; }
+.ce-writing-focus .ce-structure-target { margin-top:0; }

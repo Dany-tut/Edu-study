@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": [
+    "../../src/components/HomeworkStudyNavigation.tsx",
+    "../../src/globals.d.ts",
+    "../../src/components/HomeworkFlow.tsx",
+    "../../src/pages/teacher/TeacherCourseEditorPage.tsx"
+  ]
+}

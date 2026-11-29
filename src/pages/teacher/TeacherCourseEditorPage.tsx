@@ -1386,7 +1386,7 @@ function mskTimeToLocal(hhmm: string, tz: string): string | null {
 // recording date/time/duration mirrors into the lesson schedule (date+time+
 // duration) until the teacher edits the lesson date by hand (lessonSchedManual) —
 // at which point the two diverge into separate track nodes.
-function ScheduleCard({
+export function ScheduleCard({
   scope, lesson, onUpdate,
 }: {
   scope: 'rec' | 'lesson'
@@ -2595,11 +2595,12 @@ function TheoryFigure({
  * пустая строка нового абзаца исчезала бы прямо под руками.
  */
 function TheoryEditor({
-  lesson, onUpdate, subject, writingFocus = false, onWritingFocusChange,
+  lesson, onUpdate, subject, writingFocus = false, onWritingFocusChange, structureTarget,
 }: {
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
   writingFocus?: boolean
+  structureTarget?: HTMLElement | null
   onWritingFocusChange?: (focus: boolean) => void
   /** Предмет курса — с него открывается выбор 3D-модели. */
   subject?: string
@@ -2763,7 +2764,7 @@ function TheoryEditor({
 
       {mode === 'rich' ? (
         <Suspense fallback={<div style={{ ...inputSt, minHeight: 140 }} />}>
-          <KonspektRichEditor writingFocus={writingFocus} onWritingFocusChange={onWritingFocusChange}
+          <KonspektRichEditor structureTarget={structureTarget} writingFocus={writingFocus} onWritingFocusChange={onWritingFocusChange}
             theory={theory}
             placeholder={placeholder}
             onTheory={next => pushTheory(next)}
@@ -2909,12 +2910,13 @@ function RecapInLesson({ lesson, onUpdate }: { lesson: CELesson; onUpdate: (upda
 }
 
 export function CenterLesson({
-  lesson, onUpdate, subject, heldFiles, onClearHeldFiles, writingFocus = false, onWritingFocusChange,
+  lesson, onUpdate, subject, heldFiles, onClearHeldFiles, writingFocus = false, onWritingFocusChange, structureTarget,
 }: {
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
   subject?: string
   writingFocus?: boolean
+  structureTarget?: HTMLElement | null
   onWritingFocusChange?: (focus: boolean) => void
   /** Файлы, которые убраны только здесь: у учеников они ещё есть (lib/lessonHeldFiles). */
   heldFiles?: LessonFiles | null
@@ -3173,7 +3175,7 @@ export function CenterLesson({
         </div>
 
         <div className="ce-theory-host">
-          <TheoryEditor lesson={lesson} onUpdate={onUpdate} subject={subject} writingFocus={writingFocus} onWritingFocusChange={onWritingFocusChange} />
+          <TheoryEditor lesson={lesson} onUpdate={onUpdate} subject={subject} structureTarget={structureTarget} writingFocus={writingFocus} onWritingFocusChange={onWritingFocusChange} />
         </div>
         <RecapInLesson lesson={lesson} onUpdate={onUpdate} />
       </div>
@@ -5691,6 +5693,10 @@ export function RightPanelLessons({
   lessonShortIdById: Record<string, string>
 }) {
   const t = useT()
+  // Match the task-source footer on PC; keep the native layouts unchanged.
+  const footerControlHeight = PLATFORM === 'pc' ? 44 : RAIL_CONTROL_H
+  const footerGap = PLATFORM === 'pc' ? 8 : RAIL_ROW_GAP
+  const footerColumnGap = PLATFORM === 'pc' ? 8 : 6
   const visibilityCourse = course.dbCourseId ?? course.id
   // Записи из папки Диска: папки модулей и облачко статуса у каждого урока.
   const recordings = useCourseRecordings(course.dbCourseId ? course.modules.map(m => m.id) : [])
@@ -6257,42 +6263,42 @@ export function RightPanelLessons({
         </div>
       </div>
 
-      <div style={{ padding: RAIL_PAD, borderTop: '1px solid var(--color-border-soft)', flexShrink: 0 }}>
+      <div data-lesson-rail-footer style={{ padding: RAIL_PAD, borderTop: '1px solid var(--color-border-soft)', flexShrink: 0 }}>
         {addingModule ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: RAIL_ROW_GAP }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: footerGap }}>
             <input
               value={newModuleLabel}
               onChange={e => setNewModuleLabel(e.target.value)}
               placeholder={t('Название модуля')}
-              style={railFieldSt}
+              style={{ ...railFieldSt, height: footerControlHeight }}
               autoFocus
               onKeyDown={e => { if (e.key === 'Enter') addModule(); if (e.key === 'Escape') setAddingModule(false) }}
             />
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: footerColumnGap }}>
               <button data-hover="layer" onClick={() => setAddingModule(false)}
-                style={{ ...btn('S', 'secondary'), flex: 1, height: RAIL_CONTROL_H, borderRadius: 12, fontSize: 13, fontWeight: 700 }}>
+                style={{ ...btn('S', 'secondary'), flex: 1, height: footerControlHeight, borderRadius: 12, fontSize: 13, fontWeight: 700 }}>
                 <OpticalText as="iskra-button-label">{t('Отмена')}</OpticalText>
               </button>
               <button onClick={addModule}
                 className="rail-tone-btn" data-tone="green"
-                style={btn('S', 'primary', { flex: 1, height: RAIL_CONTROL_H, borderRadius: 12, fontSize: 13, fontWeight: 700, background: 'var(--color-green-soft)', color: 'var(--color-green-text)' })}>
+                style={btn('S', 'primary', { flex: 1, height: footerControlHeight, borderRadius: 12, fontSize: 13, fontWeight: 700, background: 'var(--color-green-soft)', color: 'var(--color-green-text)' })}>
                 <OpticalText as="iskra-button-label">{t('Создать')}</OpticalText>
               </button>
             </div>
           </div>
         ) : (
           <>
-            <div style={{ display: 'flex', gap: 6, marginBottom: RAIL_ROW_GAP }}>
+            <div style={{ display: 'flex', gap: footerColumnGap, marginBottom: footerGap }}>
               <input
                 value={newTitle}
                 onChange={e => setNewTitle(e.target.value)}
                 placeholder={t('Название урока…')}
-                style={railFieldSt}
+                style={{ ...railFieldSt, height: footerControlHeight }}
                 onKeyDown={e => { if (e.key === 'Enter') addLesson() }}
               />
               <button onClick={addLesson} aria-label={t('Добавить урок')} title={t('Добавить урок')}
                 className="rail-tone-btn" data-tone="green" style={{
-                width: RAIL_CONTROL_H, height: RAIL_CONTROL_H, borderRadius: 12, border: 'none',
+                width: footerControlHeight, height: footerControlHeight, borderRadius: 12, border: 'none',
                 background: 'var(--color-green-soft)', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 color: 'var(--color-green-text)', flexShrink: 0,
@@ -6300,20 +6306,20 @@ export function RightPanelLessons({
                 <Plus size={16} />
               </button>
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: footerColumnGap }}>
               <button onClick={() => setAddingModule(true)} className="rail-surface-btn" style={{
-                flex: 1, height: RAIL_CONTROL_H, borderRadius: 12,
+                flex: 1, height: footerControlHeight, borderRadius: 12,
                 border: '1.5px solid transparent', background: 'var(--color-bg-3)',
                 cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--color-text-2)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontFamily: 'inherit',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: footerGap, fontFamily: 'inherit',
               }}>
                 <Layers size={16} /> <OpticalText as="iskra-button-label">{t('Модуль')}</OpticalText>
               </button>
               <button onClick={addTest} className="rail-surface-btn" data-tone="green" style={{
-                flex: 1, height: RAIL_CONTROL_H, borderRadius: 12,
+                flex: 1, height: footerControlHeight, borderRadius: 12,
                 border: '1.5px solid transparent', background: 'var(--color-green-soft)',
                 cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--color-green-text)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontFamily: 'inherit',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: footerGap, fontFamily: 'inherit',
               }}>
                 <TimedTest size={16} /> <OpticalText as="iskra-button-label">{t('Тест')}</OpticalText>
               </button>
@@ -6796,6 +6802,7 @@ export default function TeacherCourseEditorPage() {
   // Вкладка «Запись» в открытом виде делится на «Оригинал | Предпросмотр».
   const [recordingView, setRecordingView] = useState<'original' | 'preview'>('original')
   const [recordingLinesSlot, setRecordingLinesSlot] = useState<HTMLDivElement | null>(null)
+  const [lessonStructureTarget, setLessonStructureTarget] = useState<HTMLDivElement | null>(null)
   // Открытая домашка урока (основная / доп., см. hwSlot) — lifted here so the left
   // meta rail and the center task list stay in sync. Живёт на уровне страницы,
   // поэтому переключение урока его не сбрасывает; в sessionStorage — чтобы
@@ -8831,7 +8838,7 @@ export default function TeacherCourseEditorPage() {
             /* Inner fixed-width so the rail content never reflows.
                Скроллер здесь же: карточки расписания и «Кому дать доступ»
                своего скролла не имеют, а в невысоком окне не помещаются. */
-            <div className="no-scrollbar" style={{ ...railInnerSt, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+            <div className="no-scrollbar ce-lesson-rail" style={{ ...railInnerSt, overflowY: 'auto', overscrollBehavior: 'contain' }}>
               {/* Тот же приём, что и снаружи: ключ по вкладке даёт ремоунт с
                   проявлением, без цикла выхода. */}
               <motion.div
@@ -8842,13 +8849,14 @@ export default function TeacherCourseEditorPage() {
                 style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}
               >
                 {lessonMode === 'recording' && <div ref={setRecordingLinesSlot} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }} />}
-                {lessonMode === 'lesson' && (
-                  <ScheduleCard
+                {lessonMode === 'lesson' && (<>
+                  <div className="ce-format-host"><ScheduleCard
                     scope="lesson"
                     lesson={selectedLesson}
                     onUpdate={updateLesson}
-                  />
-                )}
+                  /></div>
+                  {PLATFORM === 'pc' && <div className="ce-structure-target" ref={setLessonStructureTarget} />}
+                </>)}
                 {lessonMode === 'homework' && (
                   <HomeworkLeftPanel
                     lesson={selectedLesson}
@@ -9067,6 +9075,7 @@ export default function TeacherCourseEditorPage() {
                     )}
                     {lessonMode === 'lesson' && (
                       <CenterLesson key={selectedLesson.id} lesson={selectedLesson} onUpdate={updateLesson} subject={course.subject}
+                        structureTarget={PLATFORM === 'pc' ? lessonStructureTarget : undefined}
                         writingFocus={writingFocus} onWritingFocusChange={on => setFocusLessonId(on ? selectedLesson.id : null)}
                         heldFiles={heldFilesFor(selectedLesson)} onClearHeldFiles={() => clearHeldFiles(selectedLesson)} />
                     )}

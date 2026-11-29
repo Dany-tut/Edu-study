@@ -1,0 +1,10 @@
+[
+  {
+    "name": "actual ScheduleCard/CenterLesson portal/focus/20toggles/folds/no-write light",
+    "status": "PASS"
+  },
+  {
+    "name": "actual ScheduleCard/CenterLesson portal/focus/20toggles/folds/no-write dark",
+    "status": "PASS"
+  }
+]

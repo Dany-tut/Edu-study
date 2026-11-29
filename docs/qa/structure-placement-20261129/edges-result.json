@@ -1,0 +1,59 @@
+[
+  {
+    "name": "60 questions left/right start-middle-end fades, reduced motion, same input/raw frames",
+    "frames": 51,
+    "status": "PASS"
+  },
+  {
+    "name": "language flow jump uses original queue and retains answers",
+    "status": "PASS"
+  },
+  {
+    "name": "teacher normal/focus portal 3sizes light",
+    "status": "PASS"
+  },
+  {
+    "name": "teacher normal/focus portal 3sizes dark",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary iphone 390 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary iphone 390 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary iphone 320 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary iphone 320 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary ipad 820 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary ipad 820 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary ipad 1180 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary ipad 1180 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary android 412 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy student+teacher boundary android 412 dark",
+    "status": "PASS"
+  }
+]

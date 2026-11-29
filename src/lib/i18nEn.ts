@@ -10,6 +10,12 @@
 // поправить надо и там.
 
 export const EN: Record<string, string> = {
+  'Оглавление домашки': 'Homework contents',
+  'Задания и прогресс': 'Tasks and progress',
+  'Номера заданий': 'Task numbers',
+  'Есть ответ': 'Answered',
+  'Прогресс домашней работы': 'Homework progress',
+
   "Оглавление": "Table of contents",
   "Структура конспекта": "Notes outline",
   "Закрыть структуру": "Close outline",

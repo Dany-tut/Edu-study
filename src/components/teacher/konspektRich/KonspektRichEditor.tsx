@@ -21,6 +21,7 @@ import { Node as TNode, Extension, InputRule } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { createPortal } from 'react-dom'
 import { useEditor, EditorContent, NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer, BubbleMenu, type NodeViewProps, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -349,6 +350,8 @@ export type KonspektRichProps = {
   theory: string
   /** UI modes are controlled by the course layout, never serialized with theory. */
   writingFocus?: boolean
+  /** External course rail. null waits for its mount; undefined keeps the standalone layout. */
+  structureTarget?: HTMLElement | null
   onWritingFocusChange?: (focus: boolean) => void
   onTheory: (next: string) => void
   placeholder: string
@@ -718,6 +721,21 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   }
 
   if (!editor) return null
+  const structurePanel = writingModes && structureOpen ? <KonspektOutline snapshot={outline} active={activeHeading}
+            onClose={() => setStructureOpen(false)} onToggle={id => changeStructure(editor.view, { toggle: id })}
+            onAll={all => changeStructure(editor.view, { all })} onJump={id => {
+              changeStructure(editor.view, { reveal: id }); setActiveHeading(id)
+              requestAnimationFrame(() => {
+                const heading = editor.view.dom.querySelector<HTMLElement>(`[data-outline-id="${id}"]`)
+                if (!heading) return
+                let scroller: HTMLElement | null = documentScroll.ref.current
+                if (!props.writingFocus) {
+                  scroller = writingShell.current?.parentElement ?? null
+                  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+                }
+                if (scroller) scroller.scrollTop += heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 24
+              })
+            }} /> : null
   return (
     <Media.Provider value={media}>
       <div ref={writingShell} className="kx-shell" data-writing-modes={writingModes || undefined} data-writing-focus={props.writingFocus || undefined} data-structure={structureOpen || undefined} data-has-sections={outline.headings.length > 0 || undefined} style={{ ...FIELD, padding: '18px 20px', height: props.writingFocus ? '100%' : 'auto', minHeight: props.writingFocus ? 0 : 140, ...(props.writingFocus ? { flex: 1 } : {}) }}>
@@ -772,21 +790,8 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
           </div>
         </>}
         <div className="kx-writing-body">
-          {writingModes && structureOpen && <KonspektOutline snapshot={outline} active={activeHeading}
-            onClose={() => setStructureOpen(false)} onToggle={id => changeStructure(editor.view, { toggle: id })}
-            onAll={all => changeStructure(editor.view, { all })} onJump={id => {
-              changeStructure(editor.view, { reveal: id }); setActiveHeading(id)
-              requestAnimationFrame(() => {
-                const heading = editor.view.dom.querySelector<HTMLElement>(`[data-outline-id="${id}"]`)
-                if (!heading) return
-                let scroller: HTMLElement | null = documentScroll.ref.current
-                if (!props.writingFocus) {
-                  scroller = writingShell.current?.parentElement ?? null
-                  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
-                }
-                if (scroller) scroller.scrollTop += heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 24
-              })
-            }} />}
+          {structurePanel && (props.structureTarget === undefined ? structurePanel
+            : props.structureTarget ? createPortal(structurePanel, props.structureTarget) : null)}
           <div className="kx-document-frame">
             {props.writingFocus && <ScrollOverlays thumb={documentScroll.thumb} />}
             <div ref={documentScroll.ref} className="kx-document-scroll no-scrollbar" onScroll={documentScroll.onScroll} style={props.writingFocus ? fadeMask(documentScroll.fade) : undefined}>

@@ -102,6 +102,7 @@ import { reviewSlots, buildReviewTasks, gradeFor, type ReviewTask } from '../lib
 import VocabIntro from './VocabIntro'
 import LessonReview from './LessonReview'
 import HomeworkFlowBar from './HomeworkFlowBar'
+import { HomeworkStudyOutline, HomeworkStudyTasks, homeworkNavigationGroups, useHomeworkReadingQuestion, type HomeworkNavigationItem } from './HomeworkStudyNavigation'
 import { HW_COLUMN_LEFT, hwColumnWidth, useHomeworkColumnVars } from '../lib/homeworkColumn'
 import { HomeworkViewportChrome } from './MobileHomeworkViewport'
 import HomeworkResultActions from './HomeworkResultActions'
@@ -3052,6 +3053,20 @@ export default function HomeworkFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queueOn, flowMode, flowPosition, flowQuestion?.id])
 
+  const studyNavigation = PLATFORM === 'pc' && !isMobile && selectedLevel === 'basic' && basicQuestions.length > 0
+  const navigationItems: HomeworkNavigationItem[] = studyNavigation ? basicQuestions.map(question => {
+    const given = state.basicAnswers[question.id]
+    const answered = taskBodyMissing(question) || questionAnswered(question, given)
+    const revealed = state.basicSubmitted || !!state.basicChecked[question.id]
+      || (questionIsChoice(question) && !questionIsMulti(question) && answered)
+    return { id: question.id, label: question.prompt || question.front || t('Задание'), answered,
+      verdict: revealed && questionAutoGradable(question) && answered
+        ? (!state.basicHints[question.id] && questionCorrect(question, given) ? 'correct' : 'wrong') : undefined }
+  }) : []
+  const navigationGroups = homeworkNavigationGroups(navigationItems, sectionStarts, number => `${t('Часть')} ${number}`)
+  const readingQuestionId = useHomeworkReadingQuestion(columnRef, questionSectionRefs,
+    basicQuestions.map(question => question.id), studyNavigation, flowMode ? flowQuestion?.id : undefined)
+
   const flowGiven = flowQuestion ? state.basicAnswers[flowQuestion.id] : undefined
   const flowAnswered = !!flowQuestion && questionAnswered(flowQuestion, flowGiven)
   const flowAuto = !!flowQuestion && questionAutoGradable(flowQuestion)
@@ -3245,7 +3260,17 @@ export default function HomeworkFlow({
       if (pos >= 0) { goToFlowStep(flowFirst + pos); return }
       if (at >= 0) { goToFlowStep(flowFirst + at); return }
     }
-    questionSectionRefs.current[questionId]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const section = questionSectionRefs.current[questionId]
+    if (studyNavigation && section) {
+      let scroller = section.parentElement
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+      if (scroller) {
+        scroller.scrollTo({ top: scroller.scrollTop + section.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 112,
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+        return
+      }
+    }
+    section?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
   const jumpToSummary = () => {
@@ -3375,7 +3400,7 @@ export default function HomeworkFlow({
       lang={theoryLang}
       glossSubject={flowSubject}
     />
-    <div className="flex flex-col" style={{ gap: 18 }}>
+    <div className={`flex flex-col${studyNavigation ? ' hw-study-host' : ''}`} style={{ gap: 18 }}>
       {/* Rest-state Back / title / level row — in the scroll flow; fades out as
           the page docks onto the topbar line. */}
       <motion.div
@@ -3492,7 +3517,7 @@ export default function HomeworkFlow({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={SPRING}
-        className="grid grid-cols-1 lg:grid-cols-[minmax(260px,300px)_minmax(0,1fr)] items-start"
+        className={studyNavigation ? "grid hw-study-layout items-start" : "grid grid-cols-1 lg:grid-cols-[minmax(260px,300px)_minmax(0,1fr)] items-start"}
         style={{ gap: 16 }}
       >
         {/* На телефоне рейл со структурой домашки стоит НАД заданием и занимает
@@ -3501,7 +3526,7 @@ export default function HomeworkFlow({
             это ровно то, что «сбивает»: между кнопкой «начать» и первым словом
             оказывается экран текста, который читают один раз в жизни. На
             мониторе рейл остаётся сбоку и заданию не мешает. */}
-        {(!flowMode || flowFinished || !isMobile) && (
+        {studyNavigation ? <HomeworkStudyOutline groups={navigationGroups} activeId={readingQuestionId} onJump={jumpToQuestion} /> : (!flowMode || flowFinished || !isMobile) && (
         <aside
           className="flex flex-col"
           style={isMobile ? {
@@ -3849,6 +3874,7 @@ export default function HomeworkFlow({
                   )}
                   <section
                     ref={el => { questionSectionRefs.current[question.id] = el }}
+                    data-homework-question={question.id}
                     className="flex flex-col"
                     style={isMobile ? {
                       // На узком экране карточка занимает его целиком, и коробка
@@ -4925,7 +4951,7 @@ export default function HomeworkFlow({
                 transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
                 style={{
                   position: 'fixed',
-                  display: flowMode && !flowFinished ? 'none' : undefined,
+                  display: studyNavigation || (flowMode && !flowFinished) ? 'none' : undefined,
                   // env() safe-area is folded into the animated `bottom` via marginBottom
                   // so framer can tween the numeric part while the inset stays applied.
                   marginBottom: isMobile ? 'env(safe-area-inset-bottom, 0px)' : 0,
@@ -5018,6 +5044,10 @@ export default function HomeworkFlow({
             </div>
           )}
         </main>
+        {studyNavigation && <HomeworkStudyTasks items={navigationItems} activeId={readingQuestionId}
+          submitted={state.basicSubmitted} onJump={jumpToQuestion} onSummary={jumpToSummary}
+          facts={<HomeworkFacts level={basicLevel} t={t} />}
+          onSubmit={!flowMode || flowFinished ? () => { void submitBasic() } : undefined} />}
       </motion.div>
     </div>
 

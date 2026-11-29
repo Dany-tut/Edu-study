@@ -1,0 +1,95 @@
+
+> student-dashboard@1.0.0 check:ui
+> node scripts/checkUiRules.mjs && node scripts/checkProfileSectionPersistence.mjs && node scripts/buildTranscriptionModule.mjs --check && node scripts/checkWidgetSizing.mjs && npm run icons:check && npm run check:lesson-montage && npm run check:transcript-terms && npm run check:transcript-corrections && npm run check:homework-facts && npm run check:homework-result-view && npm run check:student-widgets && npm run check:mobile && npm run check:chapter-variants
+
+PASS SURFACE-01: no dashed/dotted UI borders in TS/TSX/CSS
+Overlay fades: 288 narrow/short/edge positioning cases, fixed-action and shared-title integration passed
+Optical text: unchanged default markup, opt-in title/fade preservation, rich-content exclusion, invalid metrics fallback and bounded offsets passed
+Overlay fades: explicit icons and controls stay outside marked text across all TSX sources
+Overlay geometry: software-keyboard height and viewport panning passed
+PASS: 2000 offscreen labels cause zero layout reads; visible masks, re-entry, fitting text, node removal and older-browser fallback preserved
+Text fades: all source files, guard fixtures, single/multiline/RTL/fit/resize mask cases passed
+iPhone top alignment: shared baseline and documented layout exceptions passed
+UI rules: scroll edges, schedule text fades, mobile card integration and durable rule links passed
+Profile section restore: main/friends/integrations/settings, notification isolation, unavailable storage and embedded profile passed
+Transcription module 5fa02ce61892; installer d54dce0bfe77
+25 types, 300 migrations and discrete resize scenarios passed; metrics support 1×1, calendar protected
+Reset templates: equal cards, shared edges, no overlaps, equal desktop insets passed
+Useful size review: 19 widgets, explicit pairs, no forced tall metrics, three screens
+Manual empty rows, reload/resize persistence, canonical and legacy matrix links passed
+All 19 widgets snap unsupported pairs while preserving manual rows
+Attention summary: 1×1 resize is reachable on all desk widths
+All independent metrics: 1×1 ↔ illustrated 2×1 at three desk widths
+147 horizontal drag cases: equal/mixed widths, both directions, unchanged lower rows, free gaps and reload passed
+Mixed heights: horizontal swap when it fits, collision-safe fallback when a lower card blocks it
+
+> student-dashboard@1.0.0 icons:check
+> node scripts/buildLoopIcons.mjs --check && node scripts/checkLoopIcons.mjs && node scripts/checkLoopIconBounds.mjs && node scripts/checkLoopFills.mjs && node scripts/checkLoopUi.mjs
+
+Verified 252 Loop drawings and 251 shared exports in /Users/dany/Cursor/student-dashboard/.claude/worktrees/structure-placement-20261129/
+Loop coverage: 250 Figma glyphs + Heart, 408 icon imports, 10 native symbols (light/dark). No direct Lucide bypasses.
+Loop bounds: 252 drawings × 4 stroke widths; no clipped ink.
+Loop fills: 252 web drawings, both themes, explicit active fills and 20 native assets verified.
+Loop UI policy: 645 UI files; CSS SVG, subject labels, action arrows and status glyphs checked; mutation fixtures passed.
+
+> student-dashboard@1.0.0 check:lesson-montage
+> esbuild scripts/checkLessonMontage.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkLessonMontage.mjs --log-level=error && node node_modules/.cache/checkLessonMontage.mjs && npm run check:lesson-recap
+
+Lesson montage: pauses (floor, speechless, board), edited time, player plan, voices and level storage passed
+Lesson montage: student timeline mapping passed
+Lesson montage: lesson stats passed
+Lesson montage: course trend passed
+Lesson edit: glue, trim, cuts, player plan and storage passed
+Lesson edit: glued transcription merge passed
+
+> student-dashboard@1.0.0 check:lesson-recap
+> esbuild scripts/checkLessonRecap.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkLessonRecap.mjs --log-level=error --define:import.meta.env='{"VITE_SUPABASE_URL":"http://stub.local","VITE_SUPABASE_PUBLISHABLE_KEY":"stub"}' && node node_modules/.cache/checkLessonRecap.mjs
+
+lesson recap: ok
+
+> student-dashboard@1.0.0 check:transcript-terms
+> esbuild scripts/checkTranscriptTerms.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkTranscriptTerms.mjs --log-level=error --define:import.meta.env='{"VITE_SUPABASE_URL":"http://stub.local","VITE_SUPABASE_PUBLISHABLE_KEY":"stub"}' && node node_modules/.cache/checkTranscriptTerms.mjs
+
+Transcript terms: edit pairs, module pack and subject keys passed
+
+> student-dashboard@1.0.0 check:transcript-corrections
+> node scripts/checkTranscriptCorrections.mjs
+
+PASS exact/case/title/speech memory, boundaries, offline queue, deduped sends, A/B, late acknowledgement
+
+> student-dashboard@1.0.0 check:homework-facts
+> esbuild scripts/checkHomeworkFacts.mjs --packages=external --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkHomeworkFacts.mjs --log-level=error --define:import.meta.env='{"VITE_SUPABASE_URL":"http://stub.local","VITE_SUPABASE_PUBLISHABLE_KEY":"stub"}' && node node_modules/.cache/checkHomeworkFacts.mjs
+
+Homework facts: rendered dated, undated and mixed assignments passed
+
+> student-dashboard@1.0.0 check:homework-result-view
+> esbuild scripts/checkHomeworkResultView.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkHomeworkResultView.mjs --log-level=error && node node_modules/.cache/checkHomeworkResultView.mjs
+
+PASS: homework result view (13 cases + ResultModal wiring)
+
+> student-dashboard@1.0.0 check:student-widgets
+> node scripts/checkStudentWidgetMatrix.mjs && node scripts/checkStudentSubject.mjs
+
+Student home matrix: 13 production presentations, 9 exact carousel sizes, 2214 theme/state/size cases; overflow detector regression passed
+PASS: 32 student subject checks — источник предмета, поле формы и скоуп виджетов.
+
+> student-dashboard@1.0.0 check:mobile
+> node scripts/checkMobileGestures.mjs && node scripts/checkMobileHomeworkReview.mjs && npm run check:standalone-homework
+
+Mobile gestures: cancel/multitouch, stale flick, nested scrolling, editing, no-drag handles, horizontal rows and top-dialog isolation passed
+Keyboard: Safari/PWA/panning/native resizing, browser chrome and pinch zoom fixtures passed
+PASS: new attempts re-open the same progress row; legacy drafts are isolated; latest linked submissions are unique
+PASS: basic snapshots stay out of hard review; legacy hard survives; standalone and extra homework titles resolve
+
+> student-dashboard@1.0.0 check:standalone-homework
+> node scripts/checkStandaloneHomeworkRecovery.mjs
+
+PASS: standalone transient recovery, authoritative empty/denied reads, progress freshness, ownership/auth/group isolation, late responses and optional metadata degradation
+
+> student-dashboard@1.0.0 check:chapter-variants
+> esbuild scripts/checkChapterVariants.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkChapterVariants.mjs --log-level=error --define:import.meta.env='{"VITE_SUPABASE_URL":"http://stub.local","VITE_SUPABASE_PUBLISHABLE_KEY":"stub"}' && node node_modules/.cache/checkChapterVariants.mjs
+
+success 8.43ms in-memory 2 requests 838 payload bytes
+lost-response 0.3ms in-memory 3 requests 838 payload bytes
+PASS chapter variants, OCR review, narrow confirmed save, RLS/timeout/CAS/idempotency, late snapshot rebasing
+PASS queue serialization and expired-wait late-write prevention

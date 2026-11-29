@@ -1,0 +1,34 @@
+.hw-study-layout { grid-template-columns:180px minmax(0,1fr) 160px; }
+.hw-study-layout > main { min-width:0; }
+.hw-study-outline,.hw-study-tasks { position:sticky; top:96px; height:var(--hw-study-rail-height,calc(100dvh - 160px)); max-height:var(--hw-study-rail-height,calc(100dvh - 160px)); box-sizing:border-box; min-width:0; min-height:0; display:flex; flex-direction:column; color:var(--color-text); }
+.hw-study-outline { padding:8px 0; }
+.hw-study-tree { border-left:1px solid var(--color-border-soft); padding:4px 0 12px 10px; margin:0 4px; }
+.hw-study-group { display:flex; flex-direction:column; gap:3px; margin-bottom:12px; }
+.hw-study-link,.hw-study-group-title { border:0; border-radius:7px; background:transparent; text-align:left; font:inherit; font-size:12px; line-height:1.6; color:var(--color-text-3); padding:7px 8px; position:relative; cursor:pointer; }
+.hw-study-group-title { color:var(--color-text); font-weight:600; }
+.hw-study-link[aria-current] { color:var(--color-purple-text); background:var(--color-purple-soft); }
+.hw-study-link[aria-current]::before { content:''; position:absolute; left:-12px; top:8px; bottom:8px; width:3px; border-radius:3px; background:var(--color-accent); }
+.hw-study-task-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 6px 12px; font-size:12px; flex:none; }
+.hw-study-task-head strong { font-weight:600; }
+.hw-study-task-head > span { color:var(--color-text-3); font-variant-numeric:tabular-nums; }
+.hw-study-numbers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding:4px 5px 10px; }
+.hw-study-numbers button { position:relative; display:grid; place-items:center; aspect-ratio:1; min-width:0; padding:0; border:1px solid var(--color-border-soft); border-radius:10px; background:var(--color-bg-card); color:var(--color-text-3); font:inherit; font-size:12px; font-variant-numeric:tabular-nums; cursor:pointer; }
+.hw-study-numbers button[data-answered] { background:var(--color-purple-soft); color:var(--color-purple-text); border-color:transparent; }
+.hw-study-numbers button[data-verdict=correct] { background:var(--color-green-soft); color:var(--color-green-text); }
+.hw-study-numbers button[data-verdict=wrong] { background:var(--color-red-soft); color:var(--color-red-text); }
+.hw-study-numbers button[aria-current] { outline:2px solid var(--color-accent); outline-offset:1px; }
+.hw-study-numbers button > svg { position:absolute; top:1px; right:1px; }
+.hw-study-progress { padding:10px 6px 16px; font-size:11px; color:var(--color-text-3); display:grid; gap:8px; flex:none; }
+.hw-study-progress progress { width:100%; height:5px; border:0; border-radius:5px; appearance:none; background:var(--color-bg-3); overflow:hidden; }
+.hw-study-progress progress::-webkit-progress-bar { background:var(--color-bg-3); }
+.hw-study-progress progress::-webkit-progress-value { background:var(--color-accent); border-radius:5px; }
+.hw-study-progress progress::-moz-progress-bar { background:var(--color-accent); border-radius:5px; }
+.hw-study-action { display:flex; align-items:center; justify-content:center; gap:6px; padding:10px 8px; border:0; border-radius:12px; background:var(--color-purple-soft); color:var(--color-purple-text); font:inherit; font-size:12px; cursor:pointer; flex:none; }
+.hw-study-outline button:focus-visible,.hw-study-tasks button:focus-visible { outline:2px solid var(--color-accent); outline-offset:2px; }
+.hw-study-host { container:homework-study / inline-size; }
+@container homework-study (max-width:900px) { .hw-study-layout { grid-template-columns:140px minmax(0,1fr) 120px; gap:12px !important; } .hw-study-numbers { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@container homework-study (max-width:620px) { .hw-study-layout { grid-template-columns:minmax(0,1fr); } .hw-study-outline { position:static; max-height:180px; } .hw-study-tasks { position:static; max-height:240px; } .hw-study-numbers { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+
+.hw-study-facts { display:grid; gap:8px; padding:0 6px 14px; flex:none; }
+.hw-study-facts > .flex { flex-direction:column; align-items:flex-start; gap:2px !important; }
+.hw-study-facts > .flex > span { font-size:11px !important; text-align:left !important; }

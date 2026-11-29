@@ -1,0 +1,138 @@
+[
+  {
+    "engine": "chromium",
+    "theme": "light",
+    "width": 1440,
+    "measure": {
+      "leftPadding": "12px",
+      "rightPadding": "12px",
+      "leftButton": 44,
+      "rightButtons": [
+        44,
+        44
+      ],
+      "gap": "8px",
+      "input": 44
+    },
+    "status": "PASS"
+  },
+  {
+    "engine": "chromium",
+    "theme": "light",
+    "width": 1280,
+    "measure": {
+      "leftPadding": "12px",
+      "rightPadding": "12px",
+      "leftButton": 44,
+      "rightButtons": [
+        44,
+        44
+      ],
+      "gap": "8px",
+      "input": 44
+    },
+    "status": "PASS"
+  },
+  {
+    "engine": "chromium",
+    "theme": "dark",
+    "width": 1440,
+    "measure": {
+      "leftPadding": "12px",
+      "rightPadding": "12px",
+      "leftButton": 44,
+      "rightButtons": [
+        44,
+        44
+      ],
+      "gap": "8px",
+      "input": 44
+    },
+    "status": "PASS"
+  },
+  {
+    "engine": "chromium",
+    "theme": "dark",
+    "width": 1280,
+    "measure": {
+      "leftPadding": "12px",
+      "rightPadding": "12px",
+      "leftButton": 44,
+      "rightButtons": [
+        44,
+        44
+      ],
+      "gap": "8px",
+      "input": 44
+    },
+    "status": "PASS"
+  },
+  {
+    "engine": "webkit",
+    "theme": "light",
+    "width": 1440,
+    "measure": {
+      "leftPadding": "12px",
+      "rightPadding": "12px",
+      "leftButton": 44,
+      "rightButtons": [
+        44,
+        44
+      ],
+      "gap": "8px",
+      "input": 44
+    },
+    "status": "PASS"
+  },
+  {
+    "engine": "webkit",
+    "theme": "light",
+    "width": 1280,
+    "measure": {
+      "leftPadding": "12px",
+      "rightPadding": "12px",
+      "leftButton": 44,
+      "rightButtons": [
+        44,
+        44
+      ],
+      "gap": "8px",
+      "input": 44
+    },
+    "status": "PASS"
+  },
+  {
+    "engine": "webkit",
+    "theme": "dark",
+    "width": 1440,
+    "measure": {
+      "leftPadding": "12px",
+      "rightPadding": "12px",
+      "leftButton": 44,
+      "rightButtons": [
+        44,
+        44
+      ],
+      "gap": "8px",
+      "input": 44
+    },
+    "status": "PASS"
+  },
+  {
+    "engine": "webkit",
+    "theme": "dark",
+    "width": 1280,
+    "measure": {
+      "leftPadding": "12px",
+      "rightPadding": "12px",
+      "leftButton": 44,
+      "rightButtons": [
+        44,
+        44
+      ],
+      "gap": "8px",
+      "input": 44
+    },
+    "status": "PASS"
+  }
+]
