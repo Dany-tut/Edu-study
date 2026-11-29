@@ -41,7 +41,7 @@ try {
   const record=fs.readFileSync(new URL('../supabase/migrations/20261101101728_preserve_returned_homework_attempt_answers.sql',import.meta.url),'utf8');
   await db.exec(record.slice(record.indexOf('create or replace function'),record.indexOf('commit;')));
   await db.exec('create trigger prepare_homework_attempt before insert or update on lesson_progress for each row execute function private.prepare_homework_attempt();create trigger record_homework_attempt after insert or update on lesson_progress for each row execute function private.record_homework_attempt();');
-  const migration = fs.readFileSync(new URL('../supabase/migrations/20261129131153_admin_test_data.sql', import.meta.url), 'utf8')
+  const migration = fs.readFileSync(new URL('../supabase/migrations/20261129134841_admin_test_data_release.sql', import.meta.url), 'utf8')
     .replace("today date:=(now() at time zone 'Europe/Moscow')::date;", "today date:=current_setting('test.today')::date;")
   await db.exec(migration)
   await db.exec(`create trigger students_enforce_limit before insert on students for each row execute function public.enforce_student_limit();
