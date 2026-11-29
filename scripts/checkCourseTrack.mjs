@@ -13,6 +13,8 @@ globalThis.localStorage = storage()
 globalThis.sessionStorage = storage()
 globalThis.window = { location: { search: '' }, addEventListener() {}, removeEventListener() {} }
 let query = () => ({ data: [], error: null })
+// Production tries v2 first; both versions must exercise the same test scenario.
+const isTrackRpc = name => name === 'student_track_v2' || name === 'student_track'
 let rpc = () => ({ data: { rows: [], courses: [], progress: [] }, error: null })
 globalThis.__trackTestClient = {
   from(table) {
@@ -387,7 +389,23 @@ assert.deepEqual(partialWatch.ranges, [[0, 20]])
 assert.equal(partialWatch.completed, false)
 assert.equal(m.getDisplayLessonStatus({ ...attendedLesson, status: 'unviewed' }), 'current')
 assert.equal(m.getDisplayLessonStatus(attendedLesson, new Date('2026-11-05T12:00:00+03:00')), 'current')
-assert.deepEqual(m.lessonStudyProgress({ ...attendedLesson, deliveryMode: 'recording' }), { attended: false, completed: false, percent: 20 })
+// Since 03b14f8c6 (21 Nov), the teacher's «Был» grants credit for recordings too.
+// Attendance is separate from watched ranges and from homework completion.
+const watchBeforeAttendance = structuredClone(partialWatch)
+for (const deliveryMode of ['live', 'recording']) {
+  const base = { ...attendedLesson, deliveryMode }
+  assert.deepEqual(m.lessonStudyProgress(base), { attended: true, completed: true, percent: 100 }, deliveryMode)
+  assert.deepEqual(m.lessonStudyProgress({ ...base, watch: undefined }), { attended: true, completed: true, percent: 100 }, deliveryMode)
+  assert.equal(m.getDisplayLessonStatus({ ...base, status: 'unviewed' }, new Date('2026-11-05T12:00:00+03:00')), 'current', deliveryMode)
+  for (const attended of [false, undefined]) {
+    assert.deepEqual(m.lessonStudyProgress({ ...base, attended }), { attended: false, completed: false, percent: 20 }, deliveryMode)
+    assert.deepEqual(m.lessonStudyProgress({ ...base, attended, watch: undefined }), { attended: false, completed: false, percent: 0 }, deliveryMode)
+    assert.deepEqual(m.lessonStudyProgress({ ...base, attended }, { ...partialWatch, completed: true, ranges: [[0, 90]] }),
+      { attended: false, completed: true, percent: 90 }, deliveryMode)
+  }
+  assert.equal(m.getDisplayLessonStatus({ ...base, status: 'submitted', result: lower }), 'test_low', deliveryMode)
+}
+assert.deepEqual(partialWatch, watchBeforeAttendance, 'Attendance must not create watched ranges or persist fake video completion')
 assert.deepEqual(m.lessonStudyProgress({ ...attendedLesson, attended: false }), { attended: false, completed: false, percent: 20 })
 assert.equal(m.lessonStudyProgress({ ...attendedLesson, attended: false, watch: { ...partialWatch, completed: true, ranges: [[0, 90]] } }).completed, true)
 assert.equal(m.getDisplayLessonStatus({ ...attendedLesson, status: 'submitted', result: lower }), 'test_low')
@@ -487,7 +505,7 @@ resetStore()
 const draftKey = m.homeworkStorageKey('lesson')
 const draft = JSON.stringify({ basicSubmitted: true, submittedAt: '2020-01-01T00:00:00Z', basicAnswers: { x: 'Do not lose me' } })
 localStorage.setItem(draftKey, draft)
-rpc = name => name === 'student_track' ? { data: null, error: { message: 'RPC unavailable' } } : { data: [], error: null }
+rpc = name => isTrackRpc(name) ? { data: null, error: { message: 'RPC unavailable' } } : { data: [], error: null }
 query = request => request.table === 'courses' ? { data: [courseRow], error: null }
   : request.table === 'lesson_progress' ? { data: null, error: { message: 'progress unavailable' } }
     : { data: [], error: null }
@@ -509,7 +527,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
 const old = deferred(), fresh = deferred(), started = deferred()
 let reads = 0
 rpc = name => {
-  if (name !== 'student_track') return { data: [], error: null }
+  if (!isTrackRpc(name)) return { data: [], error: null }
   reads++
   if (reads === 1) { started.resolve(); return old.promise }
   return fresh.promise
@@ -535,12 +553,12 @@ localStorage.setItem('student_session', JSON.stringify(session))
 localStorage.setItem(draftKey,draft)
 const external = deferred()
 globalThis.__trackTestClient.functions.invoke = () => external.promise
-rpc = name => ({data:name === 'student_track' ? payload([]) : [],error:null})
+rpc = name => ({data:isTrackRpc(name) ? payload([]) : [],error:null})
 query = () => ({data:[],error:null})
 await m.useStudentData.getState().load()
 assert.equal(m.useStudentData.getState().loaded,true,'Cabinet must open before external sync')
 assert.equal(localStorage.getItem(draftKey),draft,'Unreconciled external answers must be retained')
-rpc = name => ({data:name === 'student_track' ? payload([tuple('completed',95)]) : [],error:null})
+rpc = name => ({data:isTrackRpc(name) ? payload([tuple('completed',95)]) : [],error:null})
 external.resolve({data:{ok:true},error:null})
 for(let i=0;i<50 && m.useStudentData.getState().progress.lesson?.score !== 95;i++) await new Promise(r=>setTimeout(r,0))
 assert.equal(m.useStudentData.getState().progress.lesson.score,95,'External sync must trigger a fresh database read')
@@ -588,7 +606,7 @@ console.log('PASS: nonblocking external sync, preserved drafts, confirmed grade 
 // A failed calendar request must not erase the last confirmed schedule.
 {
   const saved = m.useStudentData.getState().scheduleDays
-  rpc = name => ({ data: name === 'student_track' ? payload([]) : [], error: null })
+  rpc = name => ({ data: isTrackRpc(name) ? payload([]) : [], error: null })
   query = request => request.table === 'schedule_lessons'
     ? { data: null, error: { message: 'calendar disconnected' } }
     : { data: [], error: null }
