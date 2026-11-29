@@ -1608,8 +1608,9 @@ type TestSortMode = CourseSortMode | 'recent' | 'popular'
 const TEST_SORT_OPTS: [TestSortMode, string][] = [
   ['newest', 'Новые'], ['oldest', 'Старые'], ['recent', 'Недавно проходили'], ['popular', 'Популярные'], ['az', 'А → Я'],
 ]
-// 'testly' — только тесты из Тестли (появляется, когда модуль подключён).
+// testly остаётся только для чтения старого сохранённого фильтра при миграции.
 type TestPassFilter = '' | 'taken' | 'untaken' | 'testly'
+type TestSourceFilter = '' | 'iskra' | 'testly'
 
 function CourseSortDropdown({ value, onChange }: { value: CourseSortMode; onChange: (v: CourseSortMode) => void }) {
   return <SortDropdown value={value} options={COURSE_SORT_OPTS} accent="var(--color-green-text)" onChange={onChange} />
@@ -8476,7 +8477,9 @@ export default function TeacherConstructorPage() {
   const [testQuery, setTestQuery] = useState('')
   const [testSort, setTestSort] = usePersistentState<TestSortMode>('ctor.testSort', 'newest')
   const [testPass, setTestPass] = usePersistentState<TestPassFilter>('ctor.testPass', '')
+  const [testSource, setTestSource] = usePersistentState<TestSourceFilter>('ctor.testSource', '')
   // Тесты из Тестли на той же полке: карточки-ссылки, вопросы живут в Тестли.
+  const testlyLoaded = useTestlyModule(s => s.loaded)
   const testlyOn = useTestlyModule(s => s.connected)
   const loadTestly = useTestlyModule(s => s.load)
   useEffect(() => { void loadTestly() }, [loadTestly])
@@ -8487,6 +8490,17 @@ export default function TeacherConstructorPage() {
     fetchTestlyTests().then(list => { if (alive) setTestlyTests(list) }, () => { if (alive) setTestlyTests([]) })
     return () => { alive = false }
   }, [testlyOn, activeTab])
+  // Переносим сохранённый фильтр «Тестли» из старой таблетки прохождений
+  // в отдельную таблетку источника. При отключённом модуле возвращаем «Все».
+  useEffect(() => {
+    if (!testlyLoaded) return
+    if (testPass === 'testly') {
+      setTestSource(testlyOn ? 'testly' : '')
+      setTestPass('')
+      return
+    }
+    if (!testlyOn && testSource !== '') setTestSource('')
+  }, [testlyLoaded, testlyOn, testPass, testSource, setTestPass, setTestSource])
   // Части серии («…, часть 2») — стопкой или подряд. Тумблер задаёт режим для
   // всех серий разом (и запоминается), а клик по стопке или «свернуть» у части
   // переворачивает одну серию — такие исключения лежат в seriesFlip до
@@ -8636,12 +8650,16 @@ export default function TeacherConstructorPage() {
   )
   const activeTestLevel = testLevelOpts.includes(testLevel) ? testLevel : ''
   const testNeedle = normSearch(testQuery)
+  const effectiveTestPass = testPass === 'testly' ? '' : testPass
+  const effectiveTestSource: TestSourceFilter = testlyOn
+    ? (testPass === 'testly' ? 'testly' : testSource)
+    : ''
   const testTitleOf = (id: string) => customTests.find(ct => ct.id === id)?.label ?? getSubjectMeta(id as DiagSubject).label
   const testVisible = (id: string) => {
+    if (effectiveTestSource === 'testly') return false
     if (!testSubjectVisible(id)) return false
     if (activeTestLevel && !testLevelsOf.get(id)?.includes(activeTestLevel)) return false
-    if (testPass === 'testly') return false
-    if (testPass && !!testStats.get(id)?.last !== (testPass === 'taken')) return false
+    if (effectiveTestPass && !!testStats.get(id)?.last !== (effectiveTestPass === 'taken')) return false
     if (testNeedle && !normSearch(testTitleOf(id)).includes(testNeedle)) return false
     return true
   }
@@ -8667,7 +8685,7 @@ export default function TeacherConstructorPage() {
     return sorted.sort((a, b) => (testStats.get(b.id)?.done ?? 0) - (testStats.get(a.id)?.done ?? 0)
       || (testStats.get(b.id)?.last ?? '').localeCompare(testStats.get(a.id)?.last ?? ''))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customTests, testSort, testStats, testSubjects, activeTestLevel, testPass, testNeedle, testLevelsOf, testSubjectOf, myDiag])
+  }, [customTests, testSort, testStats, testSubjects, activeTestLevel, effectiveTestPass, effectiveTestSource, testNeedle, testLevelsOf, testSubjectOf, myDiag])
   const visibleDiagSubjects = visibleTests.filter(x => x.kind === 'builtin').map(x => x.id as DiagSubject)
   const visibleCustomTests = visibleTests.flatMap(x => x.kind === 'custom' ? [x.ct] : [])
   // Клетки сетки: серия встаёт на место своей первой части в текущей сортировке
@@ -9828,6 +9846,18 @@ export default function TeacherConstructorPage() {
                     icon={<TrendingUp size={12} />}
                     onChange={setTestLevel}
                   />
+                  {testlyOn && (
+                    <FacetDropdown
+                      value={effectiveTestSource}
+                      options={['iskra', 'testly']}
+                      allLabel={t('Тестли · Все')}
+                      labels={{ iskra: t('Без Тестли'), testly: t('С Тестли') }}
+                      accent="var(--color-green-text)"
+                      minWidth={92}
+                      icon={<TestlyMark size={12} />}
+                      onChange={v => setTestSource(v as TestSourceFilter)}
+                    />
+                  )}
                   <div ref={testPassBoxRef} aria-hidden={testPassHidden || undefined}
                     style={{ flexShrink: 0, overflow: 'hidden', padding: 2, marginTop: -2, marginBottom: -2, marginRight: -2,
                       maxWidth: testPassHidden ? 0 : 400, opacity: testPassHidden ? 0 : 1,
@@ -9835,12 +9865,11 @@ export default function TeacherConstructorPage() {
                       transition: 'max-width 0.22s ease, opacity 0.15s ease, margin-left 0.22s ease, visibility 0.22s' }}>
                     <div ref={testPassInnerRef} style={{ width: 'max-content' }}>
                       <SegmentFilter<TestPassFilter>
-                        value={testPass} compact={testRowCompact}
+                        value={effectiveTestPass} compact={testRowCompact}
                         options={[
                           ['', t('Все')],
                           ['taken', t('Проходят'), 'var(--color-green-text)'],
                           ['untaken', t('Без сдач'), 'var(--color-peach-text)'],
-                          ...(testlyOn ? [['testly', t('Тестли')] as [TestPassFilter, string]] : []),
                         ]}
                         onChange={setTestPass}
                       />
@@ -10158,7 +10187,7 @@ export default function TeacherConstructorPage() {
                     )}
                   </motion.div>
                 ) })() })())}
-                {activeTab === 'testing' && testlyOn && (testPass === '' || testPass === 'testly') && (<>
+                {activeTab === 'testing' && testlyOn && (effectiveTestSource === 'testly' || (effectiveTestSource === '' && testPass === '')) && (<>
                   {testlyTests.filter(x => !testNeedle || normSearch(x.title).includes(testNeedle)).map(x => (
                     <ContentCard key={'testly-' + x.id}
                       accentColor="#080F14" accentBg="rgba(8,15,20,0.05)"
