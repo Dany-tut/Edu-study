@@ -1,4 +1,4 @@
-import { createClient, navigatorLock } from '@supabase/supabase-js'
+import { createClient } from '@supabase/supabase-js'
 import { diagnosticFetch } from './diagnosticFetch'
 import { teacherViewFetch } from './teacherView'
 import { withRequestTiming } from './platformPerformance'
@@ -17,26 +17,6 @@ if (!url || !key) {
     'Missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY. ' +
     'Copy .env.example → .env.local and fill them in.',
   )
-}
-
-// Steal has a victim. When a tab waits past lockAcquireTimeout it takes the
-// lock by force, and the tab that held it gets «Lock … was released because
-// another request stole it» (or the raw AbortError «Lock broken by another
-// request with the 'steal' option») out of getUser/getSession. Nobody handles
-// that: 12 unhandled rejections on the constructor on 04.11, each one a call
-// whose answer was lost. Requeue once WITHOUT stealing — the call waits behind
-// the stealer like any other, so there is no steal-back cascade.
-function isStolenLock(e: unknown): boolean {
-  const msg = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : ''
-  return /stole it|was stolen|with the 'steal' option/.test(msg)
-}
-async function requeueStolenLock<R>(name: string, acquireTimeout: number, fn: () => Promise<R>): Promise<R> {
-  try {
-    return await navigatorLock(name, acquireTimeout, fn)
-  } catch (e) {
-    if (!isStolenLock(e)) throw e
-    return navigatorLock(name, acquireTimeout, fn)
-  }
 }
 
 // Потолок для запросов к базе (/rest/v1). У самой базы statement_timeout 8 с,
@@ -72,13 +52,10 @@ export const supabase = createClient(url, key, {
     // Вход по ключу доступа (lib/passkey.ts). Кнопка видна, только когда ключи
     // включены в Supabase (/auth/v1/settings → passkeys_enabled).
     experimental: { passkey: true },
-    // auth-js 2.108 only single-flights within one client by default. Share
-    // its existing Auth lock across tabs using this project's storage key.
-    // Every getSession (the teacher gate, each REST call) waits for this lock,
-    // so a sleeping or stalled tab holding it froze the whole app on
-    // «Проверяем доступ…» for the full wait. Steal after the SDK's 5s default:
-    // a rare overlapping refresh is cheaper than a frozen cabinet.
-    ...(typeof navigator !== 'undefined' && navigator.locks ? { lock: requeueStolenLock, lockAcquireTimeout: 5_000 } : {}),
+    // auth-js 2.118 coordinates refreshes across tabs without a shared lock.
+    // Opting into the legacy navigatorLock blocks every authenticated request
+    // behind stalled tabs and creates repeated 5s lock-stealing failures.
+    // Keep the SDK default, including its guard against stale refresh commits.
   // withWriteActivity — внешним слоем и ТОЛЬКО наблюдает: передаёт input/init
   // дальше теми же объектами и возвращает тот же промис (docs/saving.md §7).
   }, global: { fetch: withWriteActivity(withRequestTiming(diagnosticFetch(authTransport(withRestDeadline(networkFetch, url), url), url)), url) },
