@@ -36,6 +36,7 @@ import TeacherSelect from '../TeacherSelect'
 import { ArrowLeft, BookOpen, CalendarCheck, Check, ChevronRight, CircleAlert, ClipboardList, ClipboardPaste, LayoutGrid, Play, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from '../../icons/appIcons'
 import { useScrollEdges } from './useScrollEdges'
 import { matrixRuns } from './matrixRuns'
+import { todayBoundary } from './matrixTimeline'
 import { columnSpacers } from './columnWindow'
 import { useColumnWindow } from './useColumnWindow'
 import StudentReportDrawer from './StudentReportDrawer'
@@ -615,7 +616,7 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     const date = test && col.date && col.date >= today ? col.date : col.due ?? col.date
     const upcoming = col.required && outstanding && date && date >= today ? date : null
     const displayDate = !col.lesson && col.topic ? col.due ?? col.date : col.date
-    return sources.size ? [{ col, displayDate, source: sources.size === 1 ? [...sources][0] : null, hasHomework, upcoming }] : []
+    return (sources.size || PLATFORM === 'pc') ? [{ col, displayDate, source: sources.size === 1 ? [...sources][0] : null, hasHomework, upcoming }] : []
   }).sort((a, b) => (a.displayDate ?? '9999').localeCompare(b.displayDate ?? '9999')), [slots, byStudent, today, withWork])
   const columnPositions = useMemo(() => new Map(columns.map((c, i) => [c.col.ref, i])), [columns])
   const window = useColumnWindow(frame, columns.length, position)
@@ -631,6 +632,7 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     const grades = all.flatMap(w => w.score === null || ['На проверке', 'На доработке'].includes(w.status) ? [] : [w.score + '%']).sort()
     console.debug('[journal-matrix] ' + JSON.stringify({ students: entries.length, columns: columns.length, cells: all.length, grades }))
   }, [entries, columns, withWork])
+  const todayEdge = PLATFORM === 'pc' ? todayBoundary(columns.map(c => c.displayDate), today) : null
   const columnCount = columns.length
   const trackCount = Math.max(1, columnCount)
   // Reserve the source line across the roster when a work column mixes sources.
@@ -701,8 +703,11 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
           position.current = { top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft }
         }}>
           <div className="js-grid-content" data-source-line={showSourceLine || undefined}
+            data-pc-matrix={PLATFORM === 'pc' || undefined}
             data-work-grid={withWork || undefined} data-has-upcoming={!!nearest || undefined}
             style={{ '--columns': columnCount, '--grid-tracks': trackCount } as CSSProperties}>
+          {todayEdge !== null && <div className="js-today-line" aria-hidden="true"
+            style={{ left: `calc(var(--student-col) + ${todayEdge} * var(--data-col) - ${todayEdge === columns.length ? 2 : 1}px)` }} />}
           <table aria-colcount={columnCount + 1} onKeyDown={columnTab}>
             <colgroup>
               <col className="js-student-col" />
@@ -714,16 +719,17 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
               </div></th>
               {before.map((span, i) => <th key={"before-" + i} aria-hidden="true" className="js-grid-gutter" colSpan={span} />)}
               {mountedColumns.map(({ col, displayDate, source, hasHomework, upcoming }, i) => (
-                <th scope="col" aria-colindex={window.start + i + 2} key={col.ref} data-upcoming={!!nearest && upcoming === nearest || undefined}>
+                <th scope="col" aria-colindex={window.start + i + 2} key={col.ref} data-today-edge={todayEdge === window.start + i ? 'before' : todayEdge === columns.length && window.start + i === columns.length - 1 ? 'after' : undefined} data-upcoming={!!nearest && upcoming === nearest || undefined}>
                   <div className="js-head-slots">
                   <div className="js-col-meta">
                     <time dateTime={displayDate ?? undefined}>{shortDate(displayDate)}</time>
+                    {todayEdge !== null && (todayEdge === window.start + i || todayEdge === columns.length && window.start + i === columns.length - 1) && <span className="js-today-label">Сегодня</span>}
                     {nearest && upcoming === nearest && <span className="js-next-label" title={'Ближайшая работа · ' + shortDate(nearest)}>Ближайшая</span>}
                   </div>
                   {withWork ? (onOpenAssignment
                     ? <button type="button" className="js-col-title jh-header-link" title={'Все работы · ' + col.title} aria-label={'Все работы · ' + col.title} onClick={() => onOpenAssignment(col.ref)}><span className="js-work-title-text" style={WORK_TITLE_FADE}><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button>
                     : <span className="js-col-title js-work-title-text" style={WORK_TITLE_FADE} title={col.title}>{col.title}</span>)
-                    : !withWork && onOpenAttendance && attendanceColumns.has(col.ref) ? <button type="button" className="js-col-title jh-header-link" aria-label={'Оценки за урок · ' + col.title} onClick={() => onOpenAttendance(attendanceColumns.get(col.ref)!)}><OpticalText as="iskra-button-label">{col.title}</OpticalText></button> : <span className="js-col-title" title={col.title}>{col.title}</span>}
+                    : !withWork && onOpenAttendance && attendanceColumns.has(col.ref) ? <button type="button" className="js-col-title jh-header-link" aria-label={'Оценки за урок · ' + col.title} onClick={() => onOpenAttendance(attendanceColumns.get(col.ref)!)}><span className="js-work-title-text" style={PLATFORM === 'pc' ? WORK_TITLE_FADE : undefined}><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button> : <span className="js-col-title" title={col.title} style={PLATFORM === 'pc' ? WORK_TITLE_FADE : undefined}>{col.title}</span>}
                   {transfer && !withWork && (attendanceColumns.has(col.ref) || missingDate.has(col.ref)) && <div className="jt-head-actions">
                     {missingDate.has(col.ref) && onSetDate && <button type="button" className="jt-date-chip" data-hover="layer"
                       onClick={() => onSetDate(col.lesson!, missingDate.get(col.ref)!)}><CalendarCheck size={13} /><OpticalText as="iskra-button-label">Указать дату</OpticalText></button>}

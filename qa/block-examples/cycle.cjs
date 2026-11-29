@@ -1,0 +1,21 @@
+const {webkit}=require('/Users/dany/Cursor/student-dashboard/node_modules/playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const out='docs/qa/block-examples-cycle-20261129';
+(async()=>{const b=await webkit.launch({headless:true,executablePath:'/Users/dany/.codex/iskra-qa/browser-cache/webkit-2370/pw_run.sh'}),results=[];
+try{for(const [theme,reducedMotion] of [['light','no-preference'],['dark','no-preference'],['dark','reduce']]){
+ const p=await b.newPage({viewport:{width:1280,height:832},reducedMotion}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.clock.install();
+ await p.addInitScript(()=>{const set=window.setInterval,clear=window.clearInterval;window.sampleTimersQA=new Set();window.setInterval=(fn,delay,...args)=>{const id=set(fn,delay,...args);if(delay===4000)window.sampleTimersQA.add(id);return id};window.clearInterval=id=>{window.sampleTimersQA.delete(id);clear(id)}});
+ await p.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await p.goto(`http://127.0.0.1:18771/qa/journal-blocks-approved/?journal=0&theme=${theme}`);await p.getByRole('button',{name:'Ещё',exact:true}).click();await p.clock.runFor(320);
+ const rect=()=>p.evaluate(()=>['.bim','.bim-preview'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return[r.x,r.y,r.width,r.height]}));const initial=await rect();
+ await p.evaluate(()=>{window.framesQA=[];window.runningQA=true;function tick(){window.framesQA.push(['.bim','.bim-preview'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return[r.x,r.y,r.width,r.height]}));if(window.runningQA)requestAnimationFrame(tick)}requestAnimationFrame(tick)});
+ const ids=await p.locator('[data-block-option]').evaluateAll(es=>es.map(e=>e.dataset.blockOption));let samples=0;const model=[];
+ for(const id of ids){await p.locator(`[data-block-option="${id}"]`).scrollIntoViewIfNeeded();await p.locator(`[data-block-option="${id}"]`).focus();await p.clock.runFor(320);assert.equal(await p.locator('.bim-example').getAttribute('data-sample'),'0');const texts=[];
+ for(let i=0;i<3;i++){if(i){await p.clock.fastForward(3680);await p.clock.runFor(320)}assert.equal(await p.locator('.bim-example').getAttribute('data-sample'),String(i),id);const text=await p.locator('.bim-example-content').innerText();assert(text.trim().length>4,id);texts.push(text);assert.deepEqual(await rect(),initial);assert.equal(await p.evaluate(()=>window.sampleTimersQA.size),1);
+ if(id==='model'){await p.waitForTimeout(250);await p.clock.runFor(320);const state=await p.locator('.bim-example-content').evaluate(e=>{const canvas=e.querySelector('canvas');return{caption:e.textContent,ready:canvas?.dataset.sceneReady,width:canvas?.width,failed:e.textContent.includes('недоступно')||e.textContent.includes('нет модели'),context:!!canvas?.getContext('webgl2')}});assert(!state.failed&&state.context&&state.width>0,JSON.stringify(state));model.push(state)}
+ if(reducedMotion==='reduce')assert.equal(await p.locator('.bim-example-content').evaluate(e=>getComputedStyle(e).animationName),'none');
+ samples++}
+ assert.equal(new Set(texts).size,3,id+' samples repeat');await p.clock.fastForward(4000);assert.equal(await p.locator('.bim-example').getAttribute('data-sample'),'0');
+ }
+ const frames=await p.evaluate(()=>{window.runningQA=false;return window.framesQA});for(const frame of frames)assert.deepEqual(frame,initial);assert.deepEqual(await p.evaluate(()=>window.__qa.writes),[]);
+ await p.locator('.bim').getByRole('textbox',{name:'Поиск блока'}).fill('не существует');await p.clock.runFor(320);assert.equal(await p.evaluate(()=>window.sampleTimersQA.size),0);await p.keyboard.press('Escape');await p.clock.fastForward(12000);assert.equal(await p.evaluate(()=>window.sampleTimersQA.size),0);assert.deepEqual(await p.evaluate(()=>window.__qa.writes),[]);assert.deepEqual(errors,[]);
+ results.push({theme,reducedMotion,samples,frames:frames.length,geometry:initial,model,status:'PASS'});console.log('PASS cycle',theme,reducedMotion,samples,frames.length);await p.close();
+ }}finally{await b.close();fs.writeFileSync(out+'/result.json',JSON.stringify(results,null,2))}})().catch(e=>{console.error(e);process.exit(1)})

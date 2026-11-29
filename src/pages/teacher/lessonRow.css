@@ -109,3 +109,16 @@
   .recording-split-half[aria-pressed=true] .recording-split-short {display:inline}
 }
 @media (prefers-reduced-motion: reduce) {.recording-split-track {transition:none}}
+
+/* Cloud, status and lock keep their columns on hover and selection. */
+.lesson-row-recording { display: inline-flex; align-items: center; justify-content: center; width: 20px; flex: 0 0 20px; }
+.lesson-row-status-space { width: 26px; flex: 0 0 26px; }
+.lesson-row-lock-space { width: 24px; flex: 0 0 24px; }
+@media (any-pointer: coarse) {
+  .lesson-row .lesson-row-status-space { width: 44px !important; flex-basis: 44px; }
+}
+/* Selected trash is 26px (44px with touch): every row reserves that height. */
+.lesson-row { min-height: 42px; }
+@media (any-pointer: coarse) {
+  .lesson-row { min-height: 60px; }
+}

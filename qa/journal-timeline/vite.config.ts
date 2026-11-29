@@ -1,0 +1,4 @@
+import {defineConfig} from 'vite'
+import react from '@vitejs/plugin-react'
+import path from 'node:path'
+export default defineConfig({cacheDir:'/tmp/iskra-journal-timeline-vite-cache',optimizeDeps:{entries:['src/components/teacher/journalStand/JournalStand.tsx'],include:['react','react-dom/client']},plugins:[{name:'matrix-fixture',enforce:'pre',transform(code,id){if(id.endsWith('/journalStand/JournalStand.tsx'))return code+'\nexport {LessonMatrix}\n'},resolveId(source,importer){if(importer&&!importer.includes('/qa/journal-blocks-approved/supabase.ts')&&/\/supabase(?:\.ts)?$/.test(source))return path.resolve('qa/journal-blocks-approved/supabase.ts')}},react()],define:{__APP_VERSION__:'"qa"',__APP_BUILD__:'0',__APP_COMMIT__:'"matrix-timeline"'},server:{host:'127.0.0.1',port:18779,strictPort:true}})

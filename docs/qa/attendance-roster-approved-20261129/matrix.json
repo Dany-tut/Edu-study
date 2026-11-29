@@ -1,0 +1,92 @@
+[
+  {
+    "name": "pc",
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "name": "pc",
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "name": "pc-low",
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "name": "pc-low",
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "name": "pc-1024",
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "name": "pc-1024",
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "name": "pc-zoom200-emulated",
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "name": "pc-zoom200-emulated",
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "name": "iphone",
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "name": "iphone",
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "name": "iphone-small",
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "name": "iphone-small",
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "name": "ipad",
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "name": "ipad",
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "name": "ipad-landscape",
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "name": "ipad-landscape",
+    "theme": "dark",
+    "status": "PASS"
+  },
+  {
+    "name": "android",
+    "theme": "light",
+    "status": "PASS"
+  },
+  {
+    "name": "android",
+    "theme": "dark",
+    "status": "PASS"
+  }
+]

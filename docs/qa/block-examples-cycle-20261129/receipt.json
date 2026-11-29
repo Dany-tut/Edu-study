@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "base": "09358d2f",
+  "sampleHelperSource": "8facefe89fa4534eea42fd8253d615a23cd47b84",
+  "samples": 51,
+  "cycleScenarios": 3,
+  "cycleSamplesObserved": 153,
+  "cycleGeometryFrames": 3677,
+  "viewportScenarios": 10,
+  "viewportGeometryFrames": 1542,
+  "readOnlyCoreScenarios": 4,
+  "check:ui": "PASS",
+  "syntax": "PASS",
+  "source": {
+    "src/components/teacher/BlockExamplePreview.tsx": "628d920f4333c4c2507c752f14cc9b96443bb79c9af1083196ea1b0a66bc9193",
+    "src/components/teacher/blockPreviewExamples.ts": "539ac15d575c3dd2e235129e821c2e3fbae5cb6a70791c01c33990eb78414c55",
+    "src/components/teacher/BlockExampleModel.tsx": "349801beede37c132156bab03df20abc5b190530822ec138b6ccc5e6d733c44e",
+    "src/components/teacher/blockInsertMenu.css": "86ca73000997d688bfbedd8fa3dbb8f7aa7a20bb8a354ef98eb009db1aecd735"
+  },
+  "limits": [
+    "Actual-component fixture only; no full server/device QA",
+    "WebGL2 contexts and model rendering accepted only in current headless WebKit"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "src/components/teacher/journalStand/AttendanceEditor.tsx": "12b9f951450c3ff02f9a823ebc30dca25d2750fe3dccfee943e3b66559827d1d",
+  "src/components/teacher/journalStand/AttendanceRoster.tsx": "794f13dde8cd750e4286adfda92558c09f5f09adc2a18864d24bb713e4e6beae",
+  "src/components/teacher/journalStand/attendanceRoster.css": "7fa80ab1684c9af9e3f59c5408684b5d42c6ddaf531ab861f9152af917293bc3",
+  "src/lib/i18nEn.ts": "2333ff9c400d15d60d174d0cf15a8c8eeaf00f92f44aef425c0bd9463514946f"
+}

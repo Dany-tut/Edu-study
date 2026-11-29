@@ -648,3 +648,16 @@
 .js-mark:is([data-tone='recording'], [data-tone='recording-idle']) { font-size: 11.5px; }
 /* Перенесено из прошлого журнала: точка, занятие не списывалось. */
 .js-mark[data-transferred]::after { content: ''; position: absolute; left: 4px; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-text-3); opacity: .6; }
+
+/* PC journal tracks retain their geometry across rosters and matrix tabs. */
+.js-grid-content[data-pc-matrix] { --data-col:var(--work-col); --cell-height:44px; width:calc(var(--student-col) + var(--columns) * var(--data-col)); }
+.js-grid-content[data-pc-matrix] .js-head-slots,
+.js-grid-content[data-pc-matrix] thead th[aria-colindex]:not(:first-child) .js-head-slots { grid-template-rows:28px 30px 14px; }
+.js-grid-content[data-pc-matrix] .js-col-title { align-self:start; height:30px; min-width:0; }
+.js-grid-content[data-pc-matrix] .js-col-meta { align-self:start; height:28px; align-content:start; justify-content:flex-start; gap:0 6px; }
+.js-grid-content[data-pc-matrix] .js-col-meta > time { flex-basis:100%; }
+.js-today-line { position:absolute; top:0; bottom:0; width:2px; background:var(--color-accent); opacity:.65; z-index:1; pointer-events:none; }
+.js-grid-content[data-pc-matrix] thead th[data-today-edge]::before { content:''; position:absolute; top:0; bottom:0; width:2px; background:var(--color-accent); pointer-events:none; }
+.js-grid-content[data-pc-matrix] thead th[data-today-edge=before]::before { left:-1px; }
+.js-grid-content[data-pc-matrix] thead th[data-today-edge=after]::before { right:0; }
+.js-today-label { color:var(--color-accent); font-size:9px; font-weight:700; line-height:14px; }

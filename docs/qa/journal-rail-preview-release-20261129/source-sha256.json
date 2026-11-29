@@ -1,0 +1,16 @@
+{
+  "src/components/teacher/BlockExampleModel.tsx": "349801beede37c132156bab03df20abc5b190530822ec138b6ccc5e6d733c44e",
+  "src/components/teacher/BlockExamplePreview.tsx": "628d920f4333c4c2507c752f14cc9b96443bb79c9af1083196ea1b0a66bc9193",
+  "src/components/teacher/BlockInsertMenu.tsx": "9f24b14a86845a30a82dd9648adc4009dfe4f004713a66ce3ff4fbe3b78fa1e0",
+  "src/components/teacher/blockInsertMenu.css": "86ca73000997d688bfbedd8fa3dbb8f7aa7a20bb8a354ef98eb009db1aecd735",
+  "src/components/teacher/blockPreviewExamples.ts": "539ac15d575c3dd2e235129e821c2e3fbae5cb6a70791c01c33990eb78414c55",
+  "src/components/teacher/journalStand/AttendanceEditor.tsx": "12b9f951450c3ff02f9a823ebc30dca25d2750fe3dccfee943e3b66559827d1d",
+  "src/components/teacher/journalStand/AttendanceRoster.tsx": "794f13dde8cd750e4286adfda92558c09f5f09adc2a18864d24bb713e4e6beae",
+  "src/components/teacher/journalStand/JournalStand.tsx": "790ba417026b2a2075d68c7a9923d3d30b271d0024353e73326deaa8f10d8ec6",
+  "src/components/teacher/journalStand/attendanceRoster.css": "7fa80ab1684c9af9e3f59c5408684b5d42c6ddaf531ab861f9152af917293bc3",
+  "src/components/teacher/journalStand/journalStand.css": "12fddde4ea8e848fe7a9a45c9a58fbb98d4f153c3e3cd5ca50ec693d6e6a6935",
+  "src/components/teacher/journalStand/matrixTimeline.ts": "f65df5b3d6e5a5147e60a96ab1b8490fdd9bd0d391f5a002b4773f87673becce",
+  "src/lib/i18nEn.ts": "2333ff9c400d15d60d174d0cf15a8c8eeaf00f92f44aef425c0bd9463514946f",
+  "src/pages/teacher/TeacherCourseEditorPage.tsx": "3855ec24ece180b994539c62d56435bc7f88f74152ad960c5a18b9a26d5acb08",
+  "src/pages/teacher/lessonRow.css": "836098003f03aed973315ae22650ef302c3f6f1611c6049c66c8da2ae50fb22a"
+}

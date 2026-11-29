@@ -5723,7 +5723,7 @@ function LessonRow({
       || (lesson.hwTasks?.length ?? 0) > 0 || !!lesson.extraHw?.some(x => x.tasks.length > 0)
       || ((lesson.extraStudentIds?.length ?? 0) + (lesson.extraGroupIds?.length ?? 0)) > 0
   return (
-    <div className="course-visibility-row"><motion.button
+    <div className="course-visibility-row" data-lesson-id={lesson.id}><motion.button
       className="lesson-row editor-delete-row"
       onClick={onClick}
       whileTap={{ scale: 0.98 }}
@@ -5759,7 +5759,7 @@ function LessonRow({
       }}>
         {tc(lesson.title) || (lesson.kind === 'test' ? t('Тест без названия') : t('Урок без названия'))}
       </span>
-      {recording}
+      <span className="lesson-row-recording">{recording}</span>
       {/* Multi-select check → checkmark; selected → trash; otherwise indicator dots */}
       {multiMode ? (
         <div style={{
@@ -5785,7 +5785,7 @@ function LessonRow({
           <Trash2 size={14} />
         </div>
       ) : hasDots ? (
-        <div style={{ width: 26, display: 'flex', justifyContent: 'center', gap: 4, flexShrink: 0 }}>
+        <div className="lesson-row-status-space" style={{ width: 26, display: 'flex', justifyContent: 'center', gap: 4, flexShrink: 0 }}>
           {lesson.kind === 'test'
             ? (lesson.testTasks?.length ?? 0) > 0 && <div style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--color-green-text)', opacity: 0.7 }} title={t('Вопросы')} />
             : <>
@@ -5794,16 +5794,13 @@ function LessonRow({
                 {((lesson.extraStudentIds?.length ?? 0) + (lesson.extraGroupIds?.length ?? 0)) > 0 && <div style={{ width: 5, height: 5, borderRadius: '50%', background: '#F59E0B', opacity: 0.7 }} title={t('Доп. ученики')} />}
               </>}
         </div>
-      ) : null}
+      ) : <span className="lesson-row-status-space" aria-hidden="true" />}
       {/* Open-for-students badge — always flush right */}
-      {isOpen && (
+      {isOpen ? (
         <span className="lesson-row-open" title={t('Открыт ученикам')} aria-label={t('Открыт ученикам')}>
           <Unlock size={12} strokeWidth={2.5} aria-hidden="true" />
-          <span className="lesson-row-open-label" aria-hidden="true">
-            <span><span style={{ paddingLeft: 4 }}>{t('Открыт')}</span></span>
-          </span>
         </span>
-      )}
+      ) : <span className="lesson-row-lock-space" aria-hidden="true" />}
     </motion.button>{visibilityControl}</div>
   )
 }
@@ -5839,7 +5836,9 @@ export function RightPanelLessons({
     inherited={moduleId ? visibility.hidden('module', moduleId) : false}
     disabled={!visibility.loaded || !!visibility.error || !!course.metadataPending}
     allowDraft={!course.dbCourseId} />
-  const [openModuleIds, setOpenModuleIds] = useState<Set<string>>(() => new Set())
+  const [openModuleIds, setOpenModuleIds] = useState<Set<string>>(() => new Set(
+    course.modules.filter(mod => mod.lessonIds.includes(selectedLessonId ?? '')).map(mod => mod.id)
+  ))
   const [newTitle, setNewTitle] = useState('')
   const [addingModule, setAddingModule] = useState(false)
   const [newModuleLabel, setNewModuleLabel] = useState('')
@@ -5854,6 +5853,34 @@ export function RightPanelLessons({
   const [editingModuleId, setEditingModuleId] = useState<string | null>(null)
   const [editingModuleLabel, setEditingModuleLabel] = useState('')
   const { ref: scrollRef, fade, thumb, onScroll: onScrollFade } = useOverlayScroll()
+  const selectedModuleId = course.modules.find(mod => mod.lessonIds.includes(selectedLessonId ?? ''))?.id
+
+  // Restore before paint, including courses whose metadata arrives after mount.
+  useLayoutEffect(() => {
+    if (!selectedModuleId) return
+    setOpenModuleIds(previous => previous.has(selectedModuleId)
+      ? previous : new Set([...previous, selectedModuleId]))
+  }, [selectedLessonId, selectedModuleId])
+
+  function revealSelectedLesson() {
+    const list = scrollRef.current
+    if (!list || !selectedLessonId) return
+    const row = Array.from(list.querySelectorAll<HTMLElement>('[data-lesson-id]'))
+      .find(element => element.dataset.lessonId === selectedLessonId)
+    if (!row) return
+    const box = list.getBoundingClientRect()
+    const target = row.getBoundingClientRect()
+    // Scroll only this rail; scrollIntoView also moves the surrounding editor.
+    if (target.top < box.top + 8 || target.bottom > box.bottom - 8) {
+      list.scrollTop += target.top - box.top - (list.clientHeight - target.height) / 2
+    }
+  }
+
+  useLayoutEffect(() => {
+    revealSelectedLesson()
+    const frame = requestAnimationFrame(revealSelectedLesson)
+    return () => cancelAnimationFrame(frame)
+  }, [selectedLessonId, selectedModuleId, openModuleIds])
 
   // Append a new lesson into the active module (falls back to the last one).
   function appendLesson(lesson: CELesson) {
@@ -6301,6 +6328,7 @@ export function RightPanelLessons({
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.15 }}
+                    onAnimationComplete={() => { if ((loose || expanded) && mod.id === selectedModuleId) revealSelectedLesson() }}
                     style={{ overflow: 'hidden', paddingLeft: loose ? 0 : 10, paddingTop: loose ? 0 : 4, paddingBottom: 4 }}
                     onDragOver={e => {
                       e.preventDefault()
@@ -6879,13 +6907,13 @@ export default function TeacherCourseEditorPage() {
   const posKey = `ce-pos:${course.dbCourseId ?? course.id}`
   const savedPos = (() => {
     try {
-      const raw = sessionStorage.getItem(posKey)
+      const raw = sessionStorage.getItem(posKey) ?? localStorage.getItem(posKey)
       return raw ? (JSON.parse(raw) as { lessonId?: string; mode?: LessonMode; hwTab?: string }) : null
     } catch { return null }
   })()
 
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(
-    savedPos?.lessonId && course.lessons.some(l => l.id === savedPos.lessonId) ? savedPos.lessonId : null
+    savedPos?.lessonId ?? null
   )
   const [lessonMode, setLessonMode] = useState<LessonMode>(savedPos?.mode ?? 'lesson')
   // Вкладка «Запись» в открытом виде делится на «Оригинал | Предпросмотр».
@@ -6898,14 +6926,22 @@ export default function TeacherCourseEditorPage() {
   const [hwTab, setHwTab] = useState<string>(savedPos?.hwTab ?? MAIN_HW)
 
   useEffect(() => {
+    if (course.metadataPending) return
+    if (selectedLessonId && !course.lessons.some(lesson => lesson.id === selectedLessonId)) {
+      setSelectedLessonId(null)
+      return
+    }
     try {
       if (selectedLessonId) {
-        sessionStorage.setItem(posKey, JSON.stringify({ lessonId: selectedLessonId, mode: lessonMode, hwTab }))
+        const position = JSON.stringify({ lessonId: selectedLessonId, mode: lessonMode, hwTab })
+        sessionStorage.setItem(posKey, position)
+        localStorage.setItem(posKey, position)
       } else {
         sessionStorage.removeItem(posKey)
+        localStorage.removeItem(posKey)
       }
-    } catch { /* sessionStorage unavailable — non-fatal */ }
-  }, [selectedLessonId, lessonMode, hwTab, posKey])
+    } catch { /* Storage unavailable — selection still works for this visit. */ }
+  }, [selectedLessonId, lessonMode, hwTab, posKey, course.metadataPending, course.lessons])
 
   // Keep the editor session JSON in sync with live edits, so a refresh restores
   // the latest course state (not just the snapshot from when the editor opened).

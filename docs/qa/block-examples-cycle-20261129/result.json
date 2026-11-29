@@ -1,0 +1,131 @@
+[
+  {
+    "theme": "light",
+    "reducedMotion": "no-preference",
+    "samples": 51,
+    "frames": 1230,
+    "geometry": [
+      [
+        469.21875,
+        216.6875,
+        360,
+        560
+      ],
+      [
+        838.21875,
+        217.6875,
+        300,
+        560
+      ]
+    ],
+    "model": [
+      {
+        "caption": "Модель куба",
+        "ready": "true",
+        "width": 266,
+        "failed": false,
+        "context": true
+      },
+      {
+        "caption": "Модель молекулы воды",
+        "width": 266,
+        "failed": false,
+        "context": true
+      },
+      {
+        "caption": "Модель тетраэдра",
+        "ready": "true",
+        "width": 266,
+        "failed": false,
+        "context": true
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "theme": "dark",
+    "reducedMotion": "no-preference",
+    "samples": 51,
+    "frames": 1226,
+    "geometry": [
+      [
+        469.21875,
+        216.6875,
+        360,
+        560
+      ],
+      [
+        838.21875,
+        217.6875,
+        300,
+        560
+      ]
+    ],
+    "model": [
+      {
+        "caption": "Модель куба",
+        "ready": "true",
+        "width": 266,
+        "failed": false,
+        "context": true
+      },
+      {
+        "caption": "Модель молекулы воды",
+        "width": 266,
+        "failed": false,
+        "context": true
+      },
+      {
+        "caption": "Модель тетраэдра",
+        "ready": "true",
+        "width": 266,
+        "failed": false,
+        "context": true
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "theme": "dark",
+    "reducedMotion": "reduce",
+    "samples": 51,
+    "frames": 1221,
+    "geometry": [
+      [
+        469.21875,
+        216.6875,
+        360,
+        560
+      ],
+      [
+        838.21875,
+        217.6875,
+        300,
+        560
+      ]
+    ],
+    "model": [
+      {
+        "caption": "Модель куба",
+        "ready": "true",
+        "width": 266,
+        "failed": false,
+        "context": true
+      },
+      {
+        "caption": "Модель молекулы воды",
+        "width": 266,
+        "failed": false,
+        "context": true
+      },
+      {
+        "caption": "Модель тетраэдра",
+        "ready": "true",
+        "width": 266,
+        "failed": false,
+        "context": true
+      }
+    ],
+    "status": "PASS"
+  }
+]

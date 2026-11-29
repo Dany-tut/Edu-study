@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "fixture": "actual PC components; WebKit headless",
+  "scenarios": 8,
+  "itemsPerScenario": 17,
+  "immutableGeometryFrames": 1906,
+  "syntax": "PASS",
+  "check:ui": "PASS",
+  "dataWritesWhileViewing": 0,
+  "source": {
+    "src/components/teacher/BlockInsertMenu.tsx": "9f24b14a86845a30a82dd9648adc4009dfe4f004713a66ce3ff4fbe3b78fa1e0",
+    "src/components/teacher/BlockExamplePreview.tsx": "574c51c9eb886e434b1c2973fc5f34489861df12f6070f66799d8e7fab2e2623",
+    "src/components/teacher/blockInsertMenu.css": "8bd79a75396efc71de2a73cb2c76f6a550e6bdfd0587416fb890edacc2056d75"
+  },
+  "limits": [
+    "No full-server acceptance",
+    "No physical device/GPU acceptance",
+    "Common build owned by release builder"
+  ]
+}

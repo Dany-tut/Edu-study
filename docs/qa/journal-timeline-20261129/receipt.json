@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "base": "ca654883ab6fa57ff41adb937fd2758178bc6049",
+  "scope": "actual PC LessonMatrix fixture, WebKit headless",
+  "matrix": 6,
+  "immutableGeometryFrames": 394,
+  "timelineUIEdges": 5,
+  "timelinePureCases": 11,
+  "check:ui": "PASS",
+  "source": {
+    "src/components/teacher/journalStand/JournalStand.tsx": "790ba417026b2a2075d68c7a9923d3d30b271d0024353e73326deaa8f10d8ec6",
+    "src/components/teacher/journalStand/journalStand.css": "12fddde4ea8e848fe7a9a45c9a58fbb98d4f153c3e3cd5ca50ec693d6e6a6935",
+    "src/components/teacher/journalStand/matrixTimeline.ts": "f65df5b3d6e5a5147e60a96ab1b8490fdd9bd0d391f5a002b4773f87673becce"
+  },
+  "limits": [
+    "Full server and physical devices not tested",
+    "Legacy phone/tablet/Android UI unchanged; PC-only gate"
+  ]
+}

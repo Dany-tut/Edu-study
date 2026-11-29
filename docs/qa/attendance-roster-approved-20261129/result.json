@@ -1,0 +1,22 @@
+[
+  {
+    "name": "marks share one draft across both views and submit only changed student IDs",
+    "status": "PASS",
+    "ms": 2900
+  },
+  {
+    "name": "failed save retains the draft, retries once and closes after success",
+    "status": "PASS",
+    "ms": 973
+  },
+  {
+    "name": "closing while saving fences late callbacks and restores the right draft",
+    "status": "PASS",
+    "ms": 922
+  },
+  {
+    "name": "board keyboard actions, Escape and duplicate names address distinct rows",
+    "status": "PASS",
+    "ms": 1026
+  }
+]

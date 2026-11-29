@@ -7,7 +7,7 @@ import { textFadeLines } from '../../lib/textFades'
 import FloatField from '../FloatField'
 import ScrollFade from '../ScrollFade'
 import { Atom, Calculator, Eye, FileText, Image, Layers, Lightbulb, ListPlus, Quote, Sparkles, Type, X } from '../icons/appIcons'
-import KonspektBlockPreview from './KonspektBlockPreview'
+import BlockExamplePreview from './BlockExamplePreview'
 import './blockInsertMenu.css'
 
 export function blockIcon(id: string) {
@@ -29,6 +29,21 @@ function groupOf(tpl: BlockTemplate): Group {
     : tpl.group === 'Текст' && !['h2', 'h3'].includes(tpl.id) ? 'Текст' : 'Структура'
 }
 
+// Geometry depends only on the opening anchor and viewport, never on filtered content.
+function menuPosition(anchor: { left: number; top: number }) {
+  const width = Math.min(360, window.innerWidth - 24)
+  const height = Math.min(560, window.innerHeight - 24)
+  let left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12))
+  const top = Math.max(12, Math.min(anchor.top, window.innerHeight - height - 12))
+  let side = 'inline'
+  if (window.innerWidth >= width + 300 + 34) {
+    if (left + width + 310 <= window.innerWidth - 12) side = 'right'
+    else if (left >= 322) side = 'left'
+    else { left = 12; side = 'right' }
+  }
+  return { left, top, height, side }
+}
+
 /** PC popover; the existing mobile insert menu keeps its own layout. */
 export default function BlockInsertMenu({ anchor, onPick, onClose }: {
   anchor: { left: number; top: number }
@@ -40,26 +55,15 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<Group | null>(null)
   const [preview, setPreview] = useState<BlockTemplate | null>(null)
-  const [position, setPosition] = useState({ left: 12, top: 12, maxHeight: 480, side: 'right' })
+  const [position, setPosition] = useState(() => menuPosition(anchor))
   const shown = BLOCK_TEMPLATES.filter(tpl => (!category || groupOf(tpl) === category)
     && `${t(tpl.label)} ${t(tpl.hint)}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
 
   useLayoutEffect(() => {
-    const place = () => {
-      const width = Math.min(360, window.innerWidth - 24)
-      const maxHeight = Math.min(560, window.innerHeight - 24)
-      const height = Math.min(ref.current?.offsetHeight ?? maxHeight, maxHeight)
-      const left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12))
-      const top = Math.max(12, Math.min(anchor.top, window.innerHeight - height - 12))
-      const side = left + width + 324 < window.innerWidth ? 'right' : left >= 324 ? 'left' : 'none'
-      setPosition(previous => previous.left === left && previous.top === top && previous.maxHeight === maxHeight && previous.side === side
-        ? previous : { left, top, maxHeight, side })
-    }
+    const place = () => setPosition(menuPosition(anchor))
     place()
-    const observer = new ResizeObserver(place)
-    if (ref.current) observer.observe(ref.current)
     window.addEventListener('resize', place)
-    return () => { observer.disconnect(); window.removeEventListener('resize', place) }
+    return () => window.removeEventListener('resize', place)
   }, [anchor.left, anchor.top])
 
   useEffect(() => {
@@ -87,14 +91,14 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
   }
 
   return createPortal(<div ref={ref} className="bim" role="dialog" aria-label={t('Добавить блок')}
-    style={{ left: position.left, top: position.top, maxHeight: position.maxHeight, zIndex: Z.popover }} onKeyDown={navigate}>
+    style={{ left: position.left, top: position.top, height: position.height, zIndex: Z.popover }} onKeyDown={navigate}>
     <div className="bim-heading"><strong>{t('Добавить блок')}</strong><button type="button" data-hover="layer" className="bim-close" aria-label={t('Закрыть')} onClick={onClose}><X size={16} /></button></div>
     <FloatField autoFocus label={t('Поиск блока')} value={query} onChange={value => { setQuery(value); setPreview(null) }} />
     <div className="bim-groups" role="group" aria-label={t('Группа блоков')}>
       {[null, ...GROUPS].map(group => <button key={group ?? 'all'} type="button" data-hover="layer" aria-pressed={category === group}
         onClick={() => { setCategory(group); setPreview(null) }}>{t(group ?? 'Все')}</button>)}
     </div>
-    <ScrollFade maxHeight={Math.max(100, position.maxHeight - 166)} overlayScrollbar>
+    <ScrollFade maxHeight="100%" style={{ flex: 1, minHeight: 0 }} scrollStyle={{ height: '100%' }} overlayScrollbar>
       <div className="bim-options">
         {GROUPS.map(group => {
           const items = shown.filter(tpl => groupOf(tpl) === group)
@@ -109,6 +113,13 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
         {!shown.length && <p className="bim-empty" role="status">{t('Блоки не найдены')}</p>}
       </div>
     </ScrollFade>
-    {preview && position.side !== 'none' && <div className="bim-preview" data-side={position.side} aria-hidden="true"><span>{t('Так увидит ученик')}</span><KonspektBlockPreview tpl={preview} /></div>}
+    <div className="bim-preview" data-side={position.side} aria-hidden="true"
+      style={{ height: position.side === 'inline' ? Math.min(170, position.height * .34) : position.height }}>
+      <span>{t('Так увидит ученик')}</span>
+      <ScrollFade maxHeight="100%" style={{ flex: 1, minHeight: 0 }} scrollStyle={{ height: '100%' }} overlayScrollbar>
+        {shown.length > 0 && <BlockExamplePreview key={(preview && shown.includes(preview) ? preview : shown[0]).id}
+          template={preview && shown.includes(preview) ? preview : shown[0]} />}
+      </ScrollFade>
+    </div>
   </div>, document.body)
 }

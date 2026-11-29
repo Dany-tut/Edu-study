@@ -1,0 +1,27 @@
+[
+  {
+    "query": "gap=1",
+    "boundary": 4,
+    "status": "PASS"
+  },
+  {
+    "query": "today=2026-11-27",
+    "boundary": 0,
+    "status": "PASS"
+  },
+  {
+    "query": "today=2026-12-02",
+    "boundary": 12,
+    "status": "PASS"
+  },
+  {
+    "query": "undated=1",
+    "boundary": null,
+    "status": "PASS"
+  },
+  {
+    "query": "count=1100",
+    "boundary": 1001,
+    "status": "PASS"
+  }
+]

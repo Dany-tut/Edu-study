@@ -1,0 +1,22 @@
+[
+  {
+    "name": "opening existing paragraphs, questions, formulas, image and model writes nothing",
+    "status": "PASS",
+    "ms": 25779
+  },
+  {
+    "name": "insert a block preserves all existing text and media; undo restores the exact source",
+    "status": "PASS",
+    "ms": 2671
+  },
+  {
+    "name": "menu search, categories, preview, keyboard and viewport placement",
+    "status": "PASS",
+    "ms": 1500
+  },
+  {
+    "name": "3D media selection preserves an empty lesson and the insert index",
+    "status": "PASS",
+    "ms": 2486
+  }
+]

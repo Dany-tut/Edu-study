@@ -1,3 +1,5 @@
+import { PLATFORM } from '../../../lib/platform'
+import AttendanceRoster from './AttendanceRoster'
 import OpticalText from '../../OpticalText'
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../../../lib/i18n'
@@ -132,17 +134,8 @@ export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted,
   const title = cells.length === 1 ? cells[0].student.name : transfer ? 'Перенос прошлых уроков' : 'Оценки за урок'
   const subtitle = [...new Set(cells.map(c => c.column.title))].slice(0, 3).join(' · ')
   const footer = <><button type="button" className="cj-button ja-action" onClick={close}><OpticalText as="iskra-button-label">Отмена</OpticalText></button><button type="button" className="cj-button cj-primary ja-action" disabled={busy || !dirty || blocked || invalidPercent} onClick={() => void save()}><OpticalText as="iskra-button-label">{busy ? 'Сохранение…' : 'Сохранить'}</OpticalText></button></>
-  const body = <div className={'course-journal ja-editor' + (mobile ? ' cj-mobile' : '')}>
-      {mobile && subtitle && <p className="cj-note ja-subtitle">{subtitle}</p>}
-      {transfer && <p className="ja-banner" data-tone="transfer">Перенос: отметки не меняют баланс и не уведомляют учеников. ДЗ можно отметить сданным без работы ученика.</p>}
-      {anyRecording && <p className="ja-banner" data-tone="recording">Урок в записи. «Был» — ученик был на трансляции: урок засчитан, ДЗ открыто сразу. Отметка необязательна: без неё урок засчитает просмотр записи от {watchPercent} %.</p>}
-      {!transfer && !anyRecording && <p className="cj-note">Оценка за урок — от 1 до 5. Сначала отметьте присутствие. «Без оценки» удаляет оценку.</p>}
-      {blocked && <Alert tone="warning" text="Сервер ещё не обновлён: такая отметка списала бы занятие с баланса. Сохранение откроется после обновления базы." />}
-      {cells.length > 1 && <div className="ja-options ja-bulk">
-        <button type="button" className="cj-button" disabled={busy} onClick={() => updateAll(m => ({ ...m, present: true }))}><OpticalText as="iskra-button-label">{transfer ? 'Все были' : 'Все присутствовали'}</OpticalText></button>
-        {transfer && <button type="button" className="cj-button" disabled={busy} onClick={() => updateAll((m, i) => blockedBy[i] ? m : { ...m, hw: 'done' })}><OpticalText as="iskra-button-label">Все сдали ДЗ</OpticalText></button>}
-      </div>}
-      {cells.map((cell, i) => {
+  const compact = PLATFORM === 'pc' && !mobile && !transfer && cells.length > 1 && new Set(cells.map(cell => cell.student.id)).size > 1
+  const renderMark = (cell: JournalCell, i: number) => {
         const recording = recordings[i]
         const m = draft[i]
         return <fieldset key={`${cell.event!.id}:${cell.student.id}`} disabled={busy} className="ja-row">
@@ -150,11 +143,11 @@ export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted,
           <small>{cell.event!.date} · {cell.event!.time_start?.slice(0, 5)}{recording ? ' · урок в записи' : ''}</small>
           <div className="ja-options" role="group" aria-label={`Посещаемость · ${cell.student.name}`}>
             {([{ value: true, label: 'Был' }, { value: false, label: recording ? 'Не был' : 'Пропуск' }, { value: null, label: 'Нет отметки' }] as const).map(o =>
-              <button type="button" key={o.label} className="cj-button" aria-pressed={m.present === o.value}
+              <button type="button" key={o.label} className="cj-button" data-status-tone={o.value === null ? 'neutral' : o.value ? 'present' : 'absent'} aria-pressed={m.present === o.value}
                 onClick={() => update(i, { ...m, present: o.value, grade: o.value ? m.grade : null })}><OpticalText as="iskra-button-label">{o.label}</OpticalText></button>)}
           </div>
           <div className="ja-options" role="group" aria-label={`Оценка · ${cell.student.name}`}>
-            {[1, 2, 3, 4, 5, null].map(g => <button type="button" key={g ?? 'none'} disabled={m.present !== true} className="cj-button" aria-pressed={m.grade === g} onClick={() => update(i, { ...m, grade: g })}><OpticalText as="iskra-button-label">{g ?? 'Без оценки'}</OpticalText></button>)}
+            {[1, 2, 3, 4, 5, null].map(g => <button type="button" key={g ?? 'none'} disabled={m.present !== true} className="cj-button" data-status-tone={g === null ? 'neutral' : 'grade-' + g} aria-pressed={m.grade === g} onClick={() => update(i, { ...m, grade: g })}><OpticalText as="iskra-button-label">{g ?? 'Без оценки'}</OpticalText></button>)}
           </div>
           {transfer && (blockedBy[i] ? <p className="cj-note">{blockedBy[i]}</p> : <>
             <div className="ja-options" role="group" aria-label={`Домашнее задание · ${cell.student.name}`}>
@@ -171,7 +164,18 @@ export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted,
             </div>}
           </>)}
         </fieldset>
-      })}
+  }
+  const body = <div className={'course-journal ja-editor' + (mobile ? ' cj-mobile' : '')}>
+      {mobile && subtitle && <p className="cj-note ja-subtitle">{subtitle}</p>}
+      {transfer && <p className="ja-banner" data-tone="transfer">Перенос: отметки не меняют баланс и не уведомляют учеников. ДЗ можно отметить сданным без работы ученика.</p>}
+      {anyRecording && <p className="ja-banner" data-tone="recording">Урок в записи. «Был» — ученик был на трансляции: урок засчитан, ДЗ открыто сразу. Отметка необязательна: без неё урок засчитает просмотр записи от {watchPercent} %.</p>}
+      {!transfer && !anyRecording && <p className="cj-note">Оценка за урок — от 1 до 5. Сначала отметьте присутствие. «Без оценки» удаляет оценку.</p>}
+      {blocked && <Alert tone="warning" text="Сервер ещё не обновлён: такая отметка списала бы занятие с баланса. Сохранение откроется после обновления базы." />}
+      {cells.length > 1 && <div className="ja-options ja-bulk">
+        <button type="button" className="cj-button" disabled={busy} onClick={() => updateAll(m => ({ ...m, present: true }))}><OpticalText as="iskra-button-label">{transfer ? 'Все были' : 'Все присутствовали'}</OpticalText></button>
+        {transfer && <button type="button" className="cj-button" disabled={busy} onClick={() => updateAll((m, i) => blockedBy[i] ? m : { ...m, hw: 'done' })}><OpticalText as="iskra-button-label">Все сдали ДЗ</OpticalText></button>}
+      </div>}
+      {compact ? <AttendanceRoster cells={cells} marks={draft} busy={busy} renderEditor={renderMark} /> : cells.map(renderMark)}
       {invalidPercent && <Alert tone="danger" text="Результат ДЗ — число от 0 до 100." />}
       {error && <Alert tone="danger" text={error} />}
     </div>
