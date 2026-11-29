@@ -1,3 +1,4 @@
+import CodeHomeworkPreview from '../../components/teacher/CodeHomeworkPreview'
 import OpticalText from '../../components/OpticalText'
 import '../../components/teacher/courseTitleOptical.css'
 import '../../components/teacher/choiceOptionLetter.css'
@@ -5070,6 +5071,9 @@ function CenterHomework({
   const t = useT()
   const slot = hwSlot(lesson, hwTab)
   const tasks = slot.tasks
+  // Пустая основная домашка у урока предметного курса: задания живут в коде
+  // (authoredLessons.ts), ученик их видит — показываем их здесь же, а не «пусто».
+  const codeHw = slot.tab === MAIN_HW && tasks.length === 0 ? authoredLesson(lesson.id) : undefined
 
   // Drag-to-reorder. The whole card can't be `draggable` (it would block text
   // selection inside the textareas), so dragging is «armed» only on grip
@@ -5101,7 +5105,11 @@ function CenterHomework({
 
   return (
     <OverlayScrollArea style={{ flex: 1 }} padding="20px 24px">
-      {tasks.length === 0 ? (
+      {codeHw && codeHw.quiz.length > 0 ? (
+        <div style={{ maxWidth: PAGE_WIDTH.form, margin: '0 auto' }}>
+          <CodeHomeworkPreview quiz={codeHw.quiz} hardTask={codeHw.hardTask} />
+        </div>
+      ) : tasks.length === 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 280, gap: 10 }}>
           <BookOpen size={36} style={{ opacity: 0.15, color: 'var(--color-muted)' }} />
           <span style={{ fontSize: 13, color: 'var(--color-muted)' }}>{t('Выберите тип задания слева')}</span>
