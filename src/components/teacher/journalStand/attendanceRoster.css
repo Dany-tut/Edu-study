@@ -35,5 +35,11 @@
 :is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone=grade-4] { background:var(--color-teal-pill-bg); color:var(--color-teal-pill-text); }
 :is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone=grade-3] { background:var(--color-yellow-soft); color:var(--color-yellow-text); }
 :is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone=grade-1],:is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone=grade-2] { background:var(--color-red-soft); color:var(--color-red-text); }
-:is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone=absent] { background:transparent; color:var(--color-red-text); box-shadow:inset 0 0 0 1px var(--color-red-text); }
-:is(.ar,.ar-popover) .ja-options .cj-button[aria-pressed=true] { outline:2px solid var(--color-accent); outline-offset:-2px; }
+:is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone=absent] { background:var(--color-red-soft); color:var(--color-red-text); }
+/* Selection follows the status tone; reserve the accent ring for keyboard focus.
+   Reset the generic purple inset so only one selection contour is painted. */
+:is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone] { box-shadow:none; }
+:is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone][aria-pressed=true] {
+  border-color:transparent; box-shadow:inset 0 0 0 2px currentColor;
+}
+:is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone]:focus-visible { outline:2px solid var(--color-accent); outline-offset:3px; }
