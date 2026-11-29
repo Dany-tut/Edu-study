@@ -772,8 +772,8 @@ export function TrainerBankBrowser({
         <span style={{ marginLeft: onSearch ? 0 : 'auto', fontSize: 11, color: 'var(--color-text-3)' }}>{filtered.length} {t(plural(filtered.length, ['задание', 'задания', 'заданий']))}</span>
       </div>
 
-      {filtered.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--color-text-4)', fontSize: 13 }}>{t(!fipiReady ? 'Загружаю банк ФИПИ…' : filters.subjects?.length === 0 ? 'Выберите предмет — можно несколько' : 'Нет заданий по выбранным фильтрам')}</div>
+      {filtered.length === 0 && (!fipiReady || filters.subjects?.length !== 0) && (
+        <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--color-text-4)', fontSize: 13 }}>{t(!fipiReady ? 'Загружаю банк ФИПИ…' : 'Нет заданий по выбранным фильтрам')}</div>
       )}
 
       {viewMode === 'grid' ? (

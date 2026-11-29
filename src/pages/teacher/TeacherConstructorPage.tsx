@@ -12,7 +12,7 @@ import { retryImport } from '../../lib/chunkError'
 import { FIELD } from '../../lib/fieldStyle'
 import Skeleton from '../../components/Skeleton'
 import { ContentCard, CardSkeleton, type CardActions } from '../../components/teacher/ContentCard'
-import { SortDropdown, FacetDropdown, SubjectFacet, useShelfSubjects, PickSubjectHint, canonSubject, SegmentFilter, ShelfSearch, ViewSwitch, normSearch, PILL_GLASS } from '../../components/teacher/ShelfFilters'
+import { SortDropdown, FacetDropdown, SubjectFacet, useShelfSubjects, canonSubject, SegmentFilter, ShelfSearch, ViewSwitch, normSearch, PILL_GLASS } from '../../components/teacher/ShelfFilters'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BookOpen, Zap, Layers, Plus, Clock, GraduationCap, Brain, FileText, X, Check, Trash2, Link2, Database, Sparkles, ArrowUp, ArrowDown, CircleHelp, FlaskConical, Atom, Dna, Timer, Laugh, Image as ImageIcon, Key, Maximize2, ListChecks, Eye, EyeOff, CircleDot, Type as TypeIcon, Shuffle, ArrowUpDown, Table as TableIcon, AlignLeft, Pencil, ClipboardCopy, Target, ChevronDown, ChevronUp, CheckCircle, Circle, Globe, Copy, Search, LayoutGrid, Settings, TrendingUp, ArrowLeftRight, RotateCcw, Palette, ChevronLeft, ChevronRight, Calendar, Users, UsersRound, Pipette, Calculator, Star, Lightbulb, Microscope, Music, Sigma, Lock, Loader2, Library, AlertTriangle, ExternalLink as ExternalLinkIcon } from '../../components/icons/appIcons'
@@ -10019,7 +10019,6 @@ export default function TeacherConstructorPage() {
               {/* Сетка сжимается мгновенно, а плавность даёт framer: один замер до и
                   после. CSS-переход здесь менял столбцы посреди кадров, и плитки
                   перескакивали мимо layout-анимации. */}
-              {activeTab === 'testing' && !testSubjects && <PickSubjectHint />}
               <div style={{ position: 'relative', marginRight: diagShift }}>
               {diagClampH != null && <ScrollOverlays thumb={diagScroll.thumb} />}
               {/* layoutScroll: переезды плиток меряются с учётом прокрутки окна. */}
