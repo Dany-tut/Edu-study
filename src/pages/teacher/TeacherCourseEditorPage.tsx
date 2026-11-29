@@ -1,4 +1,4 @@
-import FloatField from '../../components/FloatField'
+import CourseTaskSources from '../../components/teacher/CourseTaskSources'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import CodeHomeworkPreview from '../../components/teacher/CodeHomeworkPreview'
 import OpticalText from '../../components/OpticalText'
@@ -24,7 +24,6 @@ import { isModelRef, modelRefLabel } from '../../lib/models3d/registry'
 import Model3DThumb from '../../components/Model3DThumb'
 import Model3DPicker from '../../components/teacher/Model3DPicker'
 import { joinBlocks, splitBlocks } from '../../lib/konspektBlocks'
-import FipiPicker, { FipiToggle } from '../../components/teacher/FipiPicker'
 import { lessonShortIdMap, newEditorLessonId } from '../../lib/lessonReferences'
 import { textFadeLines, textFadeStyle } from '../../lib/textFades'
 import { Table as LoopUiTable } from '../../components/icons/appIcons'
@@ -86,7 +85,6 @@ import Switch from '../../components/Switch'
 import { LessonLinkPanel } from '../../components/teacher/LessonLinkAttach'
 import { detectDisk, DiskLogo } from '../../components/teacher/DiskLink'
 import { useTeacher } from '../../store/teacherStore'
-import { useTaskBank } from '../../store/taskBankStore'
 import { useT, t, tc, tn } from '../../lib/i18n'
 import type { Task as BankTask } from '../../data/taskBankData'
 import { courseSubjectOptionsFor, getSubject, isLanguageSubject, ICON_GAP } from '../../lib/subjects'
@@ -101,10 +99,7 @@ import TeacherSaveButton, { teacherSaveStyle, SAVE_ACCENTS } from '../../compone
 import RecordingLinkForm, { RecordingInlineEdit } from '../../components/teacher/RecordingLinkForm'
 import TeacherSelect from '../../components/teacher/TeacherSelect'
 import { TaskTypeRow } from '../../components/teacher/TaskTypeRow'
-import TestlyPicker, { testlyRef } from '../../components/teacher/TestlyPicker'
-import TestlyLockedButton from '../../components/teacher/TestlyLockedButton'
-import { TestlyTile } from '../../components/TestlyMark'
-import { useTestlyModule, type TestlyTest } from '../../lib/testlyModule'
+import { testlyRef } from '../../components/teacher/TestlyPicker'
 import ScrollFade from '../../components/ScrollFade'
 import Checkbox from '../../components/Checkbox'
 import { useOverlayScroll, ScrollOverlays, OverlayScrollArea, fadeMask } from '../../components/teacher/OverlayScroll'
@@ -4833,90 +4828,10 @@ function HwSlotSwitch({ lesson, onUpdate, hwTab, setHwTab, hardMode, onToggleHar
   )
 }
 
-// ─── Bank picker (tasks and optional Testly results) ───────────────────────────
-
-function BankPicker({ onPick, hard, open: openProp, onToggle, courseSubject, testly }: {
-  testly?: { connected: boolean; loaded: boolean; addedIds: Set<string>; onPick: (test: TestlyTest) => void }
-  courseSubject?: string
-  onPick: (bt: BankTask) => void
-  hard?: boolean
-  /** Управляемый режим: в закреплённом низу панели раскрыт только один список. */
-  open?: boolean
-  onToggle?: () => void
-}) {
-  const t = useT()
-  const bankTasks = useTaskBank(s => s.tasks)
-  const loadBank = useTaskBank(s => s.load)
-  const [openSelf, setOpenSelf] = useState(false)
-  const open = openProp ?? openSelf
-  const setOpen = onToggle ? () => onToggle() : setOpenSelf
-  const [search, setSearch] = useState('')
-  useEffect(() => { loadBank() }, [loadBank])
-
-  const subjectId = getSubject(courseSubject)?.id
-  const query = search.trim().toLocaleLowerCase()
-  const filtered = bankTasks.filter(task =>
-    (!subjectId || task.subject === subjectId) && (!query || task.question.toLocaleLowerCase().includes(query)),
-  )
-
-  const accent = hard ? 'var(--color-peach-text)' : 'var(--color-text-2)'
-  const accentBg = hard ? 'rgba(245,158,11,0.1)' : 'transparent'
-  const border = hard ? 'rgba(245,158,11,0.4)' : 'var(--color-border)'
-
-  return (
-    <div>
-      <button aria-expanded={open} data-hover="layer" onClick={() => setOpen(o => !o)} style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
-        padding: '10px 12px', borderRadius: 13, border: `1.5px dashed ${border}`,
-        background: accentBg, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color: accent,
-      }}>
-        {testly ? <TestlyTile size={16} tone="brand" /> : <BookOpen size={14} />} <OpticalText as="iskra-button-label">{testly ? t('Тренажёр') : open ? t('Скрыть тренажёр') : t('Из тренажёра')}</OpticalText>
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22 }} style={{ overflow: 'hidden' }}
-          >
-            <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <FloatField label={testly ? t('Поиск заданий и тестов') : t('Поиск задания…')} value={search} onChange={setSearch} />
-              <OverlayScrollArea style={{ maxHeight: 'min(240px, 26vh)' }} scrollStyle={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {testly && <div style={{ padding: '6px 10px', fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)' }}>{t('Задания')}</div>}
-                {filtered.slice(0, 80).map(bt => (
-                  <button data-hover="layer"
-                    key={bt.id}
-                    onClick={() => onPick(bt)}
-                    style={{ textAlign: 'left', padding: '8px 10px', borderRadius: 9, border: 'none', background: 'var(--color-bg-2)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, color: 'var(--color-text-2)', display: 'flex', gap: 6, alignItems: 'flex-start' }}
-                  >
-                    <Plus size={12} style={{ flexShrink: 0, marginTop: 2, color: 'var(--color-green-text)' }} />
-                    {bt.questionTable && <LoopUiTable size={13} style={{ flexShrink: 0, marginTop: 2 }} />}
-                    <span style={{ minWidth: 0, overflow: 'hidden', ...textFadeLines(2) }}>{bt.question || t('Без текста')}</span>
-                  </button>
-                ))}
-                {filtered.length === 0 && (
-                  <div style={{ fontSize: 11, color: 'var(--color-muted)', padding: '6px 8px' }}>
-                    {bankTasks.length === 0 ? t('Банк пуст') : t('Ничего не найдено')}
-                  </div>
-                )}
-                {testly && <>
-                  <div style={{ padding: '6px 10px', fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)' }}>{t('Тесты')}</div>
-                  {testly.connected
-                    ? <TestlyPicker compact embedded externalQuery={search} addedIds={testly.addedIds} onPick={testly.onPick} />
-                    : testly.loaded && <TestlyLockedButton />}
-                </>}
-              </OverlayScrollArea>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
-
 // ─── LEFT: Homework meta + task-type picker ──────────────────────────────────
 
 function HomeworkLeftPanel({
-  lesson, onUpdate, hwTab, setHwTab, isLanguage = false, courseSubject,
+  lesson, onUpdate, hwTab, setHwTab, isLanguage = false, courseSubject, courseLessonIds,
 }: {
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
@@ -4925,6 +4840,7 @@ function HomeworkLeftPanel({
   isLanguage?: boolean
   /** Предмет курса — для подстановки в пикер ФИПИ по умолчанию. */
   courseSubject?: string
+  courseLessonIds: string[]
 }) {
   const t = useT()
   const slot = hwSlot(lesson, hwTab)
@@ -4934,10 +4850,6 @@ function HomeworkLeftPanel({
 
   // Режим палитры: обычные типы или сложные (кнопка «★ Сложное» наверху).
   const [hardMode, setHardMode] = useState(false)
-  // Импорты открываются по одному. ФИПИ занимает место палитры.
-  const [footOpen, setFootOpen] = useState<'bank' | 'fipi' | null>(null)
-  const toggleFoot = (k: 'bank' | 'fipi') => setFootOpen(o => (o === k ? null : k))
-  const fipiOpen = !hardMode && footOpen === 'fipi'
   const { ref: hwScrollRef, fade: hwFade, thumb: hwThumb, onScroll: onHwScroll } = useOverlayScroll()
   const basicCount = tasks.filter(t => !t.isHard).length
   const hardCount = tasks.filter(t => t.isHard).length
@@ -4951,11 +4863,6 @@ function HomeworkLeftPanel({
     onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, hwTaskFromBank(bt, isHard)] }))
   }
 
-  // Задания банка и тесты Тестли доступны через общий тренажёр.
-  const testlyOn = useTestlyModule(s => s.connected)
-  const testlyLoaded = useTestlyModule(s => s.loaded)
-  const loadTestly = useTestlyModule(s => s.load)
-  useEffect(() => { void loadTestly() }, [loadTestly])
   const testlyIds = new Set(tasks.flatMap(x => (x.type === 'testly' && x.testly ? [x.testly.id] : [])))
 
   // Сложные задания: развёрнутый ответ, выбор и доска (ребёнок рисует решение).
@@ -4975,12 +4882,6 @@ function HomeworkLeftPanel({
       // 100vh вылезали за неё и обрезали низ списка типов заданий.
       maxHeight: '100%', position: 'relative', overflow: 'hidden',
     }}>
-      <FipiPicker
-        open={fipiOpen}
-        courseSubject={courseSubject}
-        onAdd={(st, line, cat) => onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, makeExamTaskDraft(st, line, cat, uid())] }))}
-      />
-      {!fipiOpen && <>
       <ScrollOverlays thumb={hwThumb} />
       <div ref={hwScrollRef} onScroll={onHwScroll} className="no-scrollbar" style={{
         // overflowX hidden: с overflowY auto браузер делает auto и по X — любой
@@ -5041,22 +4942,15 @@ function HomeworkLeftPanel({
       </PaletteSection>
       )}
       </div>
-      </>}
       <div style={{
         flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8,
         padding: RAIL_PAD, borderTop: '1px solid var(--color-border-soft)',
       }}>
-        {!hardMode ? (
-          <>
-            <BankPicker courseSubject={courseSubject} open={footOpen === 'bank'} onToggle={() => toggleFoot('bank')} onPick={bt => addFromBank(bt, false)}
-              testly={{ connected: testlyOn, loaded: testlyLoaded, addedIds: testlyIds,
-                onPick: x => onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, { ...makeHWTask('testly', false), question: x.title, testly: testlyRef(x) }] })),
-              }} />
-            <FipiToggle open={fipiOpen} onToggle={() => toggleFoot('fipi')} />
-          </>
-        ) : (
-          <BankPicker courseSubject={courseSubject} hard open={footOpen === 'bank'} onToggle={() => toggleFoot('bank')} onPick={bt => addFromBank(bt, true)} />
-        )}
+        <CourseTaskSources key={`${lesson.id}:${slot.tab}:${hardMode}`} courseSubject={courseSubject} courseLessonIds={courseLessonIds} addedTestlyIds={testlyIds}
+          onPickTask={task => addFromBank(task, hardMode)}
+          onPickTestly={test => onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, { ...makeHWTask('testly', hardMode), question: test.title, testly: testlyRef(test) }] }))}
+          onPickExam={(subtype, line, catalog) => onUpdate(patchHwSlot(lesson, slot.tab, { tasks: [...tasks, { ...makeExamTaskDraft(subtype, line, catalog, uid()), isHard: hardMode }] }))}
+        />
       </div>
     </div>
   )
@@ -5249,14 +5143,14 @@ function CenterTestView({
 }
 
 // ─── LEFT: Test question-type picker (matches HomeworkLeftPanel as a rail card) ─
-function TestLeftPanel({ lesson, onUpdate, isLanguage = false, courseSubject }: {
+function TestLeftPanel({ lesson, onUpdate, isLanguage = false, courseSubject, courseLessonIds }: {
   courseSubject?: string
+  courseLessonIds: string[]
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
   isLanguage?: boolean
 }) {
   const t = useT()
-  const [fipiOpen, setFipiOpen] = useState(false)
   const tasks = lesson.testTasks ?? []
   const palette = TASK_TYPES.filter(tt => isLanguage || !tt.languageOnly)
   const addTask = (type: HWTaskType) => onUpdate({ ...lesson, testTasks: [...tasks, makeHWTask(type, false)] })
@@ -5268,13 +5162,13 @@ function TestLeftPanel({ lesson, onUpdate, isLanguage = false, courseSubject }: 
       scrollStyle={{ gap: 10, display: 'flex', flexDirection: 'column' }}
     >
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--color-text-3)', letterSpacing: 0.8, padding: '0 4px' }}>{t('СОСТАВИТЬ ВОПРОС')}</div>
-      {!fipiOpen && palette.map(tt => (
-        <TaskTypeRow key={tt.type} type={tt.type} onClick={() => addTask(tt.type)} />
-      ))}
-      {!fipiOpen && <BankPicker courseSubject={courseSubject} onPick={addFromBank} />}
-      <FipiToggle open={fipiOpen} onToggle={() => setFipiOpen(open => !open)} />
-      <FipiPicker open={fipiOpen} courseSubject={courseSubject}
-        onAdd={(st, line, cat) => onUpdate({ ...lesson, testTasks: [...tasks, makeExamTaskDraft(st, line, cat, uid())] })} />
+      {palette.map(tt => <TaskTypeRow key={tt.type} type={tt.type} onClick={() => addTask(tt.type)} />)}
+      <CourseTaskSources courseSubject={courseSubject} courseLessonIds={courseLessonIds}
+        addedTestlyIds={new Set(tasks.flatMap(task => task.testly ? [task.testly.id] : []))}
+        onPickTask={addFromBank}
+        onPickTestly={test => onUpdate({ ...lesson, testTasks: [...tasks, { ...makeHWTask('testly', false), question: test.title, testly: testlyRef(test) }] })}
+        onPickExam={(subtype, line, catalog) => onUpdate({ ...lesson, testTasks: [...tasks, makeExamTaskDraft(subtype, line, catalog, uid())] })}
+      />
     </OverlayScrollArea>
   )
 }
@@ -8950,6 +8844,7 @@ export default function TeacherCourseEditorPage() {
                     setHwTab={setHwTab}
                     isLanguage={isLanguageSubject(course.subject)}
                     courseSubject={course.subject}
+                    courseLessonIds={Object.values(lessonShortIdById)}
                   />
                 )}
                 {lessonMode === 'students' && (
@@ -8967,7 +8862,7 @@ export default function TeacherCourseEditorPage() {
 
           {railVariant === 'test' && selectedLesson && (
             <div style={{ ...railInnerSt, display: 'flex', flexDirection: 'column' }}>
-              <TestLeftPanel courseSubject={course.subject} lesson={selectedLesson} onUpdate={updateLesson} isLanguage={isLanguageSubject(course.subject)} />
+              <TestLeftPanel courseLessonIds={Object.values(lessonShortIdById)} courseSubject={course.subject} lesson={selectedLesson} onUpdate={updateLesson} isLanguage={isLanguageSubject(course.subject)} />
             </div>
           )}
         </motion.div>

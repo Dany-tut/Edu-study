@@ -4112,7 +4112,7 @@ export const EN: Record<string, string> = {
   ' мин/вопрос': ' min per question',
   ' элементов': ' items',
   'Из тренажёра': 'From the trainer',
-  'Поиск заданий и тестов': 'Search tasks and tests',
+  'Не удалось загрузить задания': 'Could not load tasks',
   'А → Я': 'A → Z',
   'По элементам': 'By items',
   'Поиск по названию…': 'Search by name…',
