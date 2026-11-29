@@ -1,0 +1,131 @@
+{
+  "results": [
+    {
+      "platform": "pc",
+      "width": 1440,
+      "height": 900,
+      "theme": "light",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "pc",
+      "width": 1440,
+      "height": 900,
+      "theme": "dark",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "pc",
+      "width": 1280,
+      "height": 720,
+      "theme": "light",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "pc",
+      "width": 1280,
+      "height": 720,
+      "theme": "dark",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "iphone",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "iphone",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "iphone",
+      "width": 320,
+      "height": 568,
+      "theme": "light",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "iphone",
+      "width": 320,
+      "height": 568,
+      "theme": "dark",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "ipad",
+      "width": 820,
+      "height": 1180,
+      "theme": "light",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "ipad",
+      "width": 820,
+      "height": 1180,
+      "theme": "dark",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "ipad",
+      "width": 1180,
+      "height": 820,
+      "theme": "light",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "ipad",
+      "width": 1180,
+      "height": 820,
+      "theme": "dark",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "android",
+      "width": 412,
+      "height": 915,
+      "theme": "light",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    },
+    {
+      "platform": "android",
+      "width": 412,
+      "height": 915,
+      "theme": "dark",
+      "creates": 4,
+      "reads": 4,
+      "passed": true
+    }
+  ],
+  "errors": []
+}

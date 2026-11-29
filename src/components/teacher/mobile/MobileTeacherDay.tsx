@@ -1,3 +1,4 @@
+import TestDataCalendarTask from '../TestDataCalendarTask'
 import OpticalText from '../../OpticalText'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import MobileScreen from '../../MobileScreen'
@@ -495,6 +496,7 @@ export default function MobileTeacherDay({ onNavigate, onDetailChange, onOpenNot
         {info && <Alert tone="info" text={info} />}
         {readOnly && <Alert tone="info" text={t('Просмотр кабинета: изменения недоступны')} />}
         {!selected ? <>
+          <TestDataCalendarTask start={day} />
           {unifiedHome && preferences.calendarVisible ? <TeacherDayCalendar key={calendarReset} day={day} today={today} mode={calendarMode} locale={locale}
             markedDays={markedDays} onPick={setDay} onMode={changeCalendarMode} summary={preferences.widgets.includes('schedule') ? lessonSummary : null} pinnedHost={calendarHost}
             hours={items !== null && !scheduleError && <TeacherDayHours

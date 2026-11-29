@@ -1,3 +1,4 @@
+import { OPEN_TEST_DATA_EVENT } from '../../../lib/adminTestData'
 import { useState, useEffect } from 'react'
 import MobileTeacherNav, { type MTab } from './MobileTeacherNav'
 import MobileTeacherDay from './MobileTeacherDay'
@@ -38,15 +39,20 @@ export default function MobileTeacherApp({ widgetsReady }: { widgetsReady: boole
   const [tab, setTab] = useState<MTab>(() => {
     const page = useTeacher.getState().activePage
     if (page === 'gradebook') return 'gradebook'
-    return PLATFORM === 'iphone' && page === 'profile-settings' ? 'profile' : 'home'
+    return page === 'admin' || (PLATFORM === 'iphone' && page === 'profile-settings') ? 'profile' : 'home'
   })
   const teacherPage = useTeacher(s => s.activePage)
   const pendingJournal = useTeacher(s => s.pendingGradebookLessonId)
   useEffect(() => {
     if (teacherPage === 'gradebook' || pendingJournal) setTab('gradebook')
-    else if (teacherPage === 'profile-settings') setTab('profile')
+    else if (teacherPage === 'admin' || teacherPage === 'profile-settings') setTab('profile')
     else if (teacherPage === 'groups') setTab('students')
   }, [teacherPage, pendingJournal])
+  useEffect(() => {
+    const open = () => setTab('profile')
+    window.addEventListener(OPEN_TEST_DATA_EVENT, open)
+    return () => window.removeEventListener(OPEN_TEST_DATA_EVENT, open)
+  }, [])
   const [notifOpen, setNotifOpen] = useState(false)
   // «Отчёты родителям» — экран поверх вкладки «Ещё», только при включённой функции.
   const reportsOn = useFeature('parent_report')

@@ -1,3 +1,4 @@
+import { OPEN_TEST_DATA_EVENT } from '../../../lib/adminTestData'
 import OpticalText from '../../OpticalText'
 import { openNativeMoreSetting } from '../../../lib/nativeMoreSettings'
 import Switch from '../../Switch'
@@ -128,7 +129,7 @@ export default function MobileTeacherProfile({ onOpenJournal, onOpenWidgets, onO
   const setFeatureOn = useTeacherFeatures(s => s.setOn)
   const featureMap = useTeacherFeatures(s => s.map)
   const featuresLoaded = useTeacherFeatures(s => s.loaded)
-  const [adminSection, setAdminSection] = useState<AdminSheetSection | null>(null)
+  const [adminSection, setAdminSection] = useState<AdminSheetSection | null>(() => useTeacher.getState().activePage === 'admin' ? 'test-data' : null)
   const [nameOverride, setNameOverride] = useState<string>()
   const adminAccess = useTeacherAccess(s => s.loaded && s.isAdmin)
   const [integrations, setIntegrations] = useState(false)
@@ -230,6 +231,7 @@ export default function MobileTeacherProfile({ onOpenJournal, onOpenWidgets, onO
     { id: 'online', label: t('Сейчас на сайте'), Icon: Activity },
     { id: 'requests', label: t('Заявки'), Icon: ClipboardList },
     { id: 'data', label: t('Данные'), Icon: Database },
+    { id: 'test-data', label: t('Тестовые данные'), Icon: Database },
     { id: 'analytics', label: t('Аналитика'), Icon: BarChart3 },
   ] as const
   const moreName = nameOverride ?? m.name
@@ -250,6 +252,11 @@ export default function MobileTeacherProfile({ onOpenJournal, onOpenWidgets, onO
       setSavingFeature(null)
     }
   }
+  useEffect(() => {
+    const open = () => setAdminSection('test-data')
+    window.addEventListener(OPEN_TEST_DATA_EVENT, open)
+    return () => window.removeEventListener(OPEN_TEST_DATA_EVENT, open)
+  }, [])
   const adminTitle = adminShortcuts.find(({ id }) => id === adminSection)?.label
 
   return (

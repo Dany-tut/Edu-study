@@ -1,3 +1,4 @@
+import TestDataCalendarTask from '../TestDataCalendarTask'
 import OpticalText from '../../OpticalText'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import MobileScreen from '../../MobileScreen'
@@ -124,6 +125,7 @@ export default function MobileTeacherCalendar() {
 
   return <>
     <MobileScreen topZone={topZone} glassHeader={{ leading: t('Календарь'), leadingSymbol: 'calendar' }} topPad={view === 'month' ? 150 : 198} scrollKey={`cal-${view}-${view === 'day' ? anchor : start}`}>
+      <TestDataCalendarTask start={view === 'day' ? anchor : start} end={view === 'day' ? anchor : addDays(start, 6)} />
       {scheduleError && <Alert tone="danger" text={t('Не удалось загрузить расписание')} action={{ label: t('Повторить'), onClick: reload }} />}
       {items === null && <p style={{ fontSize: 13, color: 'var(--color-muted)', textAlign: 'center', padding: '24px 0' }} role="status">{t('Загружаем занятия…')}</p>}
 

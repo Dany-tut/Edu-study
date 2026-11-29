@@ -1,3 +1,4 @@
+import { TEST_DATA_TASK_TYPE, OPEN_TEST_DATA_EVENT } from './adminTestData'
 import { useTeacher, type TeacherTask } from '../store/teacherStore'
 
 export interface JournalTaskContext { courseId: string; columnId: string; studentId: string }
@@ -12,6 +13,12 @@ export function journalTaskContext(typeId: string | null): JournalTaskContext | 
   } catch { return null }
 }
 export function openJournalTask(task: TeacherTask): boolean {
+  if (task.typeId === TEST_DATA_TASK_TYPE) {
+    try { sessionStorage.setItem('admin_tab', 'test-data') } catch { /* Mounted admin listens to the event too. */ }
+    useTeacher.getState().setActivePage('admin')
+    if (useTeacher.getState().activePage === 'admin') window.dispatchEvent(new Event(OPEN_TEST_DATA_EVENT))
+    return true
+  }
   const context = journalTaskContext(task.typeId)
   if (!context) return false
   try { sessionStorage.setItem(JOURNAL_CONTEXT_KEY, JSON.stringify(context)) } catch { /* Navigation still opens the journal. */ }

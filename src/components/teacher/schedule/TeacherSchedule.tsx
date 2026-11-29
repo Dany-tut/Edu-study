@@ -1,3 +1,4 @@
+import TestDataCalendarTask from '../TestDataCalendarTask'
 import OpticalText from '../../OpticalText'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
@@ -245,6 +246,7 @@ export default function TeacherSchedule({ mobile = false, embedded = false, read
         </div>
       </div>
 
+      <TestDataCalendarTask start={showGrid ? start : day} end={showGrid ? addDays(start, 6) : day} />
       {showGrid ? (
         <WeekGrid days={Array.from({ length: 7 }, (_, k) => addDays(start, k))} items={items} today={today}
           // Клик — карточка занятия у блока («Открыть урок» в ней первой строкой),

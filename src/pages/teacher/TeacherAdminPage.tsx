@@ -1,3 +1,5 @@
+import AdminTestData from '../../components/teacher/AdminTestData'
+import { OPEN_TEST_DATA_EVENT } from '../../lib/adminTestData'
 import OpticalText from '../../components/OpticalText'
 import { textFadeStyle } from '../../lib/textFades'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
@@ -545,7 +547,7 @@ const OVERVIEW_SECTIONS = ['features', 'ai', 'themes', 'storage'] as const
 type ActivityOverview = { dau: number; wau: number }
 type OverviewSection = typeof OVERVIEW_SECTIONS[number]
 
-export type AdminSheetSection = 'users' | 'online' | 'data' | 'analytics' | 'requests'
+export type AdminSheetSection = 'test-data' | 'users' | 'online' | 'data' | 'analytics' | 'requests'
 
 export default function TeacherAdminPage({ onBack, sheetSection }: {
   onBack?: () => void
@@ -562,16 +564,18 @@ export default function TeacherAdminPage({ onBack, sheetSection }: {
   const [groupCount, setGroupCount] = useState(0)
   const [studentCount, setStudentCount] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<'overview' | 'data' | 'analytics' | 'online' | 'users' | 'requests' | 'dictionary' | 'features'>(() => {
+  const [tab, setTab] = useState<'test-data' | 'overview' | 'data' | 'analytics' | 'online' | 'users' | 'requests' | 'dictionary' | 'features'>(() => {
     if (sheetSection) return sheetSection
     const saved = sessionStorage.getItem('admin_tab')
-    return saved === 'data' || saved === 'analytics' || saved === 'online' || saved === 'users' || saved === 'requests' || saved === 'dictionary' || saved === 'features' ? saved : 'overview'
+    return saved === 'test-data' || saved === 'data' || saved === 'analytics' || saved === 'online' || saved === 'users' || saved === 'requests' || saved === 'dictionary' || saved === 'features' ? saved : 'overview'
   })
   useEffect(() => {
     if (sheetSection) return
     const openRequests = () => setTab('requests')
+    const openTestData = () => setTab('test-data')
+    window.addEventListener(OPEN_TEST_DATA_EVENT, openTestData)
     window.addEventListener('iskra:open-admin-requests', openRequests)
-    return () => window.removeEventListener('iskra:open-admin-requests', openRequests)
+    return () => { window.removeEventListener('iskra:open-admin-requests', openRequests); window.removeEventListener(OPEN_TEST_DATA_EVENT, openTestData) }
   }, [sheetSection])
   // Второй уровень «Обзора», как разделы в «Аналитике»: каждый блок — своя вкладка.
   const [section, setSection] = useState<OverviewSection>(() => {
@@ -706,11 +710,12 @@ export default function TeacherAdminPage({ onBack, sheetSection }: {
         <HScrollFade gap={0} padTop={0} padBottom={0} style={{ marginBottom: 24 }}>
         <Segmented
           variant="mode" value={tab} onChange={setTab} style={{ maxWidth: 'none', flexShrink: 0 }}
-          items={([['overview', t('Обзор'), Database], ['data', t('Данные'), BookOpen], ['analytics', t('Аналитика'), BarChart3], ['online', t('Сейчас на сайте'), Activity], ['users', t('Пользователи'), Users], ['requests', t('Заявки'), Inbox], ['dictionary', t('Словарь'), AudioLines], ['features', t('Функции'), ToggleRight]] as const).map(([id, label, icon]) => ({ id, label, icon }))}
+          items={([['overview', t('Обзор'), Database], ['data', t('Данные'), BookOpen], ['test-data', t('Тестовые данные'), RefreshCw], ['analytics', t('Аналитика'), BarChart3], ['online', t('Сейчас на сайте'), Activity], ['users', t('Пользователи'), Users], ['requests', t('Заявки'), Inbox], ['dictionary', t('Словарь'), AudioLines], ['features', t('Функции'), ToggleRight]] as const).map(([id, label, icon]) => ({ id, label, icon }))}
         />
         </HScrollFade>
 
         </>}
+        {tab === 'test-data' && <AdminTestData />}
         {tab === 'analytics' && <TeacherAnalytics />}
 
         {tab === 'online' && <AdminOnlineNow />}
