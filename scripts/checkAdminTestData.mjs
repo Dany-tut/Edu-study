@@ -44,6 +44,7 @@ try {
   const migration = fs.readFileSync(new URL('../supabase/migrations/20261129134841_admin_test_data_release.sql', import.meta.url), 'utf8')
     .replace("today date:=(now() at time zone 'Europe/Moscow')::date;", "today date:=current_setting('test.today')::date;")
   await db.exec(migration)
+  await db.exec(fs.readFileSync(new URL('../supabase/migrations/20261129145550_admin_test_data_homework_answers.sql', import.meta.url), 'utf8').replace("today date:=(now() at time zone 'Europe/Moscow')::date;", "today date:=current_setting('test.today')::date;"))
   await db.exec(`create trigger students_enforce_limit before insert on students for each row execute function public.enforce_student_limit();
     create trigger notify_test_student after insert on students for each row execute function public.notify_on_student_insert();
     create trigger notify_test_progress after insert or update on lesson_progress for each row execute function public.notify_on_lesson_progress();
@@ -56,13 +57,17 @@ try {
   assert.equal(await scalar("select count(*) from course_enrollments where access_mode='by_date'"),24,'Only scheduled days unlock for test students');
   assert.equal(status.students, 24); assert.equal(status.groups, 4); assert.equal(status.courses, 4)
   assert.equal(status.until, '2026-12-18'); assert.equal(status.nextRefresh, '2026-12-06')
-  assert.equal(await scalar(`select count(*) from lesson_progress p join students s on s.id=p.student_id where s.test_data_set_id is not null and not exists(select 1 from lessons l join courses c on c.id=l.course_id where l.short_id=p.lesson_ref and s.group_id=any(c.group_ids) and l.test_data_set_id=s.test_data_set_id)`),0,'Every work and score reaches its own group and course');
+  assert.equal(await scalar(`select count(*) from lesson_progress p join students s on s.id=p.student_id where s.test_data_set_id is not null and not exists(select 1 from lessons l join courses c on c.id=l.course_id left join homework h on h.lesson_id=l.id and h.group_id=s.group_id where (l.short_id=p.lesson_ref or p.lesson_ref='hw-'||h.id) and s.group_id=any(c.group_ids) and l.test_data_set_id=s.test_data_set_id)`),0,'Every work and score reaches its own group and course');
+  assert.equal(await scalar("select count(*) from lesson_progress where lesson_ref like 'hw-%'"),240,'Standalone homework contains linked answer/score states');
+  assert.equal(await scalar("select count(distinct status) from lesson_progress where lesson_ref like 'hw-%'"),4,'Standalone homework covers review, returned, draft and completed');
   assert.equal(await scalar('select count(distinct status) from lesson_progress'),4,'Journal has completed, submitted, returned, current and overdue/missing scenarios');
   assert(status.progress > 100 && status.attendance > 100 && status.homework > 60)
   assert.equal(await scalar('select count(*) from notifications'), 0, 'Synthetic notifications suppressed')
   assert.equal(await scalar(`select count(*) from lessons where test_data_set_id is not null and scheduled_date>'2026-12-18'`), 0)
   assert(await scalar('select count(*) from lessons where scheduled_date is null') > 0, 'Future lessons remain unstarted')
   const allRows = () => scalar(`select jsonb_build_object('students',(select jsonb_agg(to_jsonb(s) order by id) from students s),'lessons',(select jsonb_agg(to_jsonb(l) order by id) from lessons l),'calendar',(select jsonb_agg(to_jsonb(e) order by id) from schedule_lessons e),'homework',(select jsonb_agg(to_jsonb(h) order by id) from homework h),'progress',(select jsonb_agg(to_jsonb(p) order by id) from lesson_progress p),'attendance',(select jsonb_agg(to_jsonb(a) order by id) from lesson_attendance a),'tasks',(select jsonb_agg(to_jsonb(t) order by id) from teacher_tasks t))`)
+  const standaloneId = await scalar("select id from lesson_progress where lesson_ref like 'hw-%' limit 1")
+  await db.exec(`update lesson_progress set score=61,review_comment='Manual standalone review' where id='${standaloneId}'`)
   const first = await allRows()
   await db.query('select public.admin_refresh_test_data()')
   assert.deepEqual(await allRows(), first, 'Same-day refresh is idempotent')
@@ -87,6 +92,7 @@ try {
   assert.equal(await scalar(`select review_comment from lesson_progress where id='${progressId}'`),'Manual review')
   assert.equal(await scalar(`select date::text from schedule_lessons where id='${eventId}'`),'2026-12-30')
   assert.equal(await scalar(`select title from lessons where id='${lessonId}'`),'Manual lesson')
+  assert.equal(await scalar(`select score from lesson_progress where id='${standaloneId}'`),61,'Manual standalone homework score survives weekly extension')
   assert.equal(await scalar('select count(*) from teacher_tasks'),1)
   assert.equal(await scalar('select count(*) from (select 1 from schedule_lessons group by lesson_id,group_id having count(*)>1) duplicates'),0)
   assert.equal(await scalar('select count(*) from (select 1 from homework group by lesson_id,group_id having count(*)>1) duplicates'),0)
