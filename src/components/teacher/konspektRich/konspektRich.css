@@ -1,0 +1,167 @@
+/* Конспект в конструкторе в виде ученика (KonspektRichEditor).
+   Размеры и цвета — как в KonspektBlocks/LessonPage: текст 1em/1.6/500,
+   разделы 1.25em/700, карточки bg-2 + border-soft + радиус 16, тон только в
+   плитке-значке. Колонка 40em — та же мера, что у ученика. */
+
+.kx-shell { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.kx-editor { outline: none; font-size: 16px; color: var(--color-text); display: flex; flex-direction: column; gap: 14px; max-width: 40em; }
+.kx-editor .is-empty::before, .kx-editor .is-editor-empty::before {
+  content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--color-text-4);
+}
+
+.kx-text { font-size: 1em; line-height: 1.6; font-weight: 500; min-height: 1.6em; }
+.kx-text strong, .kx-title strong { font-weight: 750; }
+.kx-text code, .kx-title code, .kx-quote code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; font-weight: 500;
+  padding: 0.08em 0.4em; border-radius: 0.45em; background: var(--color-purple-soft);
+  border: 1px solid rgba(var(--accent-rgb), 0.28); color: var(--color-purple-text);
+}
+
+.kx-top { position: relative; display: flex; flex-direction: column; gap: 0.5em; }
+.kx-generic { gap: 0.25em; }
+.kx-h { margin: 0.6em 0 0.2em; font-size: 1.25em; line-height: 1.4; font-weight: 700; color: var(--color-text); }
+.kx-h3 { margin: 0.25em 0 0; font-size: 1em; line-height: 1.5; font-weight: 650; }
+.kx-quote {
+  border-radius: 16px; border: 1px solid var(--color-border-soft); background: var(--color-bg-2);
+  padding: 2.6em 1.25em 1em; font-size: 1.25em; line-height: 1.5; font-weight: 600; position: relative;
+}
+.kx-quote::before { content: '“'; position: absolute; top: 0.1em; left: 0.9em; font-size: 1.6em; line-height: 1.4; color: var(--color-accent); font-weight: 700; }
+
+/* Вопрос из работы */
+.kx-hero { gap: 0.375em; }
+.kx-eyebrow { font-size: 0.8125em; font-weight: 600; line-height: 1.35; color: var(--color-accent); user-select: none; }
+.kx-hero .kx-text { font-size: 1.375em; line-height: 1.36; font-weight: 700; }
+
+/* «Подпись — значение» */
+.kx-meta { display: grid; grid-template-columns: 8em minmax(0, 1fr); column-gap: 1em; }
+.kx-meta .kx-title { font-size: 0.8125em; font-weight: 600; line-height: 1.85; color: var(--color-text-3); }
+.kx-meta .kx-text { font-size: 0.9375em; line-height: 1.55; }
+
+/* Карточки: выноски, свёрнутые, промпт */
+.kx-card { border-radius: 16px; border: 1px solid var(--color-border-soft); background: var(--color-bg-2); }
+.kx-callout { flex-direction: row; gap: 0.75em; padding: 0.875em 1em; align-items: flex-start; }
+.kx-tile {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2em; height: 2em;
+  border-radius: 0.625em; border: 0; padding: 0; background: var(--color-bg-3); color: var(--color-text-3); cursor: default;
+}
+button.kx-tile { cursor: pointer; }
+.kx-callout-body { flex: 1; min-width: 0; padding-top: 0.25em; }
+.kx-callout-body > div { display: flex; flex-direction: column; gap: 0.5em; }
+.kx-title { font-size: 0.9375em; font-weight: 650; line-height: 1.45; color: var(--color-text); }
+.kx-callout .kx-text, .kx-fold .kx-text { font-size: 0.9375em; line-height: 1.55; color: var(--color-text-2); }
+
+.kx-fold { gap: 0; overflow: hidden; }
+.kx-fold-head { display: flex; align-items: center; gap: 0.75em; padding: 0.75em 0.875em 0; user-select: none; }
+.kx-fold-note { flex: 1; min-width: 0; font-size: 0.75em; color: var(--color-text-3); }
+.kx-pill {
+  display: inline-flex; align-items: center; gap: 0.25em; height: 2em; padding: 0 0.75em; border-radius: 999px;
+  border: 1px solid var(--color-border-soft); background: var(--color-bg-card); font-size: 0.8125em; font-weight: 600; color: var(--color-text-2);
+}
+.kx-fold-body { padding: 0.5em 0.875em 0.875em calc(0.875em + 2.75em); }
+.kx-fold-body > div { display: flex; flex-direction: column; gap: 0.5em; }
+.kx-fold-body .kx-title { font-size: 0.875em; font-weight: 600; }
+
+.kx-prompt { padding: 0.75em 0.875em 0.875em; gap: 0.625em; }
+.kx-prompt-head { display: flex; align-items: center; gap: 0.75em; user-select: none; }
+.kx-prompt-title { flex: 1; font-size: 0.875em; font-weight: 600; }
+.kx-prompt-body > div { display: flex; flex-direction: column; gap: 0.5em; }
+.kx-prompt-body .kx-text:first-child { padding: 0.625em 0.75em; border-radius: 0.625em; background: var(--color-bg-3); font-size: 0.9375em; font-weight: 400; }
+.kx-prompt-body .kx-text + .kx-text { font-size: 0.8125em; line-height: 1.45; color: var(--color-text-3); }
+
+/* Шаги — кружки с номерами, как у ученика */
+.kx-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1em; counter-reset: kx-step; }
+.kx-step { counter-increment: kx-step; position: relative; padding-left: 2.375em; display: flex; flex-direction: column; gap: 0.625em; }
+.kx-step::before {
+  content: counter(kx-step); position: absolute; left: 0; top: 0.0625em; width: 1.625em; height: 1.625em; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: var(--color-accent-soft); color: var(--color-purple-text);
+  font-size: 0.8125em; font-weight: 700; line-height: 1;
+}
+
+/* Типичные ошибки */
+.kx-errors { gap: 10px; }
+.kx-errors > .kx-title { margin: 0.6em 0 0; font-size: 1.25em; line-height: 1.4; font-weight: 700; }
+.kx-err { border-radius: 16px; border: 1px solid var(--color-border-soft); background: var(--color-bg-2); padding: 0.75em 0.875em; display: flex; flex-direction: column; gap: 0.375em; }
+.kx-err .kx-text { position: relative; padding-left: 1.75em; font-size: 0.9375em; line-height: 1.55; }
+.kx-err .kx-text::after {
+  content: ''; position: absolute; left: 0; top: 0.25em; width: 1.125em; height: 1.125em; border-radius: 50%;
+  border: 1.6px solid var(--color-red-text);
+  background: linear-gradient(45deg, transparent 45%, var(--color-red-text) 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, var(--color-red-text) 45% 55%, transparent 55%);
+  background-size: 60% 60%; background-position: center; background-repeat: no-repeat;
+}
+.kx-err .kx-text + .kx-text { color: var(--color-text-2); }
+.kx-err .kx-text + .kx-text::after { border-color: var(--color-green-text); background: none; }
+.kx-err .kx-text + .kx-text::before {
+  content: ''; position: absolute; left: 0.36em; top: 0.48em; width: 0.32em; height: 0.56em;
+  border: solid var(--color-green-text); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg);
+}
+
+/* Формула RU/EN — как FormulaCard */
+.kx-formula, .kx-prompt-inline {
+  position: relative; display: block; border-radius: 0.75em; overflow: hidden; margin: 0.2em 0;
+  background: var(--color-purple-soft); border: 1px solid rgba(var(--accent-rgb), 0.28);
+}
+.kx-formula-row { display: flex; align-items: flex-start; gap: 0.6em; padding: 0.45em 0.45em 0.45em 0.75em; }
+.kx-formula-row + .kx-formula-row { border-top: 1px solid rgba(var(--accent-rgb), 0.2); }
+.kx-formula-tag {
+  flex-shrink: 0; margin-top: 0.42em; padding: 0.12em 0.4em; border-radius: 0.4em; background: var(--color-bg-card);
+  font-size: 0.6875em; font-weight: 700; line-height: 1.25; color: var(--color-text-3);
+}
+.kx-formula-row[data-first] .kx-formula-tag { color: var(--color-purple-text); }
+.kx-formula-input {
+  flex: 1; min-width: 0; resize: none; border: 0; background: transparent; outline: none; padding: 0.22em 0 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; line-height: 1.55;
+  font-size: 0.8125em; color: var(--color-text-2); field-sizing: content;
+}
+.kx-formula-row[data-first] .kx-formula-input { font-size: 0.875em; color: var(--color-purple-text); }
+.kx-prompt-inline .kx-formula-input { font-family: inherit; font-size: 0.9375em; color: var(--color-text); }
+.kx-formula-copy {
+  flex-shrink: 0; width: 1.875em; height: 1.875em; border-radius: 0.5em; display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(var(--accent-rgb), 0.28); background: var(--color-bg-card); color: var(--color-purple-text);
+}
+
+/* Картинка и модель */
+.kx-figure { align-items: center; gap: 8px; }
+.kx-figure-sheet { width: 100%; max-width: 640px; padding: 10px; border-radius: 16px; border: 1px solid var(--color-border-soft); background: rgba(255,255,255,0.9); }
+.kx-figure-sheet img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.kx-figure-model { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--color-text-3); }
+.kx-figure-model .m3d-thumb { width: 160px; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; }
+.kx-figure-missing { padding: 14px; border-radius: 12px; border: 1px dashed var(--color-border-medium); font-size: 12px; color: var(--color-muted); }
+.kx-figure-caption {
+  width: 100%; max-width: 640px; text-align: center; border: 0; border-bottom: 1px dashed transparent; background: transparent; outline: none;
+  font: inherit; font-size: 13px; line-height: 1.5; color: var(--color-muted); padding: 2px 0;
+}
+.kx-figure-caption:hover, .kx-figure-caption:focus { border-bottom-color: var(--color-border-medium); }
+.kx-figure-tools, .kx-node-x { position: absolute; top: 4px; right: -40px; display: flex; flex-direction: column; gap: 4px; }
+.kx-figure-tools button, .kx-node-x {
+  width: 26px; height: 26px; border-radius: 8px; border: 0; padding: 0; display: flex; align-items: center; justify-content: center;
+  background: var(--color-bg-3); color: var(--color-text-3); cursor: pointer;
+}
+.kx-node-x, .kx-figure-tools { opacity: 0; transition: opacity .15s ease; }
+.kx-top:hover > .kx-node-x, .kx-top:hover > .kx-figure-tools, .kx-formula:hover > .kx-node-x, .kx-prompt-inline:hover > .kx-node-x,
+.kx-top:focus-within > .kx-node-x, .kx-top:focus-within > .kx-figure-tools { opacity: 1; }
+.kx-formula > .kx-node-x, .kx-prompt-inline > .kx-node-x { right: 6px; top: auto; bottom: 6px; }
+@media (hover: none) { .kx-node-x, .kx-figure-tools { opacity: 1; } }
+
+/* Плавающая панель на выделении */
+.kx-bubble {
+  display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px;
+  background: rgba(var(--glass-rgb), 0.94); backdrop-filter: var(--blur-solid); -webkit-backdrop-filter: var(--blur-solid);
+  border: 1px solid var(--color-border-strong); box-shadow: var(--shadow-lg);
+}
+.kx-bubble button {
+  min-width: 30px; height: 30px; padding: 0 8px; border-radius: 8px; border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--color-text-2); display: flex; align-items: center; justify-content: center;
+}
+.kx-bubble button:hover { background: var(--color-bg-3); color: var(--color-text); }
+.kx-bubble button.is-on { background: var(--color-accent-soft); color: var(--color-purple-text); }
+.kx-bubble-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--color-border); }
+.kx-bubble-mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-style: italic; }
+
+/* «+ Блок» внизу */
+.kx-add { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kx-add button {
+  display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; border: 1.5px dashed var(--color-border-medium);
+  background: transparent; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; color: var(--color-text-3);
+}
+.kx-add span { font-size: 11px; color: var(--color-muted); }
+.ProseMirror-selectednode.kx-formula, .ProseMirror-selectednode.kx-figure { outline: 2px solid rgba(var(--accent-rgb), 0.5); outline-offset: 2px; border-radius: 12px; }

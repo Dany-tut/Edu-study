@@ -8,6 +8,8 @@
 // вставляет абзац с нужным лид-словом. Хранение прежнее — lib/konspektBlocks.
 // ─────────────────────────────────────────────────────────────────────────────
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import KonspektBlockPreview, { BLOCK_PREVIEW_W } from './KonspektBlockPreview'
 import GrowTextarea from '../GrowTextarea'
 import KonspektPara from '../konspekt/KonspektBlocks'
 import Prose from '../Prose'
@@ -39,7 +41,7 @@ function SideBtn({ onClick, disabled, title, children }: { onClick: () => void; 
 }
 
 /** Меню блоков у «+»: группы, как в концепте; ввод фильтрует. */
-function BlockMenu({ onPick, onClose }: { onPick: (t: BlockTemplate) => void; onClose: () => void }) {
+export function BlockMenu({ onPick, onClose }: { onPick: (t: BlockTemplate) => void; onClose: () => void }) {
   const t = useT()
   const [q, setQ] = useState('')
   const ref = useRef<HTMLDivElement>(null)
@@ -48,6 +50,22 @@ function BlockMenu({ onPick, onClose }: { onPick: (t: BlockTemplate) => void; on
     document.addEventListener('pointerdown', away)
     return () => document.removeEventListener('pointerdown', away)
   }, [onClose])
+  // Превью на наведении — выпадает у самого пункта, как подсказка типа
+  // задания в конструкторе ДЗ: скелетон блока «так увидит ученик».
+  const [peek, setPeek] = useState<{ tpl: BlockTemplate; left: number; top: number; up: boolean } | null>(null)
+  const peekTimer = useRef<number | null>(null)
+  useEffect(() => () => { if (peekTimer.current) clearTimeout(peekTimer.current) }, [])
+  function showPeek(tpl: BlockTemplate, el: HTMLElement) {
+    if (peekTimer.current) clearTimeout(peekTimer.current)
+    peekTimer.current = window.setTimeout(() => {
+      const r = el.getBoundingClientRect()
+      const W = BLOCK_PREVIEW_W + 24, PAD = 8, H = 230
+      const left = Math.min(Math.max(PAD, r.left), window.innerWidth - W - PAD)
+      const up = r.bottom + PAD + H > window.innerHeight
+      setPeek({ tpl, left, top: up ? r.top - PAD : r.bottom + 4, up })
+    }, 150)
+  }
+  function hidePeek() { if (peekTimer.current) clearTimeout(peekTimer.current); setPeek(null) }
   const shown = BLOCK_TEMPLATES.filter(b => !q.trim() || t(b.label).toLowerCase().includes(q.trim().toLowerCase()))
   const groups = [...new Set(shown.map(b => b.group))]
   return (
@@ -59,12 +77,16 @@ function BlockMenu({ onPick, onClose }: { onPick: (t: BlockTemplate) => void; on
       <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={t('Какой блок? Например, «шаги»')}
         onKeyDown={e => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && shown[0]) { e.preventDefault(); onPick(shown[0]) } }}
         style={{ ...FIELD, padding: '7px 10px', fontSize: 13 }} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '8px 12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '8px 12px', alignContent: 'start' }}>
         {groups.map(g => (
           <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.4, color: 'var(--color-text-3)', padding: '0 8px 2px' }}>{t(g).toUpperCase()}</span>
             {shown.filter(b => b.group === g).map(b => (
-              <button key={b.id} type="button" role="menuitem" data-hover="layer" onClick={() => onPick(b)}
+              <button key={b.id} type="button" role="menuitem" data-hover="layer" onClick={() => { hidePeek(); onPick(b) }}
+                onPointerEnter={e => { if (e.pointerType === 'mouse') showPeek(b, e.currentTarget) }}
+                onPointerLeave={hidePeek}
+                onFocus={e => { if (e.currentTarget.matches(':focus-visible')) showPeek(b, e.currentTarget) }}
+                onBlur={hidePeek}
                 style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1, padding: '6px 8px', borderRadius: 8, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>{t(b.label)}</span>
                 <span style={{ fontSize: 11.5, color: 'var(--color-muted)' }}>{t(b.hint)}</span>
@@ -73,6 +95,18 @@ function BlockMenu({ onPick, onClose }: { onPick: (t: BlockTemplate) => void; on
           </div>
         ))}
       </div>
+      {peek && createPortal(
+        // Только показ: мышь идёт дальше по пунктам меню сквозь подсказку.
+        <div aria-hidden style={{
+          position: 'fixed', left: peek.left, top: peek.top, transform: peek.up ? 'translateY(-100%)' : undefined,
+          zIndex: 4000, pointerEvents: 'none', width: BLOCK_PREVIEW_W + 24, padding: 12, borderRadius: 18,
+          background: 'rgba(var(--glass-rgb), 0.92)', backdropFilter: 'var(--blur-solid)', WebkitBackdropFilter: 'var(--blur-solid)',
+          border: '1px solid var(--color-border-strong)', boxShadow: 'var(--shadow-lg)',
+        }}>
+          <KonspektBlockPreview tpl={peek.tpl} />
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }

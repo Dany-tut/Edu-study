@@ -1493,3 +1493,4 @@ input[type="range"]:not(.video-volume)::-moz-range-thumb {
 .kbe-insert:hover::before, .kbe-insert.is-open::before { opacity: .45; }
 .kbe-insert:hover button, .kbe-insert.is-open button, .kbe-insert button:focus-visible { opacity: 1; background: var(--color-accent-soft); color: var(--color-purple-text); }
 @media (hover: none) { .kbe-insert button { opacity: 1; } }
+

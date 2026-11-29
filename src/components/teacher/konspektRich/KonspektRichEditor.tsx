@@ -1,0 +1,507 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Конспект урока в конструкторе — сразу в том виде, как у ученика (WYSIWYG).
+//
+// Дани 29.11: «ни текстом ни блоками, а прям норм с форматированием страницу:
+// добавляю + — и сразу модуль в том виде, как будет у учеников». Поэтому здесь
+// нет полей с разметкой: выноска — карточка с плиткой-значком, шаги — кружки с
+// номерами, формула — RU/EN-карточка, вопрос из работы — крупный заголовок, и всё
+// это правится прямо на месте (TipTap/ProseMirror). Вид повторяет
+// KonspektBlocks (стр. 31) — те же размеры в em, токены и карточки.
+//
+// ХРАНЕНИЕ НЕ МЕНЯЕТСЯ (lib/konspektDoc.ts). Абзац конспекта — узел верхнего
+// уровня. Пока узел не тронут, он сохраняется своим исходным текстом байт в
+// байт: узлы ProseMirror неизменяемы, нетронутый абзац остаётся тем же объектом,
+// и его исходник лежит в WeakMap. Поэтому «открыл и закрыл» ничего не пишет, а
+// правка одного абзаца не переписывает соседние.
+//
+// Чанк ленивый: TipTap едет только в конструктор, бандл ученика не растёт.
+// ─────────────────────────────────────────────────────────────────────────────
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Node as TNode, Extension, InputRule } from '@tiptap/core'
+import type { Node as PMNode } from '@tiptap/pm/model'
+import { TextSelection } from '@tiptap/pm/state'
+import { useEditor, EditorContent, NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer, BubbleMenu, type NodeViewProps, type Editor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import Placeholder from '@tiptap/extension-placeholder'
+import { chunkToJSON, nodeToChunk, theoryToDoc, type JNode } from '../../../lib/konspektDoc'
+import { BLOCK_TEMPLATES, type BlockTemplate } from '../../../lib/konspektBlocks'
+import { BlockMenu } from '../KonspektBlockEditor'
+import { FIELD } from '../../../lib/fieldStyle'
+import { useT } from '../../../lib/i18n'
+import {
+  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Lock, Plus, Quote, Sparkles, X,
+} from '../../icons/appIcons'
+import './konspektRich.css'
+
+// ─── Связь с редактором урока: картинки, модели ──────────────────────────────
+
+type MediaCtx = {
+  figureSrc: (key: string) => string | undefined
+  isModel: (src: string) => boolean
+  renderModelThumb: (src: string) => ReactNode
+  removeFigure: (key: string) => void
+  replaceModel: (key: string) => void
+}
+const Media = createContext<MediaCtx | null>(null)
+
+// ─── Части внутри абзаца ─────────────────────────────────────────────────────
+
+const KText = TNode.create({
+  name: 'kText', group: 'kPart', content: 'inline*', priority: 1000,
+  parseHTML: () => [{ tag: 'div.kx-text' }],
+  renderHTML: () => ['div', { class: 'kx-text' }, 0],
+})
+const KTitle = TNode.create({
+  name: 'kTitle', content: 'inline*',
+  parseHTML: () => [{ tag: 'div.kx-title' }],
+  renderHTML: () => ['div', { class: 'kx-title' }, 0],
+})
+const KHeading = TNode.create({
+  name: 'kHeading', group: 'kPart', content: 'inline*', defining: true,
+  addAttributes: () => ({ level: { default: 2 } }),
+  parseHTML: () => [{ tag: 'h2.kx-h', attrs: { level: 2 } }, { tag: 'h3.kx-h', attrs: { level: 3 } }],
+  renderHTML: ({ node }) => [node.attrs.level === 3 ? 'h3' : 'h2', { class: `kx-h kx-h${node.attrs.level}` }, 0],
+})
+const KQuote = TNode.create({
+  name: 'kQuote', group: 'kPart', content: 'inline*', defining: true,
+  parseHTML: () => [{ tag: 'div.kx-quote' }],
+  renderHTML: () => ['div', { class: 'kx-quote' }, 0],
+})
+const KSteps = TNode.create({
+  name: 'kSteps', group: 'kPart', content: 'kStep+',
+  addAttributes: () => ({ start: { default: 1 } }),
+  parseHTML: () => [{ tag: 'ol.kx-steps' }],
+  renderHTML: ({ node }) => ['ol', { class: 'kx-steps', start: String(node.attrs.start ?? 1), style: `counter-reset: kx-step ${Number(node.attrs.start ?? 1) - 1}` }, 0],
+})
+const KStep = TNode.create({
+  name: 'kStep', content: 'kText (kText | kFormula)*', defining: true,
+  parseHTML: () => [{ tag: 'li.kx-step' }],
+  renderHTML: () => ['li', { class: 'kx-step' }, 0],
+})
+const KErr = TNode.create({
+  name: 'kErr', content: 'kText kText',
+  parseHTML: () => [{ tag: 'div.kx-err' }],
+  renderHTML: () => ['div', { class: 'kx-err' }, 0],
+})
+
+/** Формула RU/EN — как FormulaCard у ученика, строки правятся на месте. */
+function FormulaView({ node, updateAttributes, deleteNode }: NodeViewProps) {
+  const t = useT()
+  const prompt = !!node.attrs.prompt
+  const rows: Array<['code' | 'en', string]> = prompt ? [['code', 'Промпт']] : [['code', 'RU'], ['en', 'EN']]
+  return (
+    <NodeViewWrapper className={prompt ? 'kx-prompt-inline' : 'kx-formula'} contentEditable={false}>
+      {rows.map(([field, tag], i) => (
+        <div key={field} className="kx-formula-row" data-first={i === 0 || undefined}>
+          {!prompt && <span className="kx-formula-tag">{tag}</span>}
+          <textarea
+            rows={1}
+            value={String(node.attrs[field] ?? '')}
+            spellCheck={false}
+            placeholder={field === 'en' ? t('Английский Excel — по желанию') : prompt ? t('Текст промпта') : '=ФОРМУЛА()'}
+            onChange={e => updateAttributes({ [field]: e.target.value.replace(/\n/g, ' ') })}
+            className="kx-formula-input"
+          />
+          {i === 0 && <span className="kx-formula-copy" aria-hidden><Copy size="1em" /></span>}
+        </div>
+      ))}
+      <button type="button" className="kx-node-x" title={t('Убрать')} aria-label={t('Убрать')} onClick={deleteNode}><X size={12} /></button>
+    </NodeViewWrapper>
+  )
+}
+const KFormula = TNode.create({
+  name: 'kFormula', group: 'kPart', atom: true, selectable: true,
+  addAttributes: () => ({ code: { default: '' }, en: { default: '' }, prompt: { default: false } }),
+  parseHTML: () => [{ tag: 'div.kx-formula' }],
+  renderHTML: () => ['div', { class: 'kx-formula' }],
+  addNodeView: () => ReactNodeViewRenderer(FormulaView),
+})
+
+// ─── Абзацы верхнего уровня ──────────────────────────────────────────────────
+
+const top = { group: 'kTop', defining: true, isolating: true }
+const srcAttr = { src: { default: null, rendered: false } }
+
+const KGeneric = TNode.create({
+  name: 'kGeneric', ...top, content: 'kPart+', isolating: false,
+  addAttributes: () => srcAttr,
+  parseHTML: () => [{ tag: 'div.kx-generic' }],
+  renderHTML: () => ['div', { class: 'kx-top kx-generic' }, 0],
+})
+
+const KHero = TNode.create({
+  name: 'kHero', ...top, content: 'kText',
+  addAttributes: () => ({ ...srcAttr, lead: { default: '**Вопрос из работы.** ', rendered: false }, label: { default: 'Вопрос из работы', rendered: false } }),
+  parseHTML: () => [{ tag: 'div.kx-hero' }],
+  renderHTML: ({ node }) => ['div', { class: 'kx-top kx-hero' }, ['div', { class: 'kx-eyebrow', contenteditable: 'false' }, String(node.attrs.label)], ['div', { class: 'kx-hero-body' }, 0]],
+})
+
+const KMeta = TNode.create({
+  name: 'kMeta', ...top, content: 'kTitle kText',
+  addAttributes: () => ({ ...srcAttr, lead: { default: '', rendered: false }, label: { default: '', rendered: false } }),
+  parseHTML: () => [{ tag: 'div.kx-meta' }],
+  renderHTML: () => ['div', { class: 'kx-top kx-meta' }, 0],
+})
+
+const TONES = {
+  tip: { soft: 'var(--color-accent-soft)', ink: 'var(--color-accent)', Icon: Lightbulb },
+  warn: { soft: 'var(--color-yellow-soft)', ink: 'var(--color-yellow-text)', Icon: AlertTriangle },
+  danger: { soft: 'var(--color-red-soft)', ink: 'var(--color-red-text)', Icon: AlertCircle },
+} as const
+
+function TopX({ deleteNode }: { deleteNode: () => void }) {
+  const t = useT()
+  return <button type="button" className="kx-node-x" contentEditable={false} title={t('Убрать блок')} aria-label={t('Убрать блок')} onClick={deleteNode}><X size={12} /></button>
+}
+
+function CalloutView({ node, updateAttributes, deleteNode }: NodeViewProps) {
+  const t = useT()
+  const tone = TONES[(node.attrs.tone as keyof typeof TONES) ?? 'tip'] ?? TONES.tip
+  // Тон меняется кликом по плитке: подсказка → внимание → ошибка.
+  const next = { tip: 'warn', warn: 'danger', danger: 'tip' }[node.attrs.tone as 'tip'] ?? 'tip'
+  return (
+    <NodeViewWrapper className="kx-top kx-card kx-callout">
+      <button type="button" contentEditable={false} className="kx-tile" title={t('Сменить вид выноски')}
+        style={{ background: tone.soft, color: tone.ink }} onClick={() => updateAttributes({ tone: next })}>
+        <tone.Icon size="1.125em" />
+      </button>
+      <NodeViewContent className="kx-callout-body" />
+      <TopX deleteNode={deleteNode} />
+    </NodeViewWrapper>
+  )
+}
+const KCallout = TNode.create({
+  name: 'kCallout', ...top, content: 'kTitle kPart*',
+  addAttributes: () => ({ ...srcAttr, tone: { default: 'tip' }, lead: { default: '', rendered: false }, title: { default: '', rendered: false }, caps: { default: false, rendered: false } }),
+  parseHTML: () => [{ tag: 'div.kx-callout' }],
+  renderHTML: () => ['div', { class: 'kx-callout' }, 0],
+  addNodeView: () => ReactNodeViewRenderer(CalloutView),
+})
+
+/** Свёрнутые у ученика блоки: в редакторе раскрыты, справа — что увидит ученик. */
+function FoldView({ node, deleteNode, kind }: NodeViewProps & { kind: 'details' | 'reveal' }) {
+  const t = useT()
+  const after = kind === 'reveal' && node.attrs.kind === 'after-submit'
+  const Icon = kind === 'details' ? Sparkles : after ? Lock : Eye
+  return (
+    <NodeViewWrapper className="kx-top kx-card kx-fold">
+      <div className="kx-fold-head" contentEditable={false}>
+        <span className="kx-tile" style={kind === 'details' ? { background: 'var(--color-accent-soft)', color: 'var(--color-accent)' } : undefined}><Icon size="1.0625em" /></span>
+        <span className="kx-fold-note">{kind === 'details' ? t('У ученика свёрнуто — «Открыть»') : after ? t('У ученика закрыто до сдачи работы') : t('У ученика свёрнуто — «Показать»')}</span>
+        <span className="kx-pill">{kind === 'details' ? t('Открыть') : after ? t('После сдачи') : t('Показать')}<ChevronDown size="1.1em" /></span>
+      </div>
+      <NodeViewContent className="kx-fold-body" />
+      <TopX deleteNode={deleteNode} />
+    </NodeViewWrapper>
+  )
+}
+const KDetails = TNode.create({
+  name: 'kDetails', ...top, content: 'kTitle kPart*',
+  addAttributes: () => ({ ...srcAttr, lead: { default: '', rendered: false }, title: { default: '', rendered: false } }),
+  parseHTML: () => [{ tag: 'div.kx-details' }],
+  renderHTML: () => ['div', { class: 'kx-details' }, 0],
+  addNodeView: () => ReactNodeViewRenderer((p: NodeViewProps) => <FoldView {...p} kind="details" />),
+})
+const KReveal = TNode.create({
+  name: 'kReveal', ...top, content: 'kTitle kPart*',
+  addAttributes: () => ({ ...srcAttr, kind: { default: 'tap', rendered: false }, lead: { default: '', rendered: false }, title: { default: '', rendered: false } }),
+  parseHTML: () => [{ tag: 'div.kx-reveal' }],
+  renderHTML: () => ['div', { class: 'kx-reveal' }, 0],
+  addNodeView: () => ReactNodeViewRenderer((p: NodeViewProps) => <FoldView {...p} kind="reveal" />),
+})
+
+function PromptView({ deleteNode }: NodeViewProps) {
+  const t = useT()
+  return (
+    <NodeViewWrapper className="kx-top kx-card kx-prompt">
+      <div className="kx-prompt-head" contentEditable={false}>
+        <span className="kx-tile" style={{ background: 'var(--color-accent-soft)', color: 'var(--color-accent)' }}><Sparkles size="1.0625em" /></span>
+        <span className="kx-prompt-title">{t('Промпт для ИИ')}</span>
+        <span className="kx-pill"><Copy size="1.05em" />{t('Копировать')}</span>
+      </div>
+      <NodeViewContent className="kx-prompt-body" />
+      <TopX deleteNode={deleteNode} />
+    </NodeViewWrapper>
+  )
+}
+const KPrompt = TNode.create({
+  name: 'kPrompt', ...top, content: 'kText kText?',
+  addAttributes: () => ({ ...srcAttr, lead: { default: '**Готовый промпт для ИИ.** ', rendered: false } }),
+  parseHTML: () => [{ tag: 'div.kx-prompt' }],
+  renderHTML: () => ['div', { class: 'kx-prompt' }, 0],
+  addNodeView: () => ReactNodeViewRenderer(PromptView),
+})
+
+const KErrors = TNode.create({
+  name: 'kErrors', ...top, content: 'kTitle (kErr | kText)+',
+  addAttributes: () => ({ ...srcAttr, lead: { default: '', rendered: false }, title: { default: '', rendered: false } }),
+  parseHTML: () => [{ tag: 'div.kx-errors' }],
+  renderHTML: () => ['div', { class: 'kx-top kx-errors' }, 0],
+})
+
+/** Картинка или 3D-модель — как у ученика, подпись правится под ней. */
+function FigureView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
+  const t = useT()
+  const media = useContext(Media)
+  const key = String(node.attrs.key)
+  const src = media?.figureSrc(key)
+  const move = (dir: -1 | 1) => {
+    const pos = getPos()
+    if (typeof pos !== 'number') return
+    const { state } = editor
+    const $pos = state.doc.resolve(pos)
+    const index = $pos.index(0)
+    const sibling = dir < 0 ? state.doc.maybeChild(index - 1) : state.doc.maybeChild(index + 1)
+    if (!sibling) return
+    const tr = state.tr.delete(pos, pos + node.nodeSize)
+    const at = dir < 0 ? pos - sibling.nodeSize : pos + sibling.nodeSize
+    tr.insert(at, node)
+    editor.view.dispatch(tr)
+  }
+  return (
+    <NodeViewWrapper className="kx-top kx-figure" contentEditable={false}>
+      {src && media?.isModel(src)
+        ? <div className="kx-figure-model">{media.renderModelThumb(src)}<span><Atom size={14} /> {t('У ученика — живая 3D-сцена')}</span></div>
+        : src ? <div className="kx-figure-sheet"><img src={src} alt="" /></div>
+          : <div className="kx-figure-missing">{t('Картинка не найдена — ученик её не увидит')}</div>}
+      <input className="kx-figure-caption" value={String(node.attrs.caption ?? '')} placeholder={t('Подпись к картинке')}
+        onChange={e => updateAttributes({ caption: e.target.value })} />
+      <div className="kx-figure-tools">
+        <button type="button" title={t('Выше')} onClick={() => move(-1)}><ChevronUp size={14} /></button>
+        <button type="button" title={t('Ниже')} onClick={() => move(1)}><ChevronDown size={14} /></button>
+        {src && media?.isModel(src) && <button type="button" title={t('Заменить модель')} onClick={() => media.replaceModel(key)}><Atom size={13} /></button>}
+        <button type="button" title={t('Убрать')} onClick={() => media?.removeFigure(key)}><X size={12} /></button>
+      </div>
+    </NodeViewWrapper>
+  )
+}
+const KFigure = TNode.create({
+  name: 'kFigure', group: 'kTop', atom: true, selectable: true, draggable: false,
+  addAttributes: () => ({ ...srcAttr, key: { default: '' }, caption: { default: '' } }),
+  parseHTML: () => [{ tag: 'div.kx-figure' }],
+  renderHTML: () => ['div', { class: 'kx-figure' }],
+  addNodeView: () => ReactNodeViewRenderer(FigureView),
+})
+
+const Doc = TNode.create({ name: 'doc', topNode: true, content: 'kTop+' })
+
+// ─── Клавиши и разметка при наборе ───────────────────────────────────────────
+
+/** Строка в начале kText превращается в вид: «## », «### », «> ». */
+function blockRule(find: RegExp, make: (state: Editor['state'], from: number, to: number) => boolean) {
+  return new InputRule({ find, handler: ({ state, range }) => { make(state, range.from, range.to) } })
+}
+
+const Shortcuts = Extension.create({
+  name: 'kShortcuts',
+  addInputRules() {
+    const { schema } = this.editor
+    const setType = (type: string, attrs?: Record<string, unknown>) => (state: Editor['state'], from: number, to: number) => {
+      const $from = state.doc.resolve(from)
+      if ($from.parent.type.name !== 'kText') return false
+      const tr = state.tr.delete(from, to)
+      tr.setBlockType(from, from, schema.nodes[type], attrs)
+      return true
+    }
+    return [
+      blockRule(/^###\s$/, setType('kHeading', { level: 3 })),
+      blockRule(/^##\s$/, setType('kHeading', { level: 2 })),
+      blockRule(/^>\s$/, setType('kQuote')),
+    ].map(r => r)
+  },
+  addKeyboardShortcuts() {
+    return {
+      // Пустая строка в конце абзаца + Enter — новый абзац конспекта (как
+      // пустая строка в тексте), а не ещё одна строка внутри этого.
+      Enter: ({ editor }) => {
+        const { $from, empty } = editor.state.selection
+        if (!empty || $from.parent.type.name !== 'kText' || $from.parent.content.size) return false
+        if ($from.depth !== 2) return false
+        const topNode = $from.node(1)
+        if ($from.index(1) !== topNode.childCount - 1 || topNode.childCount < 2) return false
+        const tr = editor.state.tr
+        const lineStart = $from.before(2), lineEnd = $from.after(2)
+        tr.delete(lineStart, lineEnd)
+        const after = tr.mapping.map($from.after(1))
+        const node = editor.schema.nodeFromJSON({ type: 'kGeneric', content: [{ type: 'kText' }] })
+        tr.insert(after, node)
+        tr.setSelection(TextSelection.create(tr.doc, after + 2))
+        editor.view.dispatch(tr.scrollIntoView())
+        return true
+      },
+    }
+  },
+})
+
+// ─── Сам редактор ────────────────────────────────────────────────────────────
+
+export type KonspektRichProps = {
+  theory: string
+  onTheory: (next: string) => void
+  placeholder: string
+  figureSrc: (key: string) => string | undefined
+  isModel: (src: string) => boolean
+  renderModelThumb: (src: string) => ReactNode
+  removeFigure: (key: string) => void
+  replaceModel: (key: string) => void
+  /** Картинка/модель встанет перед абзацем `at` (номер в тексте). */
+  onInsertMedia: (kind: 'image' | 'model', at: number) => void
+}
+
+/** Документ → текст: нетронутые абзацы — исходником, правленые — канонически. */
+function serialize(doc: PMNode, src: WeakMap<PMNode, string>): string {
+  const out: string[] = []
+  doc.forEach(child => {
+    const own = src.get(child)
+    const text = (own ?? nodeToChunk(child.toJSON() as JNode)).trim()
+    if (text && !/^(##|###|>)$/.test(text)) out.push(text)
+  })
+  return out.join('\n\n')
+}
+
+export default function KonspektRichEditor(props: KonspektRichProps) {
+  const t = useT()
+  const { theory, onTheory } = props
+  const srcMap = useRef(new WeakMap<PMNode, string>())
+  const pushed = useRef(theory)
+  const onTheoryRef = useRef(onTheory); onTheoryRef.current = onTheory
+  const [menu, setMenu] = useState<{ left: number; top: number } | null>(null)
+
+  const remember = (ed: Editor, text: string) => {
+    const chunks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
+    const map = new WeakMap<PMNode, string>()
+    let i = 0
+    ed.state.doc.forEach(child => { if (chunks[i] !== undefined) map.set(child, chunks[i]); i++ })
+    srcMap.current = map
+  }
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        document: false, paragraph: false, heading: false, blockquote: false, bulletList: false, orderedList: false,
+        listItem: false, codeBlock: false, horizontalRule: false, hardBreak: false, italic: false, strike: false,
+      }),
+      Doc, KText, KTitle, KHeading, KQuote, KSteps, KStep, KErr, KFormula,
+      KGeneric, KHero, KMeta, KCallout, KDetails, KReveal, KPrompt, KErrors, KFigure,
+      Shortcuts,
+      Placeholder.configure({
+        includeChildren: true,
+        placeholder: ({ node, editor: ed }) => {
+          if (node.type.name === 'kTitle') return t('Заголовок')
+          if (node.type.name === 'kHeading') return t('Раздел')
+          if (ed.state.doc.childCount === 1 && ed.state.doc.textContent === '') return props.placeholder
+          return t('Текст… «/» — выбрать блок')
+        },
+      }),
+    ],
+    content: theoryToDoc(theory) as never,
+    editorProps: {
+      attributes: { class: 'kx-editor konspekt-col-like', spellcheck: 'true' },
+      handleKeyDown: (view, event) => {
+        if (event.key === '/' && view.state.selection.empty && view.state.selection.$from.parent.content.size === 0) {
+          const c = view.coordsAtPos(view.state.selection.from)
+          setMenu({ left: c.left, top: c.bottom + 6 })
+          event.preventDefault()
+          return true
+        }
+        if (event.key === 'Escape' && menu) { setMenu(null); return true }
+        return false
+      },
+    },
+    onCreate: ({ editor: ed }) => remember(ed as Editor, theory),
+    onUpdate: ({ editor: ed }) => {
+      const text = serialize(ed.state.doc, srcMap.current)
+      // Пишем только настоящую разницу: выделение и фокус ничего не меняют.
+      if (text !== pushed.current) { pushed.current = text; onTheoryRef.current(text) }
+    },
+  })
+
+  // Чужая правка (картинка, «Исходник», загрузка урока) — перечитываем.
+  useEffect(() => {
+    if (!editor || theory === pushed.current) return
+    pushed.current = theory
+    editor.commands.setContent(theoryToDoc(theory) as never, false)
+    remember(editor as Editor, theory)
+  }, [theory, editor])
+
+  /** Вставить блок из меню на место курсора (пустую строку — заменить). */
+  function insert(tpl: BlockTemplate) {
+    setMenu(null)
+    if (!editor) return
+    const { state } = editor
+    const $from = state.selection.$from
+    const topIndex = $from.depth >= 1 ? $from.index(0) : state.doc.childCount - 1
+    const topNode = state.doc.child(topIndex)
+    let pos = 0
+    for (let i = 0; i < topIndex; i++) pos += state.doc.child(i).nodeSize
+    const emptyTop = topNode.type.name === 'kGeneric' && topNode.textContent === '' && topNode.childCount === 1
+    if (tpl.action) {
+      const before = emptyTop ? topIndex : topIndex + 1
+      props.onInsertMedia(tpl.action, textIndex(state.doc, before))
+      return
+    }
+    const json = chunkToJSON(tpl.text ?? '')
+    const node = editor.schema.nodeFromJSON(json.type === 'kGeneric' && !(json.content?.length) ? { type: 'kGeneric', content: [{ type: 'kText' }] } : json)
+    const tr = state.tr
+    const at = emptyTop ? pos : pos + topNode.nodeSize
+    if (emptyTop) tr.replaceWith(pos, pos + topNode.nodeSize, node)
+    else tr.insert(at, node)
+    // Курсор — в первую пустую строку нового блока (под заголовком выноски),
+    // а если пустых нет — в первую строку.
+    let first = -1, firstEmpty = -1
+    tr.doc.nodesBetween(at, at + node.nodeSize, (n, p) => {
+      if (!n.isTextblock) return true
+      if (first < 0) first = p + 1
+      if (firstEmpty < 0 && n.content.size === 0) firstEmpty = p + 1
+      return false
+    })
+    const caret = firstEmpty >= 0 ? firstEmpty : first >= 0 ? first : at + 1
+    tr.setSelection(TextSelection.near(tr.doc.resolve(caret)))
+    editor.view.dispatch(tr.scrollIntoView())
+    editor.view.focus()
+  }
+
+  const media = useMemo<MediaCtx>(() => ({
+    figureSrc: props.figureSrc, isModel: props.isModel, renderModelThumb: props.renderModelThumb,
+    removeFigure: props.removeFigure, replaceModel: props.replaceModel,
+  }), [props.figureSrc, props.isModel, props.renderModelThumb, props.removeFigure, props.replaceModel])
+
+  if (!editor) return null
+  return (
+    <Media.Provider value={media}>
+      <div className="kx-shell" style={{ ...FIELD, padding: '18px 20px', height: 'auto', minHeight: 140 }}>
+        <BubbleMenu editor={editor} tippyOptions={{ duration: 120, placement: 'top' }}
+          shouldShow={({ editor: ed, state }) => !state.selection.empty && ed.isEditable && !ed.isActive('kFormula') && !ed.isActive('kFigure')}>
+          <div className="kx-bubble" role="toolbar" aria-label={t('Форматирование')}>
+            <button type="button" className={editor.isActive('bold') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleBold().run()} title="⌘B"><b>Ж</b></button>
+            <button type="button" className={editor.isActive('code') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleCode().run()} title={t('Формула в строке')}><span className="kx-bubble-mono">fx</span></button>
+            <span className="kx-bubble-sep" />
+            <button type="button" className={editor.isActive('kHeading', { level: 2 }) ? 'is-on' : ''} onClick={() => editor.chain().focus().setNode(editor.isActive('kHeading') ? 'kText' : 'kHeading', { level: 2 }).run()} title={t('Раздел')}>H</button>
+            <button type="button" className={editor.isActive('kQuote') ? 'is-on' : ''} onClick={() => editor.chain().focus().setNode(editor.isActive('kQuote') ? 'kText' : 'kQuote').run()} title={t('Цитата')}><Quote size={14} /></button>
+          </div>
+        </BubbleMenu>
+        <EditorContent editor={editor} />
+        <div className="kx-add">
+          <button type="button" data-hover="layer" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu(m => m ? null : { left: r.left, top: r.bottom + 6 }) }}>
+            <Plus size={14} /> {t('Блок')}
+          </button>
+          <span>{t('«/» в пустой строке — выбрать блок · выделите текст — жирный, формула, раздел, цитата')}</span>
+        </div>
+      </div>
+      {menu && (
+        <div style={{ position: 'fixed', left: Math.min(menu.left, window.innerWidth - 660), top: Math.min(menu.top, window.innerHeight - 420), width: 640, zIndex: 3500 }}>
+          <BlockMenu onPick={insert} onClose={() => { setMenu(null); editor.commands.focus() }} />
+        </div>
+      )}
+    </Media.Provider>
+  )
+}
+
+/** Номер абзаца в сохранённом тексте для узла верхнего уровня (пустые не считаются). */
+function textIndex(doc: PMNode, upto: number): number {
+  let n = 0
+  for (let i = 0; i < upto && i < doc.childCount; i++) if (doc.child(i).textContent.trim() || doc.child(i).type.name === 'kFigure') n++
+  return n
+}
+
+export { BLOCK_TEMPLATES }

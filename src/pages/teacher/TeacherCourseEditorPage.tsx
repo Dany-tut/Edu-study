@@ -21,7 +21,8 @@ import { useCourseRecordings, useLessonDriveCopy, type RecordingItem } from '../
 import { isModelRef, modelRefLabel } from '../../lib/models3d/registry'
 import Model3DThumb from '../../components/Model3DThumb'
 import Model3DPicker from '../../components/teacher/Model3DPicker'
-import KonspektBlockEditor from '../../components/teacher/KonspektBlockEditor'
+// Визуальный редактор конспекта (TipTap) — отдельным чанком только здесь.
+const KonspektRichEditor = lazy(() => import('../../components/teacher/konspektRich/KonspektRichEditor'))
 import { joinBlocks, splitBlocks } from '../../lib/konspektBlocks'
 import FipiPicker, { FipiToggle } from '../../components/teacher/FipiPicker'
 import { lessonShortIdMap, newEditorLessonId } from '../../lib/lessonReferences'
@@ -46,7 +47,7 @@ import { submitCourseSaveReport } from '../../lib/submitCourseSaveReport'
 import { classifyCourseSaveFailure, courseSaveCause, courseSaveReason as describeCourseSaveFailure, courseSaveStageText, type CourseSaveError, type CourseSaveStage } from '../../lib/courseSaveReason'
 import { LoopTextIcon } from '../../components/icons/LoopIcon'
 import { X as LoopMarkX } from '../../components/icons/appIcons'
-import { Eye } from '../../components/icons/appIcons'
+import { Eye, MoreHorizontal } from '../../components/icons/appIcons'
 import { loadCourseEditorMetadata } from '../../lib/courseEditorLoad'
 import { createAuthDataChangeGuard } from '../../lib/authDataChange'
 import { captureConfirmedBaseline, baselineCanDriveDelta, stampKey, type ConfirmedBaseline, type MetadataRead, type ReadToken, type Scope, type Witness } from '../../lib/courseConfirmedBaseline'
@@ -2553,10 +2554,13 @@ function TheoryEditor({
    * «Блоки» — конспект абзацами-блоками (Figma стр. 33), «Текстом» — прежнее
    * поле. Выбор помнит браузер учителя; хранение конспекта одно и то же.
    */
-  const [mode, setModeState] = useState<'blocks' | 'text'>(() => {
-    try { return localStorage.getItem('konspekt-editor-mode') === 'text' ? 'text' : 'blocks' } catch { return 'blocks' }
-  })
-  const setMode = (m: 'blocks' | 'text') => { setModeState(m); try { localStorage.setItem('konspekt-editor-mode', m) } catch { /* без хранилища — до перезагрузки */ } }
+  /**
+   * Конспект правится сразу в виде ученика (KonspektRichEditor, Дани 29.11).
+   * «Исходник» — прежнее поле с разметкой, спрятан в «⋯» для отладки и
+   * авторов, которые пишут разметкой. Хранение одно и то же.
+   */
+  const [mode, setMode] = useState<'rich' | 'source'>('rich')
+  const [moreOpen, setMoreOpen] = useState(false)
   /** Куда встанет картинка/модель из меню блоков; null — в конец (кнопки снизу). */
   const insertAt = useRef<number | null>(null)
   /** Новый маркер (последний абзац) — на место `insertAt`. */
@@ -2683,39 +2687,36 @@ function TheoryEditor({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {/* Подпись поля и переключатель вида — одной строкой, как у других
           полей урока (Label) и переключателей конструктора (Segmented). */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: -2 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: -2, position: 'relative' }}>
         <div style={{ flex: 1 }}><Label>{t('Конспект')}</Label></div>
-        <Segmented variant="filter" value={mode} onChange={v => setMode(v as 'blocks' | 'text')}
-          items={[{ id: 'blocks', label: t('Блоки') }, { id: 'text', label: t('Текстом') }]} />
+        <FigureBtn onClick={() => setMoreOpen(v => !v)} title={t('Ещё')}><MoreHorizontal size={14} /></FigureBtn>
+        {moreOpen && (
+          <div role="menu" style={{ position: 'absolute', right: 0, top: 30, zIndex: 20, padding: 4, borderRadius: 12, border: '1px solid var(--color-border-medium)', background: 'var(--color-bg-card)', boxShadow: 'var(--shadow-2)' }}>
+            <button type="button" role="menuitem" data-hover="layer" onClick={() => { setMode(mode === 'rich' ? 'source' : 'rich'); setMoreOpen(false) }}
+              style={{ display: 'block', padding: '7px 12px', border: 'none', borderRadius: 8, background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: 'var(--color-text)', whiteSpace: 'nowrap' }}>
+              {mode === 'rich' ? t('Показать исходник (разметка)') : t('Вернуться к виду ученика')}
+            </button>
+          </div>
+        )}
       </div>
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
         onChange={e => { const f = e.target.files?.[0]; if (f) add(f); else insertAt.current = null; e.target.value = '' }}
       />
 
-      {mode === 'blocks' ? (
-        <KonspektBlockEditor
-          theory={theory}
-          placeholder={placeholder}
-          onTheory={next => pushTheory(next)}
-          onInsertMedia={(kind, at) => { insertAt.current = at; if (kind === 'image') fileRef.current?.click(); else setModelPicker('new') }}
-          renderFigure={(key, caption, i, setCaption) => {
-            const src = byKey.get(key)
-            if (!src) return null
-            const blocks = splitBlocks(theory)
-            return (
-              <TheoryFigure
-                src={src}
-                caption={caption}
-                canUp={i > 0}
-                canDown={i < blocks.length - 1}
-                onCaption={setCaption}
-                onMove={dir => { const n = [...blocks]; const [x] = n.splice(i, 1); n.splice(i + dir, 0, x); pushTheory(joinBlocks(n)) }}
-                onRemove={() => remove(key)}
-                onReplace={isModelRef(src) ? () => setModelPicker(key) : undefined}
-              />
-            )
-          }}
-        />
+      {mode === 'rich' ? (
+        <Suspense fallback={<div style={{ ...inputSt, minHeight: 140 }} />}>
+          <KonspektRichEditor
+            theory={theory}
+            placeholder={placeholder}
+            onTheory={next => pushTheory(next)}
+            figureSrc={key => byKey.get(key)}
+            isModel={src => isModelRef(src)}
+            renderModelThumb={src => <Model3DThumb src={src} className="m3d-thumb" style={{ width: 160, aspectRatio: '4 / 3', borderRadius: 10, overflow: 'hidden', flex: 'none' }} />}
+            removeFigure={key => remove(key)}
+            replaceModel={key => setModelPicker(key)}
+            onInsertMedia={(kind, at) => { insertAt.current = at; if (kind === 'image') fileRef.current?.click(); else setModelPicker('new') }}
+          />
+        </Suspense>
       ) : segments.map((seg, i) => {
         const fig = cut.figures[i]
         const src = fig ? byKey.get(fig.key) : undefined
@@ -2780,7 +2781,7 @@ function TheoryEditor({
         </div>
       )}
 
-      {mode === 'text' && <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      {mode === 'source' && <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <button data-hover="layer" onClick={() => fileRef.current?.click()}
           style={{
             display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 10,
