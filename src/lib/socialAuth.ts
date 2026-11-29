@@ -1,4 +1,5 @@
 import { App } from '@capacitor/app'
+import { rememberOAuthConsentReturn, takeOAuthConsentReturn } from './oauthConsentReturn'
 import { waitForLoginCode } from './mfa'
 import { Browser } from '@capacitor/browser'
 import { Capacitor, registerPlugin } from '@capacitor/core'
@@ -201,6 +202,7 @@ async function finishIdentityLink() {
 }
 
 export async function startSocialLogin(provider: Provider, role: LoginRole, joinToken?: string) {
+  rememberOAuthConsentReturn()
   localStorage.removeItem(LINK_KEY)
   if (joinToken) localStorage.setItem(JOIN_KEY, joinToken)
   else localStorage.removeItem(JOIN_KEY)
@@ -273,6 +275,7 @@ export async function startPasskeyLogin(role: LoginRole): Promise<boolean> {
  *  с PKCE, возврат на /auth/<provider>, обмен кода через edge-функцию. Нативку
  *  (deep-link) добавим отдельной фазой — пока на телефоне ведём в веб. */
 export async function startSocialLoginCustom(provider: CustomProvider, role: LoginRole, joinToken?: string) {
+  rememberOAuthConsentReturn()
   if (Capacitor.isNativePlatform()) {
     throw new Error(`Вход через ${CUSTOM_LABEL[provider]} пока доступен в веб-версии — в приложении добавим позже.`)
   }
@@ -554,6 +557,9 @@ async function finishSocialLoginImpl() {
       // Без перезагрузки: пока вход не завершён, App держит заставку и не
       // поднимает кабинет ученика, так что чистить нечего — смена адреса
       // сразу открывает учительскую (раньше reload добавлял ещё секунду).
+      // Вход начинался с экрана согласия ИИ-помощника — возвращаемся на него.
+      const consent = takeOAuthConsentReturn()
+      if (consent) { window.location.replace(`${window.location.origin}${consent}`); return true }
       window.location.hash = friendRoute.test(friendReturn) ? friendReturn : '#/teacher'
       return true
     }
