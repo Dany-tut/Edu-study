@@ -7,6 +7,8 @@ import { confirmDialog } from '../ConfirmHost'
 import { Alert } from '../Alert'
 import { Copy, ExternalLink, Filter, RefreshCw, Sparkles } from '../icons/appIcons'
 import { useIpadScreenActions } from '../../store/ipadRailActionsStore'
+import ClaudeMark from '../icons/ClaudeMark'
+import OpenAIMark from '../icons/OpenAIMark'
 import Switch from '../Switch'
 import ScrollFade from '../ScrollFade'
 import MobileSheet from '../MobileSheet'
@@ -247,18 +249,31 @@ export default function ClaudeAccessCard() {
 
   return <section className="claude-access" aria-label={t('ИИ-помощники')}>
     <header><Sparkles size={24} /><div><strong>{t('ИИ-помощники')}</strong>
-      <p role="status">{service === 'ready' ? t('Сервис MCP доступен') : service === 'loading' ? t('Проверяем доступность MCP…') : t('Сервис MCP пока недоступен')}</p>
+      <p role="status" className="ai-assist-status-line"><span className="ai-assist-dot" data-state={service} aria-hidden />
+        {service === 'ready' ? t('Сервис MCP доступен') : service === 'loading' ? t('Проверяем доступность MCP…') : t('Сервис MCP пока недоступен')}</p>
     </div>
+      {!ipad && <button type="button" className="ai-assist-icon-btn ai-assist-refresh" aria-label={t('Обновить статус')} title={t('Обновить статус')}
+        disabled={acting || status === 'loading'} onClick={() => { setNotice(''); void refresh() }}><RefreshCw size={15} /></button>}
     </header>
     <p>{t('Claude и другие приложения с поддержкой MCP читают данные ваших учеников от вашего имени и только в пределах выданных прав. Тексты учеников передаются как данные, а не как команды.')}</p>
-    <code>{endpoint}</code>
-    <div className="claude-access-actions">
-      {!ipad && <button type="button" className="integration-action" disabled={acting} onClick={copy}><Copy size={15} /><OpticalText as="iskra-button-label">{t('Скопировать адрес')}</OpticalText></button>}
-      <a href="https://claude.ai/customize/connectors/yours?modal=add-custom-connector" target="_blank" rel="noopener noreferrer"
-        className="integration-action"><ExternalLink size={15} />{t('Открыть Claude')}</a>
-      {PLATFORM === 'pc' && <button type="button" className="integration-action" disabled={acting} onClick={copyCodex}><Copy size={15} /><OpticalText as="iskra-button-label">{t('Настройка для Codex')}</OpticalText></button>}
-      {PLATFORM === 'pc' && <a href="codex://" className="integration-action"><ExternalLink size={15} />{t('Открыть Codex')}</a>}
-      {!ipad && <button type="button" className="integration-action" disabled={acting || status === 'loading'} onClick={() => { setNotice(''); void refresh() }}><OpticalText as="iskra-button-label">{t('Обновить статус')}</OpticalText></button>}
+    <div className="ai-assist-address">
+      <code>{endpoint}</code>
+      {!ipad && <button type="button" className="ai-assist-icon-btn" aria-label={t('Скопировать адрес')} title={t('Скопировать адрес')} disabled={acting} onClick={copy}><Copy size={15} /></button>}
+    </div>
+    {/* Приложения: логотип, что сделать, одна кнопка. Codex — только на ПК (настольное приложение). */}
+    <div className="ai-assist-apps">
+      <div className="ai-assist-app">
+        <span className="ai-assist-app-logo" data-brand="claude"><ClaudeMark size={18} /></span>
+        <span className="ai-assist-app-text"><strong>Claude</strong><small>{t('форма коннектора в Claude')}</small></span>
+        <a href="https://claude.ai/customize/connectors/yours?modal=add-custom-connector" target="_blank" rel="noopener noreferrer"
+          className="ai-assist-pill">{t('Подключить')}<ExternalLink size={13} /></a>
+      </div>
+      {PLATFORM === 'pc' && <div className="ai-assist-app">
+        <span className="ai-assist-app-logo" data-brand="openai"><OpenAIMark size={18} /></span>
+        <span className="ai-assist-app-text"><strong>Codex</strong><small>{t('настройка в ~/.codex/config.toml')}</small></span>
+        <button type="button" className="ai-assist-icon-btn" aria-label={t('Скопировать настройку для Codex')} title={t('Скопировать настройку для Codex')} disabled={acting} onClick={copyCodex}><Copy size={15} /></button>
+        <a href="codex://" className="ai-assist-icon-btn" aria-label={t('Открыть Codex')} title={t('Открыть Codex')}><ExternalLink size={15} /></a>
+      </div>}
     </div>
     <div><strong>{t('Подключённые помощники')}</strong>
       <p role="status">{status === 'loading' && !grants.length ? t('Проверяем подключение…') : status === 'error' ? t('Не удалось проверить разрешения приложений.') : grants.length ? t('Имя помощник сообщает о себе сам — сверяйте адрес и id.') : t('Помощники не подключены. Скопируйте адрес и добавьте Искру в помощнике.')}</p>

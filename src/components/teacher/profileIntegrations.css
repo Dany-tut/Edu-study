@@ -84,3 +84,28 @@
 .ai-assist-revoke-pill {width:100%;max-width:none;border-radius:999px;margin:0}
 .mobile-sheet .ai-assist-detail-head strong {display:none}
 .ai-assist-revoke-pill {color:var(--color-red-text)}
+
+/* ── Подключение помощников (вариант A, 29.11.2026): строки приложений с логотипами ── */
+.claude-access header {align-items:flex-start}
+.ai-assist-status-line {display:flex;align-items:center;gap:6px}
+.ai-assist-dot {width:7px;height:7px;border-radius:50%;background:var(--color-text-3);flex:none}
+.ai-assist-dot[data-state=ready] {background:var(--color-green-accent)}
+.ai-assist-dot[data-state=unavailable] {background:var(--color-red-text)}
+.ai-assist-refresh {margin-inline-start:auto}
+.ai-assist-icon-btn {display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border:0;border-radius:10px;background:var(--color-purple-soft);color:var(--color-purple-text);cursor:pointer;text-decoration:none}
+.ai-assist-icon-btn:disabled {opacity:.5;cursor:default}
+.ai-assist-icon-btn:focus-visible,.ai-assist-pill:focus-visible {outline:2px solid var(--color-control-accent);outline-offset:2px}
+@media (hover:hover) and (pointer:fine) {.ai-assist-icon-btn:hover:not(:disabled),.ai-assist-pill:hover {box-shadow:inset 0 0 0 100vmax color-mix(in srgb,currentColor 10%,transparent)}}
+.ai-assist-address {display:flex;align-items:center;gap:8px;min-width:0;padding:6px 6px 6px 12px;border-radius:12px;background:var(--color-bg-3)}
+.claude-access .ai-assist-address code {flex:1;min-width:0;padding:0;background:transparent;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;font-size:12.5px}
+.ai-assist-apps {display:grid;gap:8px}
+.ai-assist-app {display:flex;align-items:center;gap:10px;min-width:0;padding:8px 8px 8px 10px;border-radius:14px;border:1px solid var(--color-border-medium);background:var(--color-bg-2)}
+.ai-assist-app-logo {display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px}
+.ai-assist-app-logo[data-brand=claude] {background:#FBEDE7}
+.ai-assist-app-logo[data-brand=openai] {background:#F1F1F1;color:#000}
+:root[data-theme=dark] .ai-assist-app-logo[data-brand=claude] {background:#2E2622}
+:root[data-theme=dark] .ai-assist-app-logo[data-brand=openai] {background:#000;color:#fff}
+.ai-assist-app-text {display:grid;flex:1;min-width:0;line-height:1.3}
+.ai-assist-app-text strong {font-size:14px}
+.ai-assist-app-text small {font-size:12px;color:var(--color-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-assist-pill {display:inline-flex;align-items:center;gap:6px;flex:none;height:34px;padding:0 12px;border-radius:10px;background:var(--color-purple-soft);color:var(--color-purple-text);font-size:13px;font-weight:700;text-decoration:none}
