@@ -1,3 +1,4 @@
+// Run: npm run check:ownerless-reads
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
@@ -14,6 +15,7 @@ async function load(path) {
   const values = {
     supabase: { from: table => { calls.push(['from', table]); return chain } },
     getOwnerId: async () => owner,
+    withLoadFixture: (_fixture, fetcher) => fetcher,
     createSharedQuery: fetcher => { queries.push(fetcher); return {} },
   }
   const code = stripTypeScriptTypes(readFileSync((process.env.OWNERLESS_BASE_DIR ?? '') + path, 'utf8'))
@@ -23,7 +25,7 @@ async function load(path) {
     for (const name of m[1].split(',')) names.add(name.trim().split(/\s+as\s+/)[0])
     imports.set(m[2], names)
   }
-  const context = vm.createContext({ console, setTimeout, clearTimeout })
+  const context = vm.createContext({ console, setTimeout, clearTimeout, navigator: { onLine: true } })
   const module = new vm.SourceTextModule(code, { context })
   await module.link(specifier => {
     const names = [...imports.get(specifier)]

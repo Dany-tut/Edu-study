@@ -9,12 +9,20 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url')
 const jwt = exp => `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1', exp, session_id: 's1' })}.x`
 
 async function run(reply) {
+  const realNow = Date.now
+  let clock = realNow()
+  Date.now = () => clock
   const store = new Map()
   const now = Math.floor(Date.now() / 1000)
   store.set('sb-test', JSON.stringify({ access_token: jwt(now - 10), refresh_token: 'r1', expires_at: now - 10, expires_in: 3600, token_type: 'bearer', user: { id: 'u1' } }))
   const net = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input.url)
-    if (url.pathname === '/auth/v1/token') return reply()
+    if (url.pathname === '/auth/v1/token') {
+      // Simulate an exhausted network retry window without sleeping for minutes.
+      const response = reply()
+      clock += 60_000
+      return response
+    }
     return new Response('{}', { status: 200 })
   }
   const events = []
@@ -24,8 +32,13 @@ async function run(reply) {
     fetch: authTransport(net, backend),
   })
   client.onAuthStateChange(e => events.push(e))
-  await client.getSession()
-  return { kept: store.has('sb-test'), events }
+  try {
+    await client.getSession()
+    return { kept: store.has('sb-test'), events }
+  } finally {
+    await client.stopAutoRefresh()
+    Date.now = realNow
+  }
 }
 
 const transient = [

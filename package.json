@@ -50,7 +50,7 @@
     "check:homework-attempts": "node scripts/checkHomeworkAttempts.mjs",
     "check:lesson-participation": "node scripts/checkLessonParticipation.mjs",
     "check:course-access": "esbuild scripts/checkCourseAccess.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkCourseAccess.mjs --log-level=error && node node_modules/.cache/checkCourseAccess.mjs && node scripts/checkCourseAccessDb.mjs",
-    "release:check": "npm run check:ui && npm run check:course-track && node scripts/guardProductionRelease.mjs --check",
+    "release:check": "npm run check:ui && npm run check:course-track && npm run check:audit-regressions && node scripts/guardProductionRelease.mjs --check",
     "check:release": "node scripts/checkReleasePolicy.mjs",
     "check:migrations": "node scripts/checkMigrationVersions.mjs",
     "check:feed-release": "node scripts/checkFeedRelease.mjs",
@@ -84,7 +84,12 @@
     "check:server-monitor": "node scripts/checkServerMonitor.mjs && node scripts/checkDiagnosticJourney.mjs && node scripts/checkRecoveryImports.mjs && node scripts/checkBootDiagnostics.mjs && node scripts/checkNativeCrashWebhook.mjs && node scripts/checkMutationEvidence.mjs && node scripts/checkWorkerContext.mjs && node scripts/checkCloudContext.mjs",
     "check:monitor-db": "node scripts/checkMonitorDb.mjs",
     "check:google-form-modal": "node scripts/checkGoogleFormModal.mjs",
-    "check:chapter-variants": "esbuild scripts/checkChapterVariants.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkChapterVariants.mjs --log-level=error --define:import.meta.env='{\"VITE_SUPABASE_URL\":\"http://stub.local\",\"VITE_SUPABASE_PUBLISHABLE_KEY\":\"stub\"}' && node node_modules/.cache/checkChapterVariants.mjs"
+    "check:chapter-variants": "esbuild scripts/checkChapterVariants.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkChapterVariants.mjs --log-level=error --define:import.meta.env='{\"VITE_SUPABASE_URL\":\"http://stub.local\",\"VITE_SUPABASE_PUBLISHABLE_KEY\":\"stub\"}' && node node_modules/.cache/checkChapterVariants.mjs",
+    "check:audit-regressions": "node scripts/checkAuditRegressions.mjs && npm run check:video-access",
+    "check:stand-homework": "node scripts/runBundledFixture.mjs scripts/checkStandHomework.mjs",
+    "check:stand-full-review": "node scripts/runBundledFixture.mjs scripts/checkStandFullReview.mjs",
+    "check:ownerless-reads": "node --experimental-vm-modules scripts/checkOwnerlessReads.mjs",
+    "check:edge-mfa": "node scripts/checkMfaSecurity.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.3",

@@ -45,7 +45,9 @@ try {
  async function seed(query='', mode='text'){
    await page.evaluate(({owner,key,base,mode})=>{localStorage.clear();localStorage.setItem('iskra.transcription.device.'+owner,'fixture-token');if(mode) localStorage.setItem(key,JSON.stringify({id:'failed-A',source:base+'/video.mp4?lesson=A',mode}))},{owner,key,base,mode})
    await page.goto(base+'/'+query)
+   if(mode && (query.includes('empty') || responseOverride)) await openDetails()
  }
+ async function openDetails(){await page.getByRole('button',{name:'Подробнее',exact:true}).click()}
  await page.setViewportSize({width:1440,height:1000})
  await seed()
  await page.getByText('Повторная обработка не завершилась',{exact:true}).waitFor()
@@ -73,7 +75,7 @@ try {
  assert.equal(await page.getByText('Ниже показан ранее сохранённый результат.',{exact:false}).count(),0)
  for(const theme of ['light','dark']){await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t==='dark')},theme);await page.screenshot({path:join(evidence,`empty-${theme}.png`),fullPage:true})}
  await page.getByRole('button',{name:'Начать заново',exact:true}).click();await page.getByLabel('Исходный файл для обработки',{exact:true}).waitFor()
- await page.getByRole('button',{name:'К записи урока',exact:true}).click();await page.reload();await page.getByRole('button',{name:'Расшифровать видео',exact:true}).waitFor()
+ await page.getByRole('button',{name:'К записи урока',exact:true}).click();await page.reload();await page.locator('.rmc-card-review').getByRole('button',{name:/^Расшифровать/}).waitFor()
  // A response delivered after navigation cannot show A's failure in B or overwrite B's result.
  delay=800;await seed();await page.getByRole('button',{name:'Другой урок',exact:true}).click();await page.waitForTimeout(1000)
  assert.match(await page.getByLabel('Название главы 1',{exact:true}).inputValue(),/^B:/);assert.equal(await page.getByText('Повторная обработка не завершилась',{exact:true}).count(),0)
@@ -86,7 +88,7 @@ try {
  responseOverride={stage:'Читаем слайды',canCancel:true};await page.waitForTimeout(1200)
  assert.equal(await progress.getAttribute('aria-valuenow'),'55')
  responseOverride={stage:'Читаем слайды',canCancel:true,progress:{current:650,total:1083,unit:'frames'}}
- await page.reload();await page.waitForFunction(()=>document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')==='60')
+ await page.reload();await openDetails();await page.waitForFunction(()=>document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')==='60')
  for(const theme of ['light','dark']){await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t==='dark')},theme);await page.screenshot({path:join(evidence,`progress-${theme}.png`),fullPage:true})}
  offline=true;await page.getByText('Модуль недоступен',{exact:true}).waitFor();offline=false
  await page.getByRole('button',{name:'Проверить связь',exact:true}).click();await progress.waitFor();assert.equal(await progress.getAttribute('aria-valuenow'),'60')
@@ -99,7 +101,7 @@ try {
  responseOverride=null;cancelled=false;success=false;stale=true;await seed('?empty')
  await page.getByText('Не удалось завершить расшифровку',{exact:true}).waitFor()
  await page.getByRole('button',{name:'К записи урока',exact:true}).click()
- await page.getByRole('button',{name:'Расшифровать видео',exact:true}).click()
+ await page.locator('.rmc-card-review').getByRole('button',{name:/^Расшифровать/}).click()
  success=true
  await page.getByRole('button',{name:'Начать расшифровку',exact:true}).click()
  await page.getByRole('button',{name:'Редактировать реплику 1',exact:true}).filter({hasText:'Новая успешная реплика'}).waitFor()
@@ -119,7 +121,7 @@ try {
  for(const theme of ['light','dark']){await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t==='dark')},theme);await page.screenshot({path:join(evidence,`slides-progress-${theme}.png`),fullPage:true})}
  // A dirty course must stay open while the companion receives the launch.
  await seed('?empty', null)
- await page.getByRole('button',{name:'Расшифровать видео',exact:true}).click()
+ await page.locator('.rmc-card-review').getByRole('button',{name:/^Расшифровать/}).click()
  await page.getByRole('tab',{name:'По слайдам',exact:true}).click()
  await page.evaluate(() => window.addEventListener('beforeunload', event => event.preventDefault()))
  const dialogs = []

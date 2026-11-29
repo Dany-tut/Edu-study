@@ -2,7 +2,8 @@
 import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
-import ts from 'typescript'
+import { build } from 'esbuild'
+import { fileURLToPath } from 'node:url'
 let count = 0
 async function check(name, options = {}) {
   const { staffTarget = false, role = 'student', appRole, profileRole = 'student', owner = 'other', token = 'valid', password = 'synthetic-password-123', status = 403, targetRole = 'teacher', linked = true, updateError = false, rawBody } = options
@@ -24,7 +25,8 @@ async function check(name, options = {}) {
     }, from: q,
   })
   const source = fs.readFileSync(new URL(`../supabase/functions/${name}/index.ts`, import.meta.url), 'utf8').replace(/^import .*createClient.*$/m, '')
-  vm.runInNewContext(ts.transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None }), { createClient, Deno: { env: { get: () => 'stub' }, serve: h => { handler = h } }, Response, crypto })
+  const bundle = await build({ stdin: { contents: source, loader: 'ts', resolveDir: fileURLToPath(new URL(`../supabase/functions/${name}/`, import.meta.url)) }, bundle: true, write: false, format: 'iife', logLevel: 'silent' })
+  vm.runInNewContext(bundle.outputFiles[0].text, { atob, createClient, Deno: { env: { get: () => 'stub' }, serve: h => { handler = h } }, Response, crypto })
   const body = { studentId: 'target', teacherId: 'target' }
   if (password !== null) body.password = password
   const response = await handler(new Request('https://local.invalid', { method: 'POST', headers: token === 'missing' ? {} : { Authorization: 'Bearer synthetic' }, body: rawBody ?? JSON.stringify(body) }))

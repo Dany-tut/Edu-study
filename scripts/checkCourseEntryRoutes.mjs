@@ -11,7 +11,7 @@ const seed = catalog.slice(catalog.indexOf('  async function goToSeedCourseEdito
 assert.ok(seed.startsWith('  async function goToSeedCourseEditor('))
 const dependencies = [
   'editingScheduleId', 'source', 'sourceDate', 'lessonRowId', 'loaded', 'meta', 't', 'setPublishErr', 'intent',
-  'videoUrl', 'timecodes', 'description', 'files', 'current', 'revision', 'setLoaded', 'writeDraft', 'draftNs',
+  'heldTimecodes', 'videoUrl', 'timecodes', 'description', 'files', 'current', 'revision', 'setLoaded', 'writeDraft', 'draftNs',
   'clearDrafts', 'setPublished', 'setActivePage', 'confirmDialog', 'scheduleMove', 'setSourceDate', 'setSource',
 ]
 const { outputFiles } = await build({
@@ -20,6 +20,7 @@ const { outputFiles } = await build({
     export * from './src/lib/courseNavigationIntent'
     export * from './src/lib/scheduleLessonEdits'
     import { patchScheduleChapters, patchScheduleMaterials } from './src/lib/scheduleLessonEdits'
+    import { withExplicitClears, patchExplicitClears } from './src/lib/lessonExplicitClears'
     import { plainTitle } from './src/lib/lessonKey'
     import { beginCourseNavigation } from './src/lib/courseNavigationIntent'
     export function runSeed(env) {
@@ -127,7 +128,7 @@ assert.equal(built, 1); assert.equal(requests.at(-1).id, 'seed-id')
 function environment(fields = []) {
   writes = []; returnRow = true; afterUpdate = () => {}
   const env = {
-    editingScheduleId: 'schedule', lessonRowId: 'lesson', loaded: { id: 'lesson', stamp: 'v1', materials: {}, variants: null, publishedCodes: [], recording: 'video' },
+    heldTimecodes: false, editingScheduleId: 'schedule', lessonRowId: 'lesson', loaded: { id: 'lesson', stamp: 'v1', materials: {}, variants: null, publishedCodes: [], recording: 'video' },
     source: { id: 'schedule', topic: 'Тема', time: '10:00', endTime: '11:00', lessonNumber: 1 }, sourceDate: '01.02.2026',
     meta: { recipients: [{ kind: 'group', id: 'group' }], title: 'Тема', date: '01.02.2026', startTime: '10:00', endTime: '11:00', lessonNumber: '1' },
     intent: { current: { lessonId: 'lesson', stamp: 'v1', fields } }, current: { current: true }, revision: { current: 2 },

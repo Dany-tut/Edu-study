@@ -8,8 +8,9 @@ const lesson = { id: 'check', status: 'current', videoUrl: 'https://example.com/
 assert.equal(homeworkNeedsVideo(lesson), true)
 assert.equal(homeworkNeedsVideo({ ...lesson, watch: { position: 100, duration: 100, ranges: [], completed: false, updatedAt: '' } }), true, 'Seeking is not completion')
 assert.equal(homeworkNeedsVideo({ ...lesson, watch: { position: 90, duration: 100, ranges: [[0,90]], completed: true, updatedAt: '' } }), false)
-assert.equal(homeworkNeedsVideo({ ...lesson, deliveryMode: 'online', attended: true }), false)
-assert.equal(homeworkNeedsVideo({ ...lesson, attended: true }), true, 'Recording-only requires video')
+assert.equal(homeworkNeedsVideo({ ...lesson, deliveryMode: 'live', attended: true }), false)
+assert.equal(homeworkNeedsVideo({ ...lesson, attended: true }), false, 'Teacher attendance credits recordings without fabricating video coverage')
+assert.equal(homeworkNeedsVideo({ ...lesson, attended: false }), true, 'Without attendance the recording still requires watched coverage')
 for (const status of ['submitted','completed','returned'] as const) assert.equal(homeworkNeedsVideo({ ...lesson, status }), false)
 assert.equal(homeworkNeedsVideo({ ...lesson, videoUrl: 'https://example.com/embed' }), false)
 storage.set('student-dashboard:homework:check', JSON.stringify({ basicAnswers: {} }))
@@ -18,14 +19,14 @@ storage.set('student-dashboard:homework:check', JSON.stringify({ basicAnswers: {
 assert.equal(homeworkNeedsVideo(lesson), false)
 storage.clear()
 
-assert.equal(homeworkNeedsVideo({ ...lesson, videoUrl: 'https://drive.google.com/file/d/abcdefghijklmnopqrstuvwxyz/view' }), true, 'Native Drive playback must count toward the prerequisite')
+assert.equal(homeworkNeedsVideo({ ...lesson, videoUrl: 'https://drive.google.com/file/d/abcdefghijklmnopqrstuvwxyz/view' }), false, 'Drive embeds cannot report coverage and must not block homework')
 
 for (const seconds of [0, 70, 89.9, 90, 100]) {
   const watch = { position: 100, duration: 100, ranges: [[0, seconds]] as [number, number][], completed: false, updatedAt: '' }
   assert.equal(withCompletion(watch).completed, seconds >= 90)
   assert.equal(watchRatio(watch), seconds / 100, 'Completion threshold must not rescale watched percentage')
   for (const videoUrl of [lesson.videoUrl, 'https://drive.google.com/file/d/abcdefghijklmnopqrstuvwxyz/view']) {
-    assert.equal(homeworkNeedsVideo({ ...lesson, videoUrl, watch }), seconds < 90, 'Saved coverage unlocks homework without another playback tick')
+    assert.equal(homeworkNeedsVideo({ ...lesson, videoUrl, watch }), videoUrl === lesson.videoUrl && seconds < 90, 'Saved coverage unlocks native video; external Drive embeds never impose unobservable coverage')
   }
 }
 assert.equal(withCompletion({ position: 0, duration: 100, ranges: [], completed: true, updatedAt: '' }).completed, true, 'Previously earned completion remains valid')

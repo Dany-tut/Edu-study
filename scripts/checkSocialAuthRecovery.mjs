@@ -15,13 +15,13 @@ const drain=async()=>{for(let i=0;i<30;i++)await Promise.resolve()}
 globalThis.__oauthQA={
  App:{addListener:async(name,fn)=>{appListeners[name]=fn;return {remove:async()=>{}}},getLaunchUrl:async()=>({})},
  Browser:{open:async()=>{},close:async()=>{browserListeners.browserFinished?.()},addListener:async(name,fn)=>{browserListeners[name]=fn;return {remove:async()=>{}}}},
- Capacitor:{isNativePlatform:()=>true,isPluginAvailable:()=>true},
+ Capacitor:{getPlatform:()=> 'ios',isNativePlatform:()=>true,isPluginAvailable:()=>true},
  registerPlugin:()=>({open:()=>new Promise(resolve=>{nativeGoogleResult=resolve}),cancel:async()=>{}}),
- supabase:{auth:{signInWithOAuth:async()=>({data:{url:'https://provider.invalid'},error:signInError}),exchangeCodeForSession:()=>new Promise(resolve=>{exchanges++;exchangeResolve=resolve}),getUser:async()=>({data:{user:{id:'user',app_metadata:{role:'teacher'}}}}),signOut:async()=>{}},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{role:'teacher'}})})})})},
+ supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'user',app_metadata:{role:'teacher'},user_metadata:{}}}}}),signInWithOAuth:async()=>({data:{url:'https://provider.invalid'},error:signInError}),exchangeCodeForSession:()=>new Promise(resolve=>{exchanges++;exchangeResolve=resolve}),getUser:async()=>({data:{user:{id:'user',app_metadata:{role:'teacher'}}}}),signOut:async()=>{}},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{role:'teacher'}})})})})},
  trackEvent:(event,meta)=>events.push({event,...meta}),trackNow:async(event,meta)=>events.push({event,...meta}),
  clearStudentSession:()=>{},setStudentSession:()=>{},authErrorRu:()=> 'Ошибка входа',
 }
-const mockExports={ '@capacitor/app':['App'],'@capacitor/browser':['Browser'],'@capacitor/core':['Capacitor','registerPlugin'], './supabase':['supabase'],'./analytics':['trackEvent','trackNow'],'./studentSession':['clearStudentSession','setStudentSession'],'./authErrors':['authErrorRu'] }
+const mockExports={ '@capacitor/app':['App'],'@capacitor/browser':['Browser'],'@capacitor/core':['Capacitor','registerPlugin'], './supabase':['supabase','SUPABASE_URL','SUPABASE_KEY'],'./analytics':['trackEvent','trackNow'],'./studentSession':['clearStudentSession','setStudentSession'],'./authErrors':['authErrorRu'] }
 const out=await build({entryPoints:['src/lib/socialAuth.ts'],bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'mocks',setup(b){b.onResolve({filter:/.*/},a=>mockExports[a.path]?{path:a.path,namespace:'mock'}:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mockExports[a.path].map(n=>`export const ${n}=globalThis.__oauthQA.${n};`).join('\n'),loader:'js'}))}}]})
 writeFileSync('node_modules/.cache/socialAuthRecovery.mjs',out.outputFiles[0].text)
 const m=await import('../node_modules/.cache/socialAuthRecovery.mjs')

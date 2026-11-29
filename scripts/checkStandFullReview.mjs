@@ -1,3 +1,4 @@
+// Run: npm run check:stand-full-review
 import assert from 'node:assert/strict'
 import { journalDemo } from '../src/data/courseJournalDemo.ts'
 import { addFullReviewExample, fullReviewExample, saveFullReviewExample, FULL_REVIEW_EXAMPLE_ID } from '../src/components/teacher/journalStand/fullReviewExample.ts'

@@ -1,5 +1,6 @@
 // Vite fixture UI, real pointer events and native media time (no student data).
 // PLAYER_BROWSER_MODULE=/path/to/playwright/index.mjs PLAYER_TEST_MEDIA=/path/to/file.mp4 node scripts/checkLessonPlayerTapRace.mjs
+// Use a local fixture of at least 60 seconds: reaching EOF is a real Pause.
 // PLAYER_REINTRODUCE_TAP_RACE=1 disables cancellation in the served module: this run must fail.
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -55,6 +56,7 @@ try {
       })
       await page.getByRole('button', { name: 'Смотреть', exact: true }).click({ timeout: 30000 })
       await waitUntil(() => document.querySelector('video')?.currentTime > 0)
+      assert.ok(await page.locator('video').evaluate(v=>v.duration >= 60), 'PLAYER_TEST_MEDIA must be at least 60s; short clips end during mixed-click scenarios')
       const player = page.locator('.lesson-player')
       const control = page.locator('.lesson-player-controls-row button').first()
       const video = page.locator('video')

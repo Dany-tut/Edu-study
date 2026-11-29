@@ -13,7 +13,7 @@ const runAutosave=part('  function runAutosave(c:','  // Сбой записи:'
 const sync=part('  function syncAccessToSupabase(c:','  async function syncCourseNow(')
 const code=`import React,{useState,useEffect,useRef} from 'react';import {createRoot} from 'react-dom/client';import {createLatestSave} from './src/lib/latestSaveQueue';
 const calls=[],pending=[],drafts=new Map();let flashes=0,errors=0;
-const writeDraft=(k,v)=>drafts.set(k,v);const clearDrafts=()=>drafts.clear();const t=x=>x;const courseSaveReason=()=>"failed";
+const clearDurableCourseDraft=async()=>{};const writeDraft=(k,v)=>drafts.set(k,v);const clearDrafts=()=>drafts.clear();const t=x=>x;const courseSaveReason=()=>"failed";
 const SEED_CARDS={fixture:{stamp:'fixture-stamp'}};
 const diffAgainstSeed=async()=>({seedKey:'fixture',changes:[]});
 function App(){
@@ -27,7 +27,7 @@ function App(){
  ${draft}
  ${seedComparison}
  ${autosave}
- const unsaved=useRef(false);
+ const unsaved=useRef(false),pendingAutosave=useRef(null);
  const saveChain=useRef(Promise.resolve());const enqueueCourseAutosave=useRef(createLatestSave(saveChain)).current;
  const rebaseChapters=c=>c;
  ${sync}
@@ -40,7 +40,7 @@ function App(){
  get(){return {calls:[...calls],autosaving,unsaved:unsaved.current,draft:[...drafts.values()].map(v=>v.value),flashes,errors,revision:editRevision,ack:course.ack??0,seedStamp:course.seedStamp}}};return null;
 }createRoot(document.getElementById('root')).render(<App/>);`
 const out=await build({stdin:{contents:code,resolveDir:process.cwd(),loader:'tsx'},bundle:true,format:'iife',write:false,define:{'process.env.NODE_ENV':'"production"'},logLevel:'silent'})
-const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL ? {channel:process.env.PLAYWRIGHT_CHANNEL} : {})});const page=await browser.newPage();const browserErrors=[];page.on('pageerror',e=>browserErrors.push(e.message))
+const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL ? {channel:process.env.PLAYWRIGHT_CHANNEL} : {})});const page=await browser.newPage();const browserErrors=[];page.on('pageerror',e=>{browserErrors.push(e.message);console.error('BROWSER ERROR',e.message)})
 try {
  await page.setContent('<div id="root"></div>');await page.addScriptTag({content:out.outputFiles[0].text});await page.waitForFunction(()=>!!window.api)
  await page.waitForFunction(()=>window.api.get().seedStamp==='fixture-stamp')

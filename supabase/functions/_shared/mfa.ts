@@ -11,13 +11,25 @@
 
 type FactorLike = { status?: string }
 type UserLike = { factors?: FactorLike[] | null } | null | undefined
-type Claims = { aal?: string; amr?: Array<{ method?: string }> }
+type Claims = { client_id?: string; aal?: string; amr?: Array<{ method?: string }> }
 
 function tokenClaims(authHeader: string): Claims {
   const token = authHeader.replace(/^Bearer\s+/i, '')
-  try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as Claims }
+  try {
+    const claims: unknown = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return claims && typeof claims === 'object' && !Array.isArray(claims) ? claims as Claims : {}
+  }
   catch { return {} }
 }
+
+/** Assistant OAuth tokens are restricted to the MCP endpoint. Decoding only
+ * rejects a restricted token; caller identity is verified by the function itself. */
+export function isAssistantToken(authHeader: string) {
+  const id = tokenClaims(authHeader).client_id
+  return typeof id === 'string' && id !== ''
+}
+
+export const ASSISTANT_TOKEN_REFUSED = { error: 'Доступ ИИ-помощника к Искре — только через MCP-сервер Искры', code: 'assistant_direct_access' }
 
 /** Второй шаг пройден: код из приложения (aal2) или вход ключом доступа. */
 export function secondStepPassed(authHeader: string) {
@@ -27,6 +39,7 @@ export function secondStepPassed(authHeader: string) {
 
 /** true — вход ещё не подтверждён вторым шагом, действие делать нельзя. */
 export function mfaPending(user: UserLike, authHeader: string) {
+  if (isAssistantToken(authHeader)) return true
   const enrolled = (user?.factors ?? []).some(f => f.status === 'verified')
   return enrolled && !secondStepPassed(authHeader)
 }

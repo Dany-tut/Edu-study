@@ -11,12 +11,12 @@ const bundle = await build({
     let root; window.mount = () => {root=createRoot(document.querySelector('main'));root.render(<Card/>);};
     window.unmount=()=>root.unmount(); window.mount();
   `, loader:'tsx', resolveDir:process.cwd() },
-  bundle:true, write:false, jsx:'automatic', loader:{'.css':'empty'},
+  define:{'import.meta.env':'{}'}, bundle:true, write:false, jsx:'automatic', loader:{'.css':'empty'},
   plugins:[{name:'controlled services',setup(b){
-    b.onResolve({filter:/^\.\.\/\.\.\/lib\/supabase$/},()=>({path:'auth',namespace:'fixture'}))
+    b.onResolve({filter:/supabase$/},()=>({path:'auth',namespace:'fixture'}))
     b.onResolve({filter:/^\.\.\/ConfirmHost$/},()=>({path:'confirm',namespace:'fixture'}))
     b.onLoad({filter:/.*/,namespace:'fixture'},({path})=>({contents:path==='auth'
-      ? "export const supabase={auth:window.testAuth}, SUPABASE_KEY='test', SUPABASE_URL='https://fixture.invalid';"
+      ? "export const supabase={auth:window.testAuth,rpc:async()=>({data:null,error:null}),from:()=>{const q=new Proxy({}, {get:(_,k)=>k==='then'?r=>r({data:[],error:null}):()=>q});return q}}, SUPABASE_KEY='test', SUPABASE_URL='https://fixture.invalid';"
       : 'export const confirmDialog=()=>window.pending("confirm");'}))
   }}],
 })

@@ -53,7 +53,9 @@ assert.match(
   /useHomeworkKeyboardScroll\(isMobile, keyboardOpen, flowMode, flowFinished, flowStep\)/,
 );
 assert.match(flow, /scrollHomeworkFlowToStart\(card\)/);
-assert.doesNotMatch(flow, /window\.scrollTo\(0, 0\)/);
+// Keyboard dismissal intentionally resets a single-task screen; list mode retains position.
+assert.match(flow, /if \(singleTaskScreen\) \{ window\.scrollTo\(0, 0\); return \}/);
+assert.match(flow, /window\.scrollTo\(0, Math\.min\(window\.scrollY, end\)\)/);
 const browser = await chromium.launch({ channel: "chrome", headless: true }),
   results = [];
 try {

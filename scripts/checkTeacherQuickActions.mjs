@@ -11,8 +11,8 @@ await build({
   plugins: [{ name: 'controlled-boundaries', setup(b) {
     b.onResolve({ filter: /lib\/supabase$|components\/ConfirmHost$|lib\/i18n$/ }, args => ({ path: args.path, namespace: 'test-boundary' }))
     b.onLoad({ filter: /.*/, namespace: 'test-boundary' }, ({ path }) => ({ contents:
-      path.endsWith('supabase') ? 'export const supabase = globalThis.__quickActionsDb' :
-      path.endsWith('ConfirmHost') ? 'export const confirmDialog = () => Promise.resolve(globalThis.__allowLeave)' :
+      path.endsWith('supabase') ? "export const supabase = globalThis.__quickActionsDb; export const SUPABASE_URL='https://fixture.invalid'; export const SUPABASE_KEY='fixture'" :
+      path.endsWith('ConfirmHost') ? 'export const confirmDialog = () => Promise.resolve(globalThis.__allowLeave); export const alertDialog = () => Promise.resolve()' :
       'export const t = value => value'
     }))
   } }], logLevel: 'silent',

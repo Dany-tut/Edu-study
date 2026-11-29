@@ -1,0 +1,900 @@
+{
+  "inventoryBase": "2075a1c0200170f1d7398ae5347312dc2ee43774",
+  "releaseBase": "fd5f1081aae51637a6938ba7bfc7454500a5b131",
+  "node": [
+    {
+      "label": "check:gloss",
+      "command": "node scripts/checkGloss.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:questions",
+      "command": "node scripts/checkQuestionRu.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:prose",
+      "command": "node scripts/checkProse.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:examples",
+      "command": "node scripts/checkExamples.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:scenes",
+      "command": "node scripts/checkScenes.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:i18n",
+      "command": "node scripts/checkI18n.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "check:cards",
+      "command": "node scripts/checkCardParsing.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:excel-lab",
+      "command": "node scripts/checkExcelLab.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:feed",
+      "command": "node scripts/checkFeed.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:attendance",
+      "command": "esbuild scripts/checkScheduleAttendance.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkScheduleAttendance.mjs --log-level=error && node node_modules/.cache/checkScheduleAttendance.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:schedule",
+      "command": "esbuild scripts/checkScheduleState.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkScheduleState.mjs --log-level=error && node node_modules/.cache/checkScheduleState.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:logic",
+      "command": "esbuild scripts/checkLogic.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkLogic.mjs --log-level=error && node node_modules/.cache/checkLogic.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:gradebook",
+      "command": "esbuild scripts/checkGradebook.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkGradebook.mjs --log-level=error && node node_modules/.cache/checkGradebook.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:journal-summary",
+      "command": "node scripts/checkJournalSummaryDb.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:journal-summary",
+      "command": "node scripts/checkJournalSnapshotDb.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:reminders",
+      "command": "node scripts/checkTelegramWebhook.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:journal-loading",
+      "command": "esbuild scripts/checkJournalLoading.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkJournalLoading.mjs --log-level=error && node node_modules/.cache/checkJournalLoading.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:journal-loading",
+      "command": "esbuild scripts/checkMatrixRuns.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkMatrixRuns.mjs --log-level=error && node node_modules/.cache/checkMatrixRuns.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:journal-loading",
+      "command": "esbuild scripts/checkJournalPending.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkJournalPending.mjs --log-level=error && node node_modules/.cache/checkJournalPending.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:course-journal",
+      "command": "node scripts/checkJournalStartupFlow.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:course-journal",
+      "command": "esbuild scripts/checkCourseJournal.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkCourseJournal.mjs --log-level=error && node node_modules/.cache/checkCourseJournal.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:course-journal",
+      "command": "esbuild scripts/checkJournalRequests.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkJournalRequests.mjs --log-level=error && node node_modules/.cache/checkJournalRequests.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:course-journal",
+      "command": "node scripts/checkAuthDataChange.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:lesson",
+      "command": "esbuild scripts/checkLesson.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkLesson.mjs --log-level=error && node node_modules/.cache/checkLesson.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:choicepos",
+      "command": "esbuild scripts/checkChoicePos.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkChoicePos.mjs --log-level=error --define:import.meta.env='{\"VITE_SUPABASE_URL\":\"http://stub.local\",\"VITE_SUPABASE_PUBLISHABLE_KEY\":\"stub\"}' && node node_modules/.cache/checkChoicePos.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:light",
+      "command": "esbuild scripts/checkLightData.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkLightData.mjs --log-level=error && node node_modules/.cache/checkLightData.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:exams",
+      "command": "node scripts/checkExamClaims.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:fipi",
+      "command": "esbuild scripts/checkFipiGrade.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkFipiGrade.mjs --log-level=error && node node_modules/.cache/checkFipiGrade.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:teacher-view",
+      "command": "node scripts/checkTeacherView.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:teacher-view",
+      "command": "node scripts/checkTeacherToday.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:teacher-view",
+      "command": "esbuild scripts/checkWorkspaceRoute.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkWorkspaceRoute.mjs --log-level=error && node node_modules/.cache/checkWorkspaceRoute.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:standalone-homework",
+      "command": "node scripts/checkStandaloneHomeworkRecovery.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:testly-sync",
+      "command": "node scripts/checkTestlySync.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:marketplace-db",
+      "command": "node scripts/checkCourseMarketplaceDb.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:homework-results",
+      "command": "esbuild scripts/checkHomeworkResults.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkHomeworkResults.mjs --log-level=error && node node_modules/.cache/checkHomeworkResults.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:course-track",
+      "command": "node scripts/checkCourseTrack.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:course-access",
+      "command": "esbuild scripts/checkCourseAccess.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkCourseAccess.mjs --log-level=error && node node_modules/.cache/checkCourseAccess.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:release",
+      "command": "node scripts/checkReleasePolicy.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:migrations",
+      "command": "node scripts/checkMigrationVersions.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:feed-release",
+      "command": "node scripts/checkFeedRelease.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:diary-views",
+      "command": "node scripts/checkStudentDiaryViews.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:student-journal",
+      "command": "node scripts/checkStudentWorkJournal.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:iskra-mcp",
+      "command": "! grep -rniE 'service_role|SERVICE_ROLE_KEY' supabase/functions/iskra-mcp --include=*.ts",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:iskra-mcp",
+      "command": "cd supabase/functions/iskra-mcp",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:iskra-mcp-db",
+      "command": "bash scripts/iskraMcp/run-db-test.sh",
+      "initialExit": 127,
+      "status": "BLOCKED",
+      "note": "Docker is not installed; local Supabase fixture required"
+    },
+    {
+      "label": "check:video-access",
+      "command": "node scripts/checkHomeworkVideoAccess.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "check:student-home",
+      "command": "node scripts/checkStudentHomeWork.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:client-secrets",
+      "command": "node scripts/checkClientSecrets.mjs --self-test",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:ui",
+      "command": "node scripts/checkUiRules.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:ui",
+      "command": "node scripts/checkProfileSectionPersistence.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:ui",
+      "command": "node scripts/buildTranscriptionModule.mjs --check",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:ui",
+      "command": "node scripts/checkWidgetSizing.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "icons:check",
+      "command": "node scripts/buildLoopIcons.mjs --check",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "icons:check",
+      "command": "node scripts/checkLoopIcons.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "icons:check",
+      "command": "node scripts/checkLoopIconBounds.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "icons:check",
+      "command": "node scripts/checkLoopFills.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "icons:check",
+      "command": "node scripts/checkLoopUi.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:lesson-montage",
+      "command": "esbuild scripts/checkLessonMontage.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkLessonMontage.mjs --log-level=error && node node_modules/.cache/checkLessonMontage.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:lesson-recap",
+      "command": "esbuild scripts/checkLessonRecap.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkLessonRecap.mjs --log-level=error --define:import.meta.env='{\"VITE_SUPABASE_URL\":\"http://stub.local\",\"VITE_SUPABASE_PUBLISHABLE_KEY\":\"stub\"}' && node node_modules/.cache/checkLessonRecap.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:transcript-terms",
+      "command": "esbuild scripts/checkTranscriptTerms.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkTranscriptTerms.mjs --log-level=error --define:import.meta.env='{\"VITE_SUPABASE_URL\":\"http://stub.local\",\"VITE_SUPABASE_PUBLISHABLE_KEY\":\"stub\"}' && node node_modules/.cache/checkTranscriptTerms.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:transcript-corrections",
+      "command": "node scripts/checkTranscriptCorrections.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:homework-facts",
+      "command": "esbuild scripts/checkHomeworkFacts.mjs --packages=external --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkHomeworkFacts.mjs --log-level=error --define:import.meta.env='{\"VITE_SUPABASE_URL\":\"http://stub.local\",\"VITE_SUPABASE_PUBLISHABLE_KEY\":\"stub\"}' && node node_modules/.cache/checkHomeworkFacts.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:homework-result-view",
+      "command": "esbuild scripts/checkHomeworkResultView.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkHomeworkResultView.mjs --log-level=error && node node_modules/.cache/checkHomeworkResultView.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:student-widgets",
+      "command": "node scripts/checkStudentWidgetMatrix.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:student-widgets",
+      "command": "node scripts/checkStudentSubject.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:mobile",
+      "command": "node scripts/checkMobileGestures.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:mobile",
+      "command": "node scripts/checkMobileHomeworkReview.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:chapter-variants",
+      "command": "esbuild scripts/checkChapterVariants.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkChapterVariants.mjs --log-level=error --define:import.meta.env='{\"VITE_SUPABASE_URL\":\"http://stub.local\",\"VITE_SUPABASE_PUBLISHABLE_KEY\":\"stub\"}' && node node_modules/.cache/checkChapterVariants.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:text-fades",
+      "command": "node scripts/checkTextFadeVisibility.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:diagnostics",
+      "command": "node scripts/checkDiagnosticFetch.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:diagnostics",
+      "command": "node scripts/checkTelemetryH1.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:diagnostics",
+      "command": "node scripts/checkIncidentTelemetry.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:diagnostics",
+      "command": "node scripts/checkIncidentDelivery.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:write-activity",
+      "command": "node scripts/checkWriteActivity.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:auth-refresh",
+      "command": "esbuild scripts/checkAuthRefreshShield.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkAuthRefreshShield.mjs --log-level=error && node node_modules/.cache/checkAuthRefreshShield.mjs",
+      "initialExit": 124,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "check:server-monitor",
+      "command": "node scripts/checkServerMonitor.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:server-monitor",
+      "command": "node scripts/checkDiagnosticJourney.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:server-monitor",
+      "command": "node scripts/checkRecoveryImports.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:server-monitor",
+      "command": "node scripts/checkBootDiagnostics.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:server-monitor",
+      "command": "node scripts/checkNativeCrashWebhook.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:server-monitor",
+      "command": "node scripts/checkMutationEvidence.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:server-monitor",
+      "command": "node scripts/checkWorkerContext.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "check:server-monitor",
+      "command": "node scripts/checkCloudContext.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkAccountSecurityDb.mjs",
+      "command": "node scripts/checkAccountSecurityDb.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkAccounting.mjs",
+      "command": "node scripts/checkAccounting.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkAdminAnalyticsLoad.mjs",
+      "command": "node scripts/checkAdminAnalyticsLoad.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkAnswerFilesDb.mjs",
+      "command": "node scripts/checkAnswerFilesDb.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkAuthLoadingLock.mjs",
+      "command": "node scripts/checkAuthLoadingLock.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkCiScope.mjs",
+      "command": "node scripts/checkCiScope.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkCourseCopyClient.mjs",
+      "command": "node scripts/checkCourseCopyClient.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkCourseCopyDb.mjs",
+      "command": "node scripts/checkCourseCopyDb.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkCourseEntryRoutes.mjs",
+      "command": "node scripts/checkCourseEntryRoutes.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkCourseGroupHandout.mjs",
+      "command": "node scripts/checkCourseGroupHandout.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkCourseModuleWrites.mjs",
+      "command": "node scripts/checkCourseModuleWrites.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkCourseSaveProvenance.mjs",
+      "command": "node scripts/checkCourseSaveProvenance.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkCourseScheduleAtomicDb.mjs",
+      "command": "node scripts/checkCourseScheduleAtomicDb.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkHangul.mjs",
+      "command": "node scripts/checkHangul.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkHanja.mjs",
+      "command": "node scripts/checkHanja.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkHomeWidgetTasks.mjs",
+      "command": "node scripts/checkHomeWidgetTasks.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkHomeworkAi.mjs",
+      "command": "node scripts/checkHomeworkAi.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkIPhoneTopAlignment.mjs",
+      "command": "node scripts/checkIPhoneTopAlignment.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkIndependentStudents.mjs",
+      "command": "node scripts/checkIndependentStudents.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkKana.mjs",
+      "command": "node scripts/checkKana.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkLatestSaveQueue.mjs",
+      "command": "node scripts/checkLatestSaveQueue.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkLegacyCoursePreservation.mjs",
+      "command": "node scripts/checkLegacyCoursePreservation.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkNativeMoreRegistration.mjs",
+      "command": "node scripts/checkNativeMoreRegistration.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkOwnerlessReads.mjs",
+      "command": "node scripts/checkOwnerlessReads.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkPasswordResetSecurity.mjs",
+      "command": "node scripts/checkPasswordResetSecurity.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkPaymentInput.mjs",
+      "command": "node scripts/checkPaymentInput.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkPeopleCardsDb.mjs",
+      "command": "node scripts/checkPeopleCardsDb.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkPersonalStudentDemo.mjs",
+      "command": "node scripts/checkPersonalStudentDemo.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkProvisionSecurity.mjs",
+      "command": "node scripts/checkProvisionSecurity.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkPulseScheduledSummary.mjs",
+      "command": "node scripts/checkPulseScheduledSummary.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkPulseStatus.mjs",
+      "command": "node scripts/checkPulseStatus.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkReminders.mjs",
+      "command": "node scripts/checkReminders.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkSeeds.mjs",
+      "command": "node scripts/checkSeeds.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkSocialAuthRecovery.mjs",
+      "command": "node scripts/checkSocialAuthRecovery.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkStandFullReview.mjs",
+      "command": "node scripts/checkStandFullReview.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkStandHomework.mjs",
+      "command": "node scripts/checkStandHomework.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkStartupAssets.mjs",
+      "command": "node scripts/checkStartupAssets.mjs",
+      "initialExit": 1,
+      "status": "BUILD_REQUIRED",
+      "note": "Runs inside npm run build against generated dist, not standalone source"
+    },
+    {
+      "label": "checkStudentAssignments.mjs",
+      "command": "node scripts/checkStudentAssignments.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkStudentDiary.mjs",
+      "command": "node scripts/checkStudentDiary.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkStudentSubjectsDb.mjs",
+      "command": "node scripts/checkStudentSubjectsDb.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkStudentTrackDebts.mjs",
+      "command": "node scripts/checkStudentTrackDebts.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkTeacherAuthPreflight.mjs",
+      "command": "node scripts/checkTeacherAuthPreflight.mjs",
+      "initialExit": 0,
+      "status": "PASS",
+      "note": "Initial autonomous run passed"
+    },
+    {
+      "label": "checkTeacherQuickActions.mjs",
+      "command": "node scripts/checkTeacherQuickActions.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    },
+    {
+      "label": "checkTranscriptionEta.mjs",
+      "command": "node scripts/checkTranscriptionEta.mjs",
+      "initialExit": 1,
+      "status": "PASS",
+      "note": "Repaired and verified by targeted checks / check:audit-regressions"
+    }
+  ],
+  "deno": {
+    "passed": 62,
+    "failed": 0,
+    "command": "deno test --no-lock --node-modules-dir=none --allow-env --allow-read <all *_test.ts under supabase/functions>"
+  }
+}

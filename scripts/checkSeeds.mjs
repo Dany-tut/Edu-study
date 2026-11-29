@@ -47,7 +47,7 @@ const NODE_MODULES = new URL('../node_modules', import.meta.url).pathname
  * Забытый здесь курс виден сразу — реестр сверяется с COURSE_SEEDS ниже.
  */
 const MODULES = {
-  endc: 'englishDesignCareer', enac: 'englishAdvanced', ielt: 'englishIelts', ensv: 'survivalEn',
+  endc: 'englishDesignCareer', enac: 'englishAdvanced', ielt: 'englishIelts', ensv: 'survivalEn', ensp: 'englishSprint',
   kohg: 'koreanHangul', kotp: 'koreanTopik', kot2: 'koreanTopik2', kosv: 'survivalKo',
   jakn: 'japaneseKana', jajl: 'japaneseJlpt', jan3: 'japaneseJlptN3', jasv: 'survivalJa',
   ptbr: 'portugueseCelpe', ptb2: 'portugueseIntermediate', ptsv: 'survivalPt',
@@ -62,6 +62,7 @@ writeFileSync(entry, [
   `export { diffAgainstSeed, applySeedChanges } from '${SRC}/lib/seedSync'`,
   `export { theoryToParagraphs, paragraphsToTheory } from '${SRC}/lib/theoryImages'`,
   `export { COURSE_SEEDS } from '${SRC}/data/courseSeeds'`,
+  `export { countTasks } from '${SRC}/data/languageCourse'`,
   `export { SEED_CARDS } from '${SRC}/data/courseSeedCards'`,
   `export const SUMMARIES = {`,
   ...Object.entries(MODULES).map(([k, f]) => `  ${k}: () => import('${SRC}/data/${f}'),`),
@@ -114,8 +115,12 @@ for (const key of Object.keys(MODULES)) if (!registered.includes(key)) fail(`с�
 // ── 2. Подписи на карточках ─────────────────────────────────────────────────
 console.log('\nКарточки готовых курсов')
 const FIELDS = ['title', 'level', 'units', 'vocabCount', 'taskCount', 'guidedHours', 'lessonMinutes', 'scopeNote']
+const builtCourses = new Map()
 for (const key of Object.keys(MODULES)) {
-  const real = (await m.SUMMARIES[key]()).COURSE_SUMMARY
+  const authored = (await m.SUMMARIES[key]()).COURSE_SUMMARY
+  const built = await m.COURSE_SEEDS.find(seed => seed.key === key).build(`seed-${key}-1`)
+  builtCourses.set(key, built)
+  const real = { ...authored, taskCount: m.countTasks(built.lessons) }
   const card = m.SEED_CARDS[key]
   if (!card) { fail(`нет карточки SEED_CARDS[${key}]`); continue }
   const drift = FIELDS.filter(f => JSON.stringify(card[f]) !== JSON.stringify(real[f]))
@@ -130,7 +135,7 @@ for (const key of Object.keys(MODULES)) {
 console.log('\nСверка с сидом')
 for (const seed of m.COURSE_SEEDS) {
   const id = `seed-${seed.key}-1`
-  const fresh = await seed.build(id)
+  const fresh = builtCourses.get(seed.key)
 
   // Свежесобранный курс после круга через БД обязан совпадать с сидом.
   const ghosts = await m.diffAgainstSeed(roundTrip({ ...fresh, id }))

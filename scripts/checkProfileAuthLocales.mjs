@@ -15,7 +15,7 @@ const mocks = {
   native: `export const useNativeOverlay=()=>{}`,
   keyboard: `export const useKeyboardState=()=>({inset:0,open:false})`,
   social: `export default function Social(){return null};export function AuthLegalLinks(){return null}`,
-  actions: `export const teacherPasswordSignIn=async()=>{};export const teacherVerifyEmailCode=async()=>{}`,
+  actions: `export const teacherPasswordSignIn=async()=>{};export const verifyEmailCode=async()=>{}`,
   session: `export const clearStudentSession=()=>{};export const getStudentSession=()=>({id:'fixture'})`,
   analytics: `export const trackNow=async()=>{}`,
   feedback: `export const tactile=()=>{}`,
@@ -173,7 +173,7 @@ try {
           if (scene === 'error')
             await p
               .getByRole('button', {
-                name: tr('Попробовать ещё раз'),
+                name: tr('Ещё раз'),
                 exact: true,
               })
               .waitFor()

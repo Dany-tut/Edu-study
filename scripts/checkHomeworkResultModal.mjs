@@ -24,7 +24,8 @@ assert.ok(declaration, "Actual ResultModal declaration exists");
 const actual = declaration.getText(ast);
 const entry = (
   code,
-) => `import React,{useRef,useState}from'react';import{createRoot}from'react-dom/client';import{motion}from'framer-motion';import{Send,CircleAlert}from'./src/components/icons/appIcons';import{PURPLE}from'./src/lib/theme';import{EN}from'./src/lib/i18nEn';
+) => `import React,{useRef,useState,useEffect}from'react';import{createRoot}from'react-dom/client';import{motion}from'framer-motion';import{Send,CircleAlert}from'./src/components/icons/appIcons';import{PURPLE}from'./src/lib/theme';import{EN}from'./src/lib/i18nEn';
+import OpticalText from'./src/components/OpticalText';import{homeworkResultView}from'./src/lib/homeworkResultView';const useConfirmWave=()=>({});const confirmWaveReady=()=>false;const subjectWavePalette=()=>({});
 const useT=()=>key=>window.__lang==='en'?EN[key]??key:key;
 const ConfettiCanvas=({active})=><span hidden data-qa-confetti={String(active)}/>;
 const PartyPopperLottie=()=> <span data-qa-success-icon/>;const HardStarLottie=()=> <span/>;
@@ -38,8 +39,8 @@ for (const [name, code] of [
   [
     "old",
     actual.replace(
-      "const passed = context === 'basic'",
-      "const passed = showHard && context === 'basic'",
+      "const passed = view.state === 'passed'",
+      "const passed = showHard && view.state === 'passed'",
     ),
   ],
 ]) {
@@ -64,6 +65,7 @@ try {
       for (const lang of ["ru", "en"]) {
         const context = await browser.newContext({ viewport }),
           p = await context.newPage();
+        p.on("pageerror", e=>console.error("BROWSER ERROR",e.message));
         await p.setContent(
           `<style>*{box-sizing:border-box}body{margin:0;font-family:Arial;--color-bg-input:${theme === "dark" ? "#202024" : "#fff"};--color-bg-3:${theme === "dark" ? "#303035" : "#f5f5f7"};--color-text:${theme === "dark" ? "#f5f5f7" : "#222"};--color-text-2:${theme === "dark" ? "#ccc" : "#555"};--color-muted:#888;--color-green-accent:#2b7;--color-accent:#96e;--color-amber:#c80}</style><div id="root"></div>`,
         );

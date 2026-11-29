@@ -37,11 +37,13 @@ async function check(label) {
       const row = target.parentElement.getBoundingClientRect()
       const nav = target.previousElementSibling.getBoundingClientRect()
       const pill = target.querySelector('[data-widget-pill]').getBoundingClientRect()
-      return { navRight: nav.right, navCenter: (nav.left + nav.right) / 2, rowCenter: (row.left + row.right) / 2, x: pill.left, right: pill.right, width: innerWidth }
+      return { shifted:target.parentElement.style.getPropertyValue('--topbar-left') !== '',navLeft:nav.left,rowLeft:row.left,navRight: nav.right, navCenter: (nav.left + nav.right) / 2, rowCenter: (row.left + row.right) / 2, x: pill.left, right: pill.right, width: innerWidth }
     })
     assert.ok(Math.abs(box.x - box.navRight - 20) < 2, `${label}: widget left=${box.x}, nav right=${box.navRight}`)
     assert.ok(box.right <= box.width + 1, `${label}: widget outside viewport`)
-    assert.ok(Math.abs(box.navCenter - box.rowCenter) < 2, `${label}: navigation no longer centered`)
+    // Since 5fa9b11fd7 the bar yields left space before truncating the name.
+    if(!box.shifted) assert.ok(Math.abs(box.navCenter - box.rowCenter) < 2, `${label}: navigation no longer centered`)
+    else {assert.ok(box.navCenter <= box.rowCenter+2, `${label}: adaptive bar must shift left`);assert.ok(box.navLeft >= box.rowLeft+31, `${label}: adaptive bar outside left inset`)}
     await page.waitForTimeout(40)
   }
   results.push(label)

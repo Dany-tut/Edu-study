@@ -8,16 +8,16 @@ const out = resolve(process.env.ISKRA_QA_OUTPUT || 'docs/qa/readiness-2026-11-03
 mkdirSync(out, { recursive: true })
 const results = []
 const bundle = await build({
-  stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import Buttons from './src/components/SocialLoginButtons';import{initializeNativeOAuth}from'./src/lib/socialAuth';void initializeNativeOAuth(message=>window.dispatchEvent(new CustomEvent('iskra:auth-error',{detail:message})));createRoot(document.getElementById('root')).render(<Buttons role="teacher"/>);`, resolveDir: process.cwd(), loader: 'tsx' },
-  bundle: true, write: false, format: 'iife', define: { 'process.env.NODE_ENV': '"production"' },
+  stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{AuthFeedbackProvider,AuthFeedbackSlot}from'./src/components/AuthFeedback';import Buttons from './src/components/SocialLoginButtons';import{initializeNativeOAuth}from'./src/lib/socialAuth';void initializeNativeOAuth(message=>window.dispatchEvent(new CustomEvent('iskra:auth-error',{detail:message})));createRoot(document.getElementById('root')).render(<AuthFeedbackProvider><Buttons role="teacher"/><AuthFeedbackSlot idleText="QA"/></AuthFeedbackProvider>);`, resolveDir: process.cwd(), loader: 'tsx' },
+  loader:{'.css':'empty'}, bundle: true, write: false, format: 'iife', define: { 'import.meta.env':'{}','process.env.NODE_ENV': '"production"' },
   plugins: [{ name: 'controlled-native-boundaries', setup(b) {
     b.onResolve({ filter: /^@capacitor\/(app|browser|core)$/ }, a => ({ path: a.path, namespace: 'qa' }))
     b.onResolve({ filter: /^(\.\/supabase|\.\/studentSession|\.\/analytics|\.\.\/lib\/i18n|\.\/Alert)$/ }, a => ({ path: a.path, namespace: 'qa' }))
     b.onLoad({ filter: /.*/, namespace: 'qa' }, ({ path }) => ({ resolveDir: process.cwd(), contents:
-      path === '@capacitor/core' ? `export const Capacitor={isNativePlatform:()=>true,isPluginAvailable:()=>false}; export const registerPlugin=()=>({});` :
+      path === '@capacitor/core' ? `export const Capacitor={getPlatform:()=> 'ios',isNativePlatform:()=>true,isPluginAvailable:()=>false}; export const registerPlugin=()=>({});` :
       path === '@capacitor/app' ? `export const App={addListener:async(name,fn)=>{window.__appListeners[name]=fn;return{remove(){}}},getLaunchUrl:async()=>({})};` :
       path === '@capacitor/browser' ? `export const Browser={open:async()=>{window.__opens++;if(window.__mode==='reject')throw Error('Не удалось открыть страницу входа');if(window.__mode.startsWith('pending'))await new Promise(()=>{});},close:async()=>{},addListener:async(name,fn)=>{window.__browserListeners[name]=fn;return{remove(){}}}};` :
-      path === './supabase' ? `export const supabase={auth:{signInWithOAuth:async()=>({data:{url:'https://provider.example.invalid/authorize'},error:null}),getUser:async()=>({data:{user:null},error:null})}};` :
+      path === './supabase' ? `export const SUPABASE_URL='https://fixture.invalid',SUPABASE_KEY='fixture';export const supabase={auth:{signInWithOAuth:async()=>({data:{url:'https://provider.example.invalid/authorize'},error:null}),getUser:async()=>({data:{user:null},error:null})}};` :
       path === './studentSession' ? `export const clearStudentSession=()=>{};export const setStudentSession=()=>{};` :
       path === './analytics' ? `export const trackNow=async()=>{};export const trackEvent=()=>{};` :
       path === '../lib/i18n' ? `export const useT=()=>value=>value;` :
@@ -31,7 +31,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
     // A local origin enables storage. All network requests receive an empty fixture.
     await context.route('**/*', r => r.fulfill({ contentType: 'text/html', body: '<html lang="ru"><body><div id="root"></div></body></html>' }))
-    const page = await context.newPage()
+    const page = await context.newPage();page.on('pageerror',e=>console.error('BROWSER ERROR',e.message));page.setDefaultTimeout(5000)
     await page.goto('http://127.0.0.1:5291/qa-interruption')
     await page.clock.install()
     await page.evaluate(mode => { window.__mode = mode; window.__opens = 0; window.__appListeners = {}; window.__browserListeners = {} }, mode)
@@ -50,12 +50,12 @@ try {
     // and React's MessageChannel work before inspecting the resulting screen.
     await page.evaluate(async () => { for (let i = 0; i < 20; i++) await Promise.resolve() })
     await page.waitForTimeout(50)
-    const offeredCancel = await page.getByRole('button', { name: 'Отменить вход', exact: true }).count() > 0
-    if (mode === 'pending' && offeredCancel) await page.getByRole('button', { name: 'Отменить вход', exact: true }).click()
+    const offeredCancel = await page.getByRole('button', { name: 'Отмена', exact: true }).count() > 0
+    if (mode === 'pending' && offeredCancel) await page.getByRole('button', { name: 'Отмена', exact: true }).click()
     const state = await page.getByRole('button').evaluateAll(xs => xs.map(b => ({ text: b.innerText, disabled: b.disabled })))
     const googleEnabled = state.some(b => b.text.includes('Google') && !b.disabled)
     const appleEnabled = state.some(b => b.text.includes('Apple') && !b.disabled)
-    const canCancel = await page.getByRole('button', { name: /Отменить|Закрыть|Другой способ/ }).count() > 0
+    const canCancel = await page.getByRole('button', { name: /Отмена|Отменить|Закрыть|Другой способ/ }).count() > 0
     const pendingRole = await page.evaluate(() => localStorage.getItem('iskra:oauth-role'))
     const errorText = await page.getByRole('alert').allTextContents()
     const safeMessage = !errorText.some(text => /access_denied|server_error|invalid_grant/.test(text))

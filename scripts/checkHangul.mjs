@@ -143,8 +143,18 @@ const course = buildKoreanHangulCourse('check')
 rmSync(dir, { recursive: true, force: true })
 
 console.log('\nКурс «Корейский с нуля: хангыль»')
-const lessons = course.lessons
-console.log('Уроков:', lessons.length)
+// The generator splits authored units into short portions. Validate all tasks
+// against their authored unit, retaining introduction and listening coverage checks.
+const portions = course.lessons
+for (const part of portions) {
+  if (!HANGUL_LESSONS.some(unit => part.id === unit.id || new RegExp(`^${unit.id}-p\\d+$`).test(part.id))) fail(`неизвестный урок хангыля: ${part.id}`)
+}
+const lessons = HANGUL_LESSONS.map(unit => {
+  const parts = portions.filter(part => part.id === unit.id || new RegExp(`^${unit.id}-p\\d+$`).test(part.id))
+  if (!parts.length) fail(`нет раздела ${unit.id}`)
+  return { id: unit.id, hwTasks: parts.flatMap(part => part.hwTasks ?? []) }
+})
+console.log('Порций:', portions.length, '| авторских разделов:', lessons.length)
 
 const introducedSoFar = new Set()
 let mp = 0
@@ -152,7 +162,8 @@ lessons.forEach((lesson, li) => {
   const tasks = lesson.hwTasks ?? []
   const cards = tasks.filter(t => t.type === 'flashcard')
   const introduced = new Set(cards.map(t => t.front))
-  const lessonChamo = HANGUL_LESSONS[li].chamo
+  const authored = HANGUL_LESSONS.find(unit => unit.id === lesson.id)
+  const lessonChamo = authored?.chamo ?? []
   lessonChamo.forEach(c => introducedSoFar.add(c))
 
   // 1. Буква урока обязана быть карточкой знакомства — иначе первый вопрос о

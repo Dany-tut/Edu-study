@@ -20,6 +20,7 @@ for (const [width,height] of [[1280,820],[390,844],[320,568],[768,1024],[1280,60
   console.log('Checking',width,height,theme)
   const context = await browser.newContext({ viewport: { width,height }, reducedMotion: width === 768 ? 'reduce' : 'no-preference' })
   const page = await context.newPage()
+  const pendingRequests=new Set();page.on('request',r=>pendingRequests.add(r.url()));page.on('requestfinished',r=>pendingRequests.delete(r.url()));page.on('requestfailed',r=>pendingRequests.delete(r.url()))
   page.setDefaultTimeout(10000)
   page.setDefaultNavigationTimeout(30000)
   if (process.env.ISKRA_CALENDAR_MUTANT) await page.route('**/src/components/teacher/schedule/TeacherSchedule.tsx*', async r => {
@@ -42,7 +43,7 @@ for (const [width,height] of [[1280,820],[390,844],[320,568],[768,1024],[1280,60
   })
   await page.clock.setFixedTime(new Date('2026-11-03T08:00:00Z'))
   await page.route('**/rest/v1/**', r => r.fulfill({ json: [] }))
-  await page.goto(`http://127.0.0.1:${process.env.ISKRA_QA_PORT || 5178}/qa/calendar/`,{waitUntil:'domcontentloaded'})
+  await page.goto(`http://127.0.0.1:${process.env.ISKRA_QA_PORT || 5178}/qa/calendar/`,{waitUntil:'domcontentloaded'}).catch(e=>{console.error('Pending calendar requests', [...pendingRequests]);throw e})
   await page.getByRole('button',{name:'вт 3 ноября',exact:true}).waitFor()
   if (theme === 'dark') await page.getByRole('button',{name:'Сменить тему'}).click()
   if (process.env.ISKRA_CALENDAR_TRANSIENT_MUTANT) await page.evaluate(async () => {

@@ -1,3 +1,4 @@
+// Run: npm run check:stand-homework
 import assert from 'node:assert/strict'
 import { journalDemo } from '../src/data/courseJournalDemo.ts'
 import { homeworkEntries, reviewQueue, applyStandReview, nativeHomeworkReviewId } from '../src/components/teacher/journalStand/homeworkStand.ts'

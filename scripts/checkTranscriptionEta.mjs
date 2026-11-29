@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {TranscriptionEta} from '../src/lib/transcriptionEta'
+import {TranscriptionEta} from '../src/lib/transcriptionEta.ts'
 const e=new TranscriptionEta(), p=n=>({current:n,total:1000,unit:'frames'})
 e.observe('A',p(0),0);e.observe('A',p(5),1000);assert.equal(e.remaining(p(5),1000),undefined)
 e.observe('A',p(100),10000);assert.equal(e.remaining(p(100),10000),90)

@@ -1,3 +1,4 @@
+import ts from 'typescript'
 // Сторож английского интерфейса: у каждой строки, обёрнутой в t(), есть перевод.
 //
 // ЗАЧЕМ. Словарь в src/lib/i18n.ts устроен так, что ключ — это сама русская
@@ -48,41 +49,58 @@ const DATA = new Set([
 
 const CYR = /[А-Яа-яЁё]/
 
-// Ключи словаря: строка в одинарных ИЛИ двойных кавычках перед двоеточием,
-// с начала строки файла — так вложенные объекты и комментарии не мешают.
+// Parse literal values so escaped Unicode and quotes match their runtime keys.
 const src = readFileSync(DICT, 'utf8')
 const dict = new Set()
 const dups = []
-for (const m of src.matchAll(/^\s*(['"])((?:[^'"\\]|\\.)*?)\1\s*:/gm)) {
-  const key = m[2]
-  if (dict.has(key)) dups.push(key)
-  dict.add(key)
+const parse = (file, text) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+const visitDictionary = node => {
+  if (ts.isPropertyAssignment(node) && ts.isStringLiteralLike(node.name)) {
+    const key = node.name.text
+    if (dict.has(key)) dups.push(key)
+    dict.add(key)
+  }
+  ts.forEachChild(node, visitDictionary)
 }
+visitDictionary(parse(DICT, src))
 
 const files = execSync("find src -name '*.ts' -o -name '*.tsx'", { encoding: 'utf8' })
   .trim().split('\n')
   .filter(f => f && f !== DICT && !f.startsWith('src/data/') && !DATA.has(f))
 
 // Строковый литерал, перед которым может стоять t( или tr(.
-const LIT = /\b(t|tr)\(\s*(['"`])((?:[^'"`\\\n]|\\.)*?)\2|(['"`])((?:[^'"`\\\n]|\\.)*?)\4/g
 
 const holes = new Map()   // строка под t() без перевода → где впервые встретилась
 const bare = new Map()    // голая строка, которой нет и в словаре
 let wrapped = 0
 
 for (const file of files) {
-  const text = readFileSync(file, 'utf8')
-  for (const m of text.matchAll(LIT)) {
-    const inT = m[1] !== undefined
-    const value = inT ? m[3] : m[5]
-    if (!CYR.test(value)) continue
-    if (inT) {
-      wrapped++
-      if (!dict.has(value) && !holes.has(value)) holes.set(value, file)
-    } else if (!dict.has(value) && !bare.has(value)) {
-      bare.set(value, file)
+  const tree = parse(file, readFileSync(file, 'utf8'))
+  const wrappedNodes = new Set()
+  const findCalls = node => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && /^(t|tr)$/.test(node.expression.text)) {
+      const arg = node.arguments[0]
+      // Dynamic templates are runtime values, not literal dictionary keys.
+      if (arg && ts.isStringLiteralLike(arg)) {
+        wrappedNodes.add(arg)
+        if (CYR.test(arg.text)) {
+          wrapped++
+          if (!dict.has(arg.text) && !holes.has(arg.text)) holes.set(arg.text, file)
+        }
+      }
     }
+    ts.forEachChild(node, findCalls)
   }
+  findCalls(tree)
+  const findBare = node => {
+    if (ts.isStringLiteralLike(node) && !wrappedNodes.has(node) && CYR.test(node.text) && !dict.has(node.text) && !bare.has(node.text)) bare.set(node.text, file)
+    ts.forEachChild(node, findBare)
+  }
+  findBare(tree)
+}
+if (process.argv.includes('--json')) {
+  console.log(JSON.stringify({ missing: [...holes], duplicates: dups }))
+  process.exit(holes.size || dups.length ? 1 : 0)
 }
 
 const byFile = new Map()

@@ -634,7 +634,8 @@ function TranscriptionActionState(props: ActionProps) {
     generate: () => { void openMode(mode) }, saving,
   }
   const status: TranscriptionStatus = {
-    state: running ? 'running' : draft || chapterDirty || variants.slides?.length || variants.text.length ? 'ready' : 'idle', job: job ?? undefined,
+    // A failed hidden Review still needs an error card when no saved result exists.
+    state: running || (!!job?.error && !draft) ? 'running' : draft || chapterDirty || variants.slides?.length || variants.text.length ? 'ready' : 'idle', job: job ?? undefined,
     start: open, show: () => { if (view === 'entry') open(); else setSheetOpen(true) },
   }
   if (!draft && !chapterDirty && !variants.slides && !variants.text.length) return <>{props.children(<button type="button" className="transcription-rail-action" onClick={open}>
