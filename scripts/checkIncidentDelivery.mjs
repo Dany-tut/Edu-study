@@ -10,7 +10,15 @@ globalThis.history={pushState(){},replaceState(){}}
 globalThis.setInterval=()=>0
 let fail=true,user=null,authCallback
 const batches=[]
-globalThis.__delivery={supabase:{from:()=>({insert:async rows=>{batches.push(rows);return {error:fail?{message:'offline'}:null}}}),auth:{onAuthStateChange:cb=>{authCallback=cb}}},SUPABASE_URL:'https://db.invalid',SUPABASE_KEY:'public',getStudentSession:()=>null,getSessionUser:async()=>user}
+globalThis.fetch=async (url,init)=>{
+  assert.equal(url,'https://db.invalid/rest/v1/analytics_events')
+  assert.equal(init.headers.Authorization,'Bearer public','Diagnostic delivery must not require an Auth session')
+  assert.equal(init.headers.Prefer,'return=minimal')
+  assert.ok(init.signal instanceof AbortSignal,'Normal delivery has a bounded deadline')
+  batches.push(JSON.parse(init.body))
+  return new Response(null,{status:fail?503:201})
+}
+globalThis.__delivery={supabase:{from:()=>{throw Error('Auth transport must not be used for diagnostics')},auth:{onAuthStateChange:cb=>{authCallback=cb}}},SUPABASE_URL:'https://db.invalid',SUPABASE_KEY:'public',getStudentSession:()=>null,getSessionUser:async()=>user}
 const mocks={'./supabase':['supabase','SUPABASE_URL','SUPABASE_KEY'],'./studentSession':['getStudentSession'],'./owner':['getSessionUser']}
 const out=await build({entryPoints:['src/lib/analytics.ts'],bundle:true,platform:'node',format:'esm',write:false,define:{'import.meta.env.DEV':'false',__APP_VERSION__:'"qa"'},plugins:[{name:'mocks',setup(b){b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'mock'}:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path].map(n=>`export const ${n}=globalThis.__delivery.${n};`).join('\n')}))}}]})
 writeFileSync('node_modules/.cache/incidentDelivery.mjs',out.outputFiles[0].text)
@@ -52,4 +60,14 @@ second.trackEvent('action')
 user={id:'user-two',app_metadata:{role:'teacher'}};await authCallback();await Promise.resolve();
 await second.trackNow('marker')
 assert.equal(batches.flat().filter(e=>e.event==='action').at(-1).user_id,'user-one','buffered event keeps actor at occurrence, not flush')
+globalThis.__delivery.getSessionUser=()=>new Promise(()=>{})
+const locked=await import('../node_modules/.cache/incidentDelivery.mjs?auth-locked')
+locked.initAnalytics()
+await Promise.race([
+  locked.trackNow('ui_loading_stalled',{duration_ms:16000}),
+  new Promise((_,reject)=>setTimeout(()=>reject(Error('Diagnostic delivery blocked by Auth')),200)),
+])
+assert.ok(batches.flat().some(e=>e.event==='ui_loading_stalled' && e.meta.duration_ms===16000))
+assert.deepEqual(JSON.parse(storage.get(key)),[],'Stall signal is acknowledged even while session lookup never resolves')
+console.log('Diagnostic delivery bypasses a permanently blocked Auth session')
 console.log('Incident delivery: offline persistence, redaction, reload replay, acknowledgment and actor snapshot passed')

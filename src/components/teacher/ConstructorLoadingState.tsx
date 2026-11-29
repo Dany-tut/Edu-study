@@ -22,7 +22,7 @@ export default function ConstructorLoadingState({ standalone: standaloneProp = f
   // на телефоне и айпаде в портрете у кабинета своя оболочка.
   const standalone = standaloneProp && typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
   return (
-    <div role="status" aria-label="Загрузка конструктора" style={{
+    <div role="status" data-diagnostic-loading="true" aria-label="Загрузка конструктора" style={{
       flex: 1, minHeight: 0, boxSizing: 'border-box', overflow: 'hidden',
       // Тот же резерв полосы прокрутки, что у списка: ширина колонок совпадает.
       scrollbarGutter: 'stable',

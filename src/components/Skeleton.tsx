@@ -28,6 +28,7 @@ function SkeletonBase({ w = '100%', h = 14, radius, circle, style, className }: 
   return (
     <span
       aria-hidden
+      data-diagnostic-loading="true"
       className={`skeleton${className ? ` ${className}` : ''}`}
       style={{
         display: 'block',

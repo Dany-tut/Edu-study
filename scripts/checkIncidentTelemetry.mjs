@@ -28,6 +28,38 @@ doc.querySelectorAll=()=>[{tagName:'DIV',className:'course-track-loading',getAtt
 for(let i=0;i<61;i++){clock+=1000;tick()}
 assert.equal(events.at(-1).event,'ui_loading_stalled')
 assert.equal(events.at(-1).loader,'div · Загрузка… · course-track-loading','stalled loader is named')
+// Render the actual loading components: a synthetic loader alone would miss a
+// missing diagnostic marker on the skeletons users see during this incident.
+const rendered = await build({ stdin: { contents: `
+  import { createElement } from 'react';
+  import { renderToStaticMarkup } from 'react-dom/server';
+  import Skeleton from './src/components/Skeleton';
+  import ConstructorLoadingState from './src/components/teacher/ConstructorLoadingState';
+  export const loading = [Skeleton, Skeleton.Text, Skeleton.List, Skeleton.Cards, ConstructorLoadingState]
+    .map(component => renderToStaticMarkup(createElement(component)));
+`, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, packages: 'external', jsx: 'automatic', platform: 'node', format: 'esm', write: false })
+writeFileSync('node_modules/.cache/diagnosticLoadingComponents.mjs', rendered.outputFiles[0].text)
+const { loading } = await import('../node_modules/.cache/diagnosticLoadingComponents.mjs')
+for (const markup of loading) {
+  assert.ok(markup.includes('data-diagnostic-loading="true"'), 'Real loading UI must expose its diagnostic marker')
+  // A fresh route containing this marker must report a stalled load even though
+  // skeleton spans are aria-hidden and the constructor uses role=status.
+  location.hash += '/next'
+  doc.querySelectorAll = selector => {
+    assert.ok(selector.includes('[data-diagnostic-loading="true"]'))
+    return [{ tagName: 'SPAN', getBoundingClientRect: () => ({ width: 100, height: 14 }) }]
+  }
+  clock += 61000; tick()
+  const before = events.filter(e => e.event === 'ui_loading_stalled').length
+  for (let i = 0; i < 16; i++) { clock += 1000; tick() }
+  assert.equal(events.filter(e => e.event === 'ui_loading_stalled').length, before + 1)
+  doc.querySelectorAll = () => []
+  clock += 1000; tick()
+  const settled = events.length
+  for (let i = 0; i < 20; i++) { clock += 1000; tick() }
+  assert.equal(events.length, settled, 'Completed loading must not keep reporting')
+}
+console.log('Real Skeleton/constructor loading markers reach the 15-second watchdog and stop after completion')
 for(let i=0;i<40;i++)m.rememberDiagnosticEvent('page_view','#/teacher',{password:'SECRET',text:'PRIVATE'})
 const context=m.incidentContext()
 assert.equal(context.breadcrumbs.length,30)

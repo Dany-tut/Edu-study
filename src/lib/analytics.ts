@@ -164,8 +164,20 @@ async function performFlush(final: boolean) {
   }))
   if (final) { flushFinal(rows); return }
   try {
-    const { error } = await supabase.from('analytics_events').insert(rows)
-    if (error) buffer = [...batch, ...buffer].slice(-500)
+    // Diagnostics must survive the very Auth lock/session stall they report.
+    // Same anonymous insert contract as flushFinal; never wait for getSession.
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/analytics_events`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(rows),
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!response.ok) buffer = [...batch, ...buffer].slice(-500)
     else {
       for (const e of batch) if (typeof e.meta.incident_id === 'string') incidentOutbox.delete(e.meta.incident_id)
       persistIncidents()
