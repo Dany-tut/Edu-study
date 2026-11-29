@@ -60,9 +60,14 @@ let dwellStart = 0
 // `process is not defined` из .vite/deps заняли 130 строк из 185 на вкладке
 // «Проблемы». Дев-события не пишем вовсе; когда телеметрию нужно проверить
 // локально — `localStorage.analytics_force = '1'` и перезагрузка.
-const TELEMETRY_ON: boolean = !import.meta.env.DEV || (() => {
+// Поисковые роботы рендерят сайт без живого человека: Googlebot (WRS) запрещает
+// сервис-воркер («Rejected» из registerSW.js) и душит таймеры, отсюда «сбои» и
+// «зависания» гостя на Android в инцидентах 28–29.11.2026. Роботов не пишем.
+const IS_CRAWLER: boolean = typeof navigator !== 'undefined'
+  && /Googlebot|bingbot|YandexBot|YandexRenderResources|Google-InspectionTool|AdsBot|Applebot|crawler|spider/i.test(navigator.userAgent)
+const TELEMETRY_ON: boolean = !IS_CRAWLER && (!import.meta.env.DEV || (() => {
   try { return localStorage.getItem('analytics_force') === '1' } catch { return false }
-})()
+})())
 
 function uuid(): string {
   try { return crypto.randomUUID() } catch { /**/ }
