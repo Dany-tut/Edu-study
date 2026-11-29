@@ -6,7 +6,7 @@
 .bim-groups button[aria-pressed=true] { color:var(--color-purple-text); background:var(--color-purple-soft); }
 .bim-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-content:start; gap:12px; padding:3px; }
 .bim-card { min-width:0; position:relative; display:flex; flex-direction:column; gap:10px; padding:10px; border:1px solid var(--color-border-medium); border-radius:15px; background:var(--color-bg-card); }
-.bim-card-preview { height:124px; padding:10px; box-sizing:border-box; border-radius:5px; background:var(--color-bg-2); pointer-events:none; min-width:0; }
+.bim-card-preview { height:124px; padding:10px; box-sizing:border-box; border-radius:5px; border:1px solid var(--color-border-strong); background:var(--color-bg); pointer-events:none; min-width:0; }
 .bim-option { display:block; width:100%; padding:0 2px 2px; text-align:left; border:0; background:transparent; color:var(--color-text); cursor:pointer; font:inherit; }
 .bim-option::after { content:''; position:absolute; inset:0; border-radius:14px; }
 .bim-option:focus-visible { outline:none; }
