@@ -13,11 +13,15 @@ Object.defineProperty(globalThis, 'performance', {value:{now:()=>clock},configur
 globalThis.setInterval = fn => {tick=fn}
 const events=[]
 m.installRuntimeDiagnostics((event,meta) => events.push({event,...meta}))
+window.dispatchEvent(new Event('pointerdown'))
 clock+=5000;tick();assert.equal(events[0].event,'ui_freeze')
 assert.equal(events[0].duration_ms,4000)
 doc.visibilityState='hidden';doc.dispatchEvent(new Event('visibilitychange'));clock+=20000;tick()
 doc.visibilityState='visible';clock+=1000;tick()
 assert.equal(events.length,1,'background resume must not be reported as a freeze')
+for(let i=0;i<31;i++){clock+=1000;tick()}
+clock+=5000;tick()
+assert.equal(events.length,1,'a timer gap in an idle tab (no input for 30 s) must not be reported as a freeze')
 doc.querySelectorAll=()=>[{getBoundingClientRect:()=>({width:100,height:20})}]
 for(let i=0;i<17;i++){clock+=1000;tick()}
 assert.ok(events.some(e=>e.event==='ui_loading_stalled'))
@@ -73,4 +77,4 @@ assert.match(client.client_local_time,/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
 assert.equal(typeof client.client_utc_offset_min,'number')
 assert.equal(JSON.stringify(client).includes('latitude'),false)
 assert.equal(JSON.stringify(client).includes('longitude'),false)
-console.log('Incident telemetry: visible freeze, background suspension, stuck loading, throttling, breadcrumb bounds/privacy passed')
+console.log('Incident telemetry: visible freeze, background suspension, stuck loading, throttling, breadcrumb bounds/privacy passed, idle-tab gap ignored')

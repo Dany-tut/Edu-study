@@ -67,11 +67,20 @@ export function installRuntimeDiagnostics(report: (event: string, meta: Record<s
   let lastLoadingReport = -Infinity
   let lastBlankReport = -Infinity
   let lastPath = location.hash
+  // Пауза таймера в простаивающей вкладке — не зависание: браузер (Edge
+  // «эффективность», macOS App Nap) душит таймеры окна без ввода, даже когда
+  // оно «visible». 28.11.2026 так набралось 8 «зависаний» админа в Конструкторе
+  // за вечер — вкладка стояла, в крошках только фоновый опрос. Зависание
+  // засчитываем, только если человек трогал страницу в последние 30 с.
+  let lastInput = -Infinity
+  const touched = () => { lastInput = performance.now() }
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const)
+    window.addEventListener(type, touched, { capture: true, passive: true })
   document.addEventListener('visibilitychange', () => { previous = performance.now(); wasVisible = false; loadingSince = 0; blankSince = 0 })
   setInterval(() => {
     const now = performance.now()
     const visible = document.visibilityState === 'visible'
-    if (visible && wasVisible && now - previous > 3000 && now - previous < 60000)
+    if (visible && wasVisible && now - previous > 3000 && now - previous < 60000 && previous - lastInput < 30000)
       report('ui_freeze', { duration_ms: Math.round(now - previous - 1000), detection: 'event_loop_gap' })
     previous = now; wasVisible = visible
     if (!visible) return
