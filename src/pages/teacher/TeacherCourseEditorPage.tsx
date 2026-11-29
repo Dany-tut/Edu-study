@@ -18,6 +18,7 @@ import { saveLessonChapters } from '../../lib/saveLessonChapters'
 import { makeExamTaskDraft, needsExamCondition } from '../../lib/examTaskDraft'
 import { importBankTask } from '../../lib/bankTaskImport'
 import './lessonRow.css'
+import { writingFocusLayout } from '../../components/teacher/konspektRich/writingFocusLayout'
 import { LessonRecordingCloud, ModuleRecordingsButton } from '../../components/teacher/ModuleRecordings'
 import { useCourseRecordings, useLessonDriveCopy, type RecordingItem } from '../../lib/recordingImports'
 import { isModelRef, modelRefLabel } from '../../lib/models3d/registry'
@@ -433,7 +434,7 @@ function NumberStartField({ value, onChange }: { value: number; onChange: (v: nu
 function GlassCard({ children, style, ...dragHandlers }: {
   children: React.ReactNode
   style?: React.CSSProperties
-} & Pick<React.HTMLAttributes<HTMLDivElement>, 'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop'>) {
+} & Pick<React.HTMLAttributes<HTMLDivElement>, 'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'className'>) {
   return (
     <div {...dragHandlers} style={{
       background: 'rgba(var(--glass-rgb), 0.88)',
@@ -2594,10 +2595,12 @@ function TheoryFigure({
  * пустая строка нового абзаца исчезала бы прямо под руками.
  */
 function TheoryEditor({
-  lesson, onUpdate, subject,
+  lesson, onUpdate, subject, writingFocus = false, onWritingFocusChange,
 }: {
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
+  writingFocus?: boolean
+  onWritingFocusChange?: (focus: boolean) => void
   /** Предмет курса — с него открывается выбор 3D-модели. */
   subject?: string
 }) {
@@ -2739,10 +2742,10 @@ function TheoryEditor({
 
   const placeholder = t('Объяснение темы, правила, таблицы, разбор ошибок. Пустая строка — новый абзац. Это ученик читает на вкладке «Конспект».')
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div className="ce-theory-editor" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {/* Подпись поля и переключатель вида — одной строкой, как у других
           полей урока (Label) и переключателей конструктора (Segmented). */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: -2, position: 'relative' }}>
+      <div className="ce-theory-label" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: -2, position: 'relative' }}>
         <div style={{ flex: 1 }}><Label>{t('Конспект')}</Label></div>
         <FigureBtn onClick={() => setMoreOpen(v => !v)} title={t('Ещё')}><MoreHorizontal size={14} /></FigureBtn>
         {moreOpen && (
@@ -2760,7 +2763,7 @@ function TheoryEditor({
 
       {mode === 'rich' ? (
         <Suspense fallback={<div style={{ ...inputSt, minHeight: 140 }} />}>
-          <KonspektRichEditor
+          <KonspektRichEditor writingFocus={writingFocus} onWritingFocusChange={onWritingFocusChange}
             theory={theory}
             placeholder={placeholder}
             onTheory={next => pushTheory(next)}
@@ -2905,12 +2908,14 @@ function RecapInLesson({ lesson, onUpdate }: { lesson: CELesson; onUpdate: (upda
   </section>
 }
 
-function CenterLesson({
-  lesson, onUpdate, subject, heldFiles, onClearHeldFiles,
+export function CenterLesson({
+  lesson, onUpdate, subject, heldFiles, onClearHeldFiles, writingFocus = false, onWritingFocusChange,
 }: {
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
   subject?: string
+  writingFocus?: boolean
+  onWritingFocusChange?: (focus: boolean) => void
   /** Файлы, которые убраны только здесь: у учеников они ещё есть (lib/lessonHeldFiles). */
   heldFiles?: LessonFiles | null
   /** «Убрать у учеников» — очистить файлы урока и на сервере. */
@@ -2979,8 +2984,8 @@ function CenterLesson({
   }, [])
 
   return (
-    <OverlayScrollArea style={{ flex: 1 }} padding={isDesktop ? '28px 16px' : '28px 36px'}>
-      <div style={{ maxWidth: isDesktop ? undefined : PAGE_WIDTH.form, margin: isDesktop ? undefined : '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <OverlayScrollArea style={{ flex: 1 }} padding={writingFocus ? '0' : isDesktop ? '28px 16px' : '28px 36px'} scrollStyle={writingFocus ? { height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'hidden' } : undefined}>
+      <div className="ce-lesson-fields" style={{ maxWidth: isDesktop ? undefined : PAGE_WIDTH.form, margin: isDesktop ? undefined : '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
           <Label>{t('Название урока')}</Label>
           <ContentInput
@@ -3167,8 +3172,8 @@ function CenterLesson({
           />
         </div>
 
-        <div>
-          <TheoryEditor lesson={lesson} onUpdate={onUpdate} subject={subject} />
+        <div className="ce-theory-host">
+          <TheoryEditor lesson={lesson} onUpdate={onUpdate} subject={subject} writingFocus={writingFocus} onWritingFocusChange={onWritingFocusChange} />
         </div>
         <RecapInLesson lesson={lesson} onUpdate={onUpdate} />
       </div>
@@ -6786,6 +6791,8 @@ export default function TeacherCourseEditorPage() {
     savedPos?.lessonId ?? null
   )
   const [lessonMode, setLessonMode] = useState<LessonMode>(savedPos?.mode ?? 'lesson')
+  const [focusLessonId, setFocusLessonId] = useState<string | null>(null)
+  useEffect(() => { setFocusLessonId(null) }, [selectedLessonId, lessonMode])
   // Вкладка «Запись» в открытом виде делится на «Оригинал | Предпросмотр».
   const [recordingView, setRecordingView] = useState<'original' | 'preview'>('original')
   const [recordingLinesSlot, setRecordingLinesSlot] = useState<HTMLDivElement | null>(null)
@@ -8506,6 +8513,7 @@ export default function TeacherCourseEditorPage() {
   // уезжала вся вёрстка вместе с центром, а центр, наоборот, не скроллился
   // совсем: он растягивал страницу, и его собственному скроллеру было нечего
   // прокручивать.
+  const writingFocus = PLATFORM === 'pc' && !!selectedLesson && selectedLesson.kind !== 'test' && lessonMode === 'lesson' && focusLessonId === selectedLesson.id
   // Keep Back usable while the network is slow. No editable fields or save
   // controls may see the shelf snapshot: it lacks audience and lesson metadata.
   if (course.metadataPending || (recoveredDraft && course.heavyPending)) return (
@@ -8523,12 +8531,17 @@ export default function TeacherCourseEditorPage() {
   )
 
   return (
-    <div
-      style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', marginTop: -100, paddingTop: 100 }}
+    <div className={`ce-course-editor${writingFocus ? ' ce-writing-focus' : ''}`}
+      style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', marginTop: -100, paddingTop: 100, ...writingFocusLayout(writingFocus, PLATFORM) }}
     >
+      {writingFocus && <div className="ce-focus-header"><span style={textFadeLines(2)}>{selectedLesson?.title || t('Конспект')}</span><SaveStatusLine
+        saving={saving || autosaving > 0} lastSavedAt={lastSavedAt} failed={saveFailures > 0}
+        pendingChanges={unsaved.current || (!chapterProjection.current.has(course) && autosaveEditRevision.current !== editRevision)}
+        persisted={!!course.dbCourseId && !recoveredDraft} requireCurrentAck
+        savedExcept={anyHeld ? (heldParts.size ? t('кроме убранного') : t('кроме файлов')) : undefined} /></div>}
       {/* ── Шапка. Всегда на месте: страница не скроллится, прятать её в
              «доке» больше нечем и незачем — «Назад» и «Опубликовать» под рукой. ── */}
-      <motion.div
+      <motion.div className="ce-course-header"
         ref={headRef}
         // Та же строка 40 px на той же высоте, что вкладки Конструктора.
         // Верхний padding и высота по тексту кнопок сдвигали её при входе в курс.
@@ -8783,7 +8796,7 @@ export default function TeacherCourseEditorPage() {
 
       {/* ── 3-column body — ровно по высоте окна (flex:1 + minHeight:0), чтобы
              колонки не могли вытянуть страницу и остались независимыми ── */}
-      <div style={{ display: 'flex', gap: 14, padding: '4px 20px 24px', flex: 1, minHeight: 0 }}>
+      <div className="ce-course-body" style={{ display: 'flex', gap: 14, padding: '4px 20px 24px', flex: 1, minHeight: 0 }}>
 
         {/* LEFT rail — одна колонка постоянной ширины RAIL_BOX, внутри которой
             меняется карточка: мета курса, панели урока или панель теста.
@@ -8796,7 +8809,7 @@ export default function TeacherCourseEditorPage() {
             исчезает сразу, новая проявляется через initial→animate. Анимация
             входа не требует от AnimatePresence никакого учёта выходов, поэтому
             зависнуть тут больше нечему. */}
-        <motion.div
+        <motion.div className="ce-course-left"
           key={railVariant}
           // Проявление — только при смене карточки рельсы, не на входе в курс:
           // иначе левая колонка мигала вместе с открытием страницы.
@@ -8917,7 +8930,7 @@ export default function TeacherCourseEditorPage() {
                 ) : (
                 <>
                 {/* Lesson header: back + tabs */}
-                <div style={{ padding: '10px 16px 12px', borderBottom: '1px solid var(--color-border-soft)', flexShrink: 0 }}>
+                <div className="ce-lesson-header" style={{ padding: '10px 16px 12px', borderBottom: '1px solid var(--color-border-soft)', flexShrink: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                     <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text)', overflow: 'hidden', ...textFadeStyle, whiteSpace: 'nowrap', flex: 1 }}>
                       {tc(selectedLesson.title) || t('Урок без названия')}
@@ -9054,6 +9067,7 @@ export default function TeacherCourseEditorPage() {
                     )}
                     {lessonMode === 'lesson' && (
                       <CenterLesson key={selectedLesson.id} lesson={selectedLesson} onUpdate={updateLesson} subject={course.subject}
+                        writingFocus={writingFocus} onWritingFocusChange={on => setFocusLessonId(on ? selectedLesson.id : null)}
                         heldFiles={heldFilesFor(selectedLesson)} onClearHeldFiles={() => clearHeldFiles(selectedLesson)} />
                     )}
                     {lessonMode === 'homework' && (
@@ -9077,7 +9091,7 @@ export default function TeacherCourseEditorPage() {
 
         {/* RIGHT: always lesson list — во всю высоту тела, как рельса слева:
             низ всех колонок на одной линии, а не там, где кончился список. */}
-        <GlassCard style={{ width: 288, flexShrink: 0, maxHeight: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <GlassCard className="ce-course-right" style={{ width: 288, flexShrink: 0, maxHeight: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <RightPanelLessons
             key={course.id}
             course={course} setCourse={setCourse}

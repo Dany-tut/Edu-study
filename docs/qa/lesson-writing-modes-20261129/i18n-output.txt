@@ -1,0 +1,207 @@
+{
+  "baseline": 333,
+  "current": 333,
+  "newMissing": [],
+  "existingChangedFiles": [
+    [
+      "Копируем в хранилище Искры… Пока копия не готова, ученик смотрит запись на Диске. Доступ на Диске: ",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Готово: запись в хранилище Искры, просмотр засчитывается. Обновите страницу, чтобы открыть её в своём плеере.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Не удалось перенести запись с Диска",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Поставьте доступ ",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      " и сохраните ссылку ещё раз.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Видео с Google Диска играет в плеере Google, без ускорения и таймкодов. Для своего плеера загрузите файл записи кнопкой «Файл». Если вместо записи — «Нет доступа», поставьте на Диске доступ ",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Или перетащите файл записи сюда",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Глав пока нет",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Появятся после разбора записи. Или ставьте их сами кнопкой «Таймкод».",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Появится, когда добавите запись",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Нужна запись урока",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Показать исходник (разметка)",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Вернуться к виду ученика",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Не удалось загрузить версию курса из базы. Черновик сохранён. Повторите сравнение.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Другие уроки изменились после создания старого черновика. Скопируйте свои правки, затем откройте версию из базы. Черновик сохранён на устройстве.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Не удалось проверить версию курса перед публикацией. Черновик сохранён.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Не удалось проверить публикацию. Черновик сохранён.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Сервер не подтвердил публикацию. Черновик сохранён.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Не удалось проверить все уроки восстановленного черновика. Правки сохранены на устройстве. Откройте курс заново.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Не удалось безопасно сохранить изменение содержимого. Черновик сохранён на устройстве.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Сервер не подтвердил полный состав курса. Черновик сохранён на устройстве; откройте курс заново для проверки.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Версия курса изменилась. Черновик сохранён; проверьте изменения перед повторным сохранением.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Не удалось проверить состав курса. Черновик сохранён.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Не удалось проверить исходные данные курса. Черновик сохранён.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Сервер не подтвердил полный состав курса. Черновик сохранён; откройте курс заново для проверки.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Изменение состава содержимого требует отдельной проверки. Черновик сохранён на устройстве; данные на сервере не изменены.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Дождитесь сохранения исходного курса. Если показан конфликт, сначала выберите нужную версию.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Дождитесь сохранения видимости модулей и уроков исходного курса.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Исходный курс изменился. Откройте его заново и повторите выдачу.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "У группы уже есть занятие в это время. Выберите другую дату старта.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Сервер не подтвердил создание копии. Повторите с теми же параметрами.",
+      "src/pages/teacher/TeacherCourseEditorPage.tsx"
+    ],
+    [
+      "Промпт для ИИ",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Добавить блок",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Убрать блок",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Английский Excel — по желанию",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Текст промпта",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Сменить вид выноски",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "У ученика свёрнуто — «Открыть»",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "У ученика закрыто до сдачи работы",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "У ученика свёрнуто — «Показать»",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "У ученика — живая 3D-сцена",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Картинка не найдена — ученик её не увидит",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "или нажмите /",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Текст… «/» — выбрать блок",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Форматирование",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Выделение маркером",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Формула в строке",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Цитата",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "Блок",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ],
+    [
+      "«/» в пустой строке — выбрать блок · выделите текст — жирный, курсив, маркер, формула, ссылка",
+      "src/components/teacher/konspektRich/KonspektRichEditor.tsx"
+    ]
+  ]
+}

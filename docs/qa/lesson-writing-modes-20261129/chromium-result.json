@@ -1,0 +1,54 @@
+[
+  {
+    "name": "independent flags, 20 fast toggles, same EditorView/doc, zero writes and preserved fields",
+    "status": "PASS"
+  },
+  {
+    "name": "fold-all hides nested headings/media, no orphan widgets, jump reveals the correct duplicate H3, close is independent",
+    "status": "PASS"
+  },
+  {
+    "name": "selection into hidden text reveals parents, UI folds never enter undo or serialized theory",
+    "status": "PASS"
+  },
+  {
+    "name": "heading rename keeps section identity; empty outline and gallery Escape preserve focus",
+    "status": "PASS"
+  },
+  {
+    "name": "focus restores reading scroll and keeps the selected paragraph visible with outline",
+    "status": "PASS"
+  },
+  {
+    "name": "layout/fades 1440x900 light",
+    "status": "PASS"
+  },
+  {
+    "name": "layout/fades 1440x900 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "layout/fades 1280x720 light",
+    "status": "PASS"
+  },
+  {
+    "name": "layout/fades 1280x720 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "layout/fades 1024x700 light",
+    "status": "PASS"
+  },
+  {
+    "name": "layout/fades 1024x700 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "layout/fades 720x450 light",
+    "status": "PASS"
+  },
+  {
+    "name": "layout/fades 720x450 dark",
+    "status": "PASS"
+  }
+]

@@ -10,6 +10,15 @@
 // поправить надо и там.
 
 export const EN: Record<string, string> = {
+  "Оглавление": "Table of contents",
+  "Структура конспекта": "Notes outline",
+  "Закрыть структуру": "Close outline",
+  "Развернуть раздел": "Expand section",
+  "Свернуть раздел": "Collapse section",
+  "Добавьте заголовок «Раздел» или «Подраздел» — здесь появится оглавление.": "Add a heading or subheading to build an outline here.",
+  "Содержимое свёрнуто": "Section content collapsed",
+  "Режимы конспекта": "Notes modes",
+  "Только в редакторе": "Editor view only",
   "С чего начнём конспект?": "Where shall we start?",
   "Добавьте текст, шаги решения или иллюстрацию.": "Add text, solution steps or an illustration.",
   "Подсказки редактора": "Editor tips",

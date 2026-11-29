@@ -35,9 +35,13 @@ import { BlockMenu } from '../KonspektBlockEditor'
 import { FIELD } from '../../../lib/fieldStyle'
 import { useT } from '../../../lib/i18n'
 import {
-  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Link2, Lock, Plus, Quote, Sparkles, X, Info,
+  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Link2, Lock, Plus, Quote, Sparkles, X, Info, Maximize2, LayoutList, ChevronRight,
 } from '../../icons/appIcons'
 import './konspektRich.css'
+import './konspektWritingModes.css'
+import KonspektOutline from './KonspektOutline'
+import { changeStructure, createStructurePlugin, structureKey, type StructureSnapshot } from './konspektStructure'
+import { useOverlayScroll, fadeMask, ScrollOverlays } from '../OverlayScroll'
 
 // ─── Связь с редактором урока: картинки, модели ──────────────────────────────
 
@@ -343,6 +347,9 @@ const Shortcuts = Extension.create({
 
 export type KonspektRichProps = {
   theory: string
+  /** UI modes are controlled by the course layout, never serialized with theory. */
+  writingFocus?: boolean
+  onWritingFocusChange?: (focus: boolean) => void
   onTheory: (next: string) => void
   placeholder: string
   figureSrc: (key: string) => string | undefined
@@ -399,6 +406,47 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
     return () => animation.cancel()
   }, [desktop, menu])
 
+  const writingModes = desktop && !!props.onWritingFocusChange
+  const structureLocale = `${t('Развернуть раздел')}|${t('Свернуть раздел')}|${t('Содержимое свёрнуто')}`
+  const [structureOpen, setStructureOpen] = useState(false)
+  const [outline, setOutline] = useState<StructureSnapshot>(() => ({ headings: [], collapsed: new Set() }))
+  const [activeHeading, setActiveHeading] = useState<string | null>(null)
+  const structureIcons = useRef<HTMLSpanElement>(null)
+  const labels = useRef(t); labels.current = t
+  const alive = useRef(false)
+  const pendingOutline = useRef<StructureSnapshot | null>(null)
+  useLayoutEffect(() => {
+    alive.current = true
+    if (pendingOutline.current) setOutline(pendingOutline.current)
+    return () => { alive.current = false }
+  }, [])
+  const structureExtension = useMemo(() => Extension.create({
+    name: 'konspektStructure',
+    addProseMirrorPlugins() {
+      return writingModes ? [createStructurePlugin({
+        publish: snapshot => {
+          pendingOutline.current = snapshot
+          if (alive.current) queueMicrotask(() => { if (alive.current && pendingOutline.current) setOutline(pendingOutline.current) })
+        },
+        icon: folded => structureIcons.current?.querySelector(folded ? '[data-closed] svg' : '[data-open] svg') ?? null,
+        label: folded => labels.current(folded ? 'Развернуть раздел' : 'Свернуть раздел'),
+        summary: () => labels.current('Содержимое свёрнуто'),
+      })] : []
+    },
+  }), [writingModes])
+  const documentScroll = useOverlayScroll()
+  const savedScroll = useRef<Array<{ element: HTMLElement; top: number; left: number }>>([])
+  const writingShell = useRef<HTMLDivElement>(null)
+  function toggleWritingFocus() {
+    if (!props.writingFocus) {
+      savedScroll.current = []
+      for (let el = writingShell.current?.parentElement; el; el = el.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(el).overflowY)) savedScroll.current.push({ element: el, top: el.scrollTop, left: el.scrollLeft })
+      }
+    }
+    props.onWritingFocusChange?.(!props.writingFocus)
+  }
+
   const remember = (ed: Editor, text: string) => {
     const chunks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
     const map = new WeakMap<PMNode, string>()
@@ -408,11 +456,13 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   }
 
   const editor = useEditor({
+    immediatelyRender: !writingModes,
     extensions: [
       StarterKit.configure({
         document: false, paragraph: false, heading: false, blockquote: false, bulletList: false, orderedList: false,
         listItem: false, codeBlock: false, horizontalRule: false, hardBreak: false, italic: false, strike: false,
       }),
+      structureExtension,
       Doc, KText, KTitle, KHeading, KQuote, KSteps, KStep, KErr, KFormula,
       KGeneric, KHero, KMeta, KCallout, KDetails, KReveal, KPrompt, KErrors, KFigure,
       Shortcuts,
@@ -538,6 +588,39 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   })
 
   useLayoutEffect(() => {
+    if (editor && writingModes) queueMicrotask(() => {
+      if (alive.current && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(structureKey, { refresh: true }).setMeta('addToHistory', false))
+    })
+  }, [editor, writingModes, structureLocale])
+
+  useLayoutEffect(() => {
+    if (!writingModes || !editor) return
+    const frame = requestAnimationFrame(() => {
+      if (!props.writingFocus) {
+        for (const { element, top, left } of savedScroll.current) if (element.isConnected) { element.scrollTop = top; element.scrollLeft = left }
+        savedScroll.current = []
+      } else {
+        const scroller = documentScroll.ref.current
+        if (!scroller) return
+        const caret = editor.view.coordsAtPos(editor.state.selection.from), box = scroller.getBoundingClientRect()
+        if (caret.top < box.top + 12 || caret.bottom > box.bottom - 12) scroller.scrollTop += caret.top - box.top - 24
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [editor, props.writingFocus, structureOpen, writingModes, documentScroll.ref])
+
+  useEffect(() => {
+    if (!writingModes) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="dialog"],[role="menu"],.kx-bubble-input')) return
+      if (props.writingFocus) { event.preventDefault(); props.onWritingFocusChange?.(false) }
+      else if (structureOpen) { event.preventDefault(); setStructureOpen(false) }
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [writingModes, props.writingFocus, props.onWritingFocusChange, structureOpen])
+
+  useLayoutEffect(() => {
     if (editor && revealAfterInsert.current && !welcome) {
       revealAfterInsert.current = false
       editor.view.focus()
@@ -606,7 +689,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   if (!editor) return null
   return (
     <Media.Provider value={media}>
-      <div className="kx-shell" style={{ ...FIELD, padding: '18px 20px', height: 'auto', minHeight: 140 }}>
+      <div ref={writingShell} className="kx-shell" data-writing-modes={writingModes || undefined} data-writing-focus={props.writingFocus || undefined} data-structure={structureOpen || undefined} data-has-sections={outline.headings.length > 0 || undefined} style={{ ...FIELD, padding: '18px 20px', height: props.writingFocus ? '100%' : 'auto', minHeight: props.writingFocus ? 0 : 140, ...(props.writingFocus ? { flex: 1 } : {}) }}>
         <BubbleMenu editor={editor} tippyOptions={{ duration: 120, placement: 'top' }}
           shouldShow={({ editor: ed, state }) => !state.selection.empty && ed.isEditable && !ed.isActive('kFormula') && !ed.isActive('kFigure')}>
           <div className="kx-bubble" role="toolbar" aria-label={t('Форматирование')}>
@@ -650,7 +733,36 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
           </div>
         </div>}
         <span hidden aria-hidden="true" ref={insertIcon}><Plus size={16} aria-hidden="true" /></span>
-        <div hidden={welcome}><EditorContent editor={editor} /></div>
+        {writingModes && <>
+          <span hidden aria-hidden="true" ref={structureIcons}><span data-open><ChevronDown size={14} /></span><span data-closed><ChevronRight size={14} /></span></span>
+          <div className="kx-writing-toolbar" role="group" aria-label={t('Режимы конспекта')}>
+            <button type="button" data-hover="layer" aria-pressed={!!props.writingFocus} onClick={toggleWritingFocus}><Maximize2 size={15} />{t('Фокус')}</button>
+            <button type="button" data-hover="layer" aria-pressed={structureOpen} onClick={() => setStructureOpen(v => !v)}><LayoutList size={15} />{t('Структура')}</button>
+          </div>
+        </>}
+        <div className="kx-writing-body">
+          {writingModes && structureOpen && <KonspektOutline snapshot={outline} active={activeHeading}
+            onClose={() => setStructureOpen(false)} onToggle={id => changeStructure(editor.view, { toggle: id })}
+            onAll={all => changeStructure(editor.view, { all })} onJump={id => {
+              changeStructure(editor.view, { reveal: id }); setActiveHeading(id)
+              requestAnimationFrame(() => {
+                const heading = editor.view.dom.querySelector<HTMLElement>(`[data-outline-id="${id}"]`)
+                if (!heading) return
+                let scroller: HTMLElement | null = documentScroll.ref.current
+                if (!props.writingFocus) {
+                  scroller = writingShell.current?.parentElement ?? null
+                  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+                }
+                if (scroller) scroller.scrollTop += heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 24
+              })
+            }} />}
+          <div className="kx-document-frame">
+            {props.writingFocus && <ScrollOverlays thumb={documentScroll.thumb} />}
+            <div ref={documentScroll.ref} className="kx-document-scroll no-scrollbar" onScroll={documentScroll.onScroll} style={props.writingFocus ? fadeMask(documentScroll.fade) : undefined}>
+              <div hidden={welcome}><EditorContent editor={editor} /></div>
+            </div>
+          </div>
+        </div>
         {(!desktop || !empty || writing) && <div className="kx-add">
           <button type="button" data-hover="layer" onClick={e => { menuTrigger.current = e.currentTarget; const r = e.currentTarget.getBoundingClientRect(); setMenu(m => m ? null : { left: r.left, top: r.bottom + 6 }) }}>
             <Plus size={14} /> {t('Блок')}

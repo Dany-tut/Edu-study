@@ -1,0 +1,47 @@
+[
+  {
+    "name": "reduced-motion / RAF mode and fold trace",
+    "frames": 133,
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary iphone 390 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary iphone 390 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary iphone 320 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary iphone 320 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary ipad 820 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary ipad 820 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary ipad 1180 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary ipad 1180 dark",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary android 412 light",
+    "status": "PASS"
+  },
+  {
+    "name": "legacy boundary android 412 dark",
+    "status": "PASS"
+  }
+]

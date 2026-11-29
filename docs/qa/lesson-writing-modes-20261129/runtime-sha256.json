@@ -1,0 +1,9 @@
+{
+  "src/components/teacher/konspektRich/KonspektRichEditor.tsx": "5864faa066df21d911aac97e22f22ab27bfa46924f6128fd1b5a97d78cca127d",
+  "src/components/teacher/konspektRich/KonspektOutline.tsx": "31558463298c468d4c5bfb0db863e74c89ef2af26639a012c9f07171cf117201",
+  "src/components/teacher/konspektRich/konspektStructure.ts": "98e70518f2fc1ab9d86e25fcba999d88ee02a80d1d8843daf14b1799d1a3a7d6",
+  "src/components/teacher/konspektRich/konspektWritingModes.css": "4743756340b7e55cc6d6dd43983a26e055c9cc35d05173c252b4d282e7959fd1",
+  "src/components/teacher/konspektRich/writingFocusLayout.ts": "9e603e3f074a4c2c9832fba44cd9017a1189a510c5b3875cf17b6272dd0b4619",
+  "src/pages/teacher/TeacherCourseEditorPage.tsx": "94937f2b246e2b13b066bd55e091dbbb643e5c23b7c19dba09c5cec30754ed83",
+  "src/lib/i18nEn.ts": "5fc478b47eeacf968b8be78002f01c5f3fa9791b1db774ea1f8bc1ac51a5cb82"
+}

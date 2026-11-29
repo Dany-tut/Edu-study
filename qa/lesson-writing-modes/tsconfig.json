@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": [
+    "../../src/components/teacher/konspektRich/konspektStructure.ts",
+    "../../src/components/teacher/konspektRich/KonspektOutline.tsx",
+    "../../src/components/teacher/konspektRich/KonspektRichEditor.tsx",
+    "../../src/components/teacher/konspektRich/writingFocusLayout.ts",
+    "../../src/globals.d.ts",
+    "../../src/pages/teacher/TeacherCourseEditorPage.tsx"
+  ]
+}
