@@ -203,6 +203,11 @@ proxy_set_header X-Forwarded-Proto $scheme;
 # nginx (60s) годится для auth/rest/storage.
 proxy_connect_timeout 10s;
 
+# REST Content-Location can exceed the default 4k response-header buffer.
+proxy_buffer_size 32k;
+proxy_buffers 8 32k;
+proxy_busy_buffers_size 64k;
+
 # CORS отдаёт апстрим (Supabase). На nginx НЕ добавляем — иначе дубли заголовков.
 # Если проверкой выяснится, что CORS не доходит, включить блок ниже и ОДНОВРЕМЕННО
 # скрыть апстримовые заголовки, чтобы не было двойных:

@@ -32,6 +32,11 @@ proxy_set_header X-Real-IP $remote_addr;
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 proxy_set_header X-Forwarded-Proto $scheme;
 proxy_connect_timeout 10s;
+
+# REST Content-Location can exceed the default 4k response-header buffer.
+proxy_buffer_size 32k;
+proxy_buffers 8 32k;
+proxy_busy_buffers_size 64k;
 # proxy_read_timeout/proxy_send_timeout НЕ здесь: иначе дубль с location
 # (functions/realtime задают свои). Умолчание nginx 60s для auth/rest/storage ок.
 # CORS отдаёт апстрим Supabase — на nginx не добавляем (иначе дубли заголовков).
