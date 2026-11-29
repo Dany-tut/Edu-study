@@ -34,6 +34,7 @@ import {
   type HotspotArea, type HotspotHit, type HotspotSpec, type HotspotTap,
 } from '../lib/screenHotspot'
 import { hotspotScreen } from '../lib/screenHotspotScreen'
+import { useTheme } from '../store/themeStore'
 import './screenHotspot.css'
 
 /** Предел увеличения: не меньше ×2 к «по ширине» и не меньше 200 % листа. */
@@ -81,7 +82,8 @@ export interface ScreenHotspotSolverProps {
 
 export default function ScreenHotspotSolver({ spec, value, disabled = false, onChange, platform = PLATFORM }: ScreenHotspotSolverProps) {
   const t = useT()
-  const screen = useMemo(() => hotspotScreen(spec), [spec])
+  const dark = useTheme(s => s.dark)
+  const screen = useMemo(() => hotspotScreen(spec, dark), [spec, dark])
   const out = useMemo(() => hotspotOutcome(spec, value), [spec, value])
   const locked = disabled || out.done
   const [mode, setModeState] = useState<'image' | 'list'>(readMode)
@@ -559,7 +561,8 @@ function HotspotList({ elements, spec, outcome, locked, onPick }: {
 /** Та же картинка с верными областями и пронумерованными нажатиями ученика. */
 export function HotspotReview({ spec, answer }: { spec: HotspotSpec; answer: string | undefined }) {
   const t = useT()
-  const screen = useMemo(() => hotspotScreen(spec), [spec])
+  const dark = useTheme(s => s.dark)
+  const screen = useMemo(() => hotspotScreen(spec, dark), [spec, dark])
   const out = useMemo(() => hotspotOutcome(spec, answer), [spec, answer])
   const pc = (v: number) => `${v * 100}%`
   return (

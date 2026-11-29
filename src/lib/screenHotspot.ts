@@ -21,6 +21,7 @@
 // его не читает, а считает заново по x/y.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { ReconScreen, ExcelSheetOpts } from '../data/accounting/accFigures'
+import type { SimpleScreenDocument } from './simpleScreen'
 import type { Platform } from './platform'
 
 /** Область на картинке: доли 0…1 от natural. */
@@ -37,7 +38,7 @@ export interface HotspotArea {
 
 export type HotspotImage =
   /** Реконструкция окна (1С, Google Таблицы и т. п.) — генератор reconScreen. */
-  | { kind: 'recon'; recon: ReconScreen; alt: string; badge?: boolean }
+  | { kind: 'recon'; recon: ReconScreen; simple?: SimpleScreenDocument; alt: string; badge?: boolean }
   /** Лист Excel — генератор excelSheet. */
   | { kind: 'excel'; excel: { title: string; rows: string[][]; opts?: ExcelSheetOpts }; alt: string; badge?: boolean }
   /** Картинка автора: PNG/SVG по ссылке. */

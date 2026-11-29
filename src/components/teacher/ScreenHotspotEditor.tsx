@@ -14,13 +14,18 @@
 import { useMemo, useRef, useState } from 'react'
 import { Camera, Check, Eye, Plus, Trash2, X } from '../icons/appIcons'
 import GrowTextarea from '../GrowTextarea'
-import { alertDialog } from '../ConfirmHost'
+import { alertDialog, confirmDialog } from '../ConfirmHost'
 import { optimizePhoto, ImageTooLargeError } from '../../lib/imageOptim'
 import { useT } from '../../lib/i18n'
 import { hotspotIssues, type HotspotArea, type HotspotSpec } from '../../lib/screenHotspot'
 import { hotspotScreen } from '../../lib/screenHotspotScreen'
 import { RECON_TEMPLATES } from '../../data/accounting/hotspotScreens'
 import type { ReconScreen } from '../../data/accounting/accFigures'
+import { useTheme } from '../../store/themeStore'
+import FloatField from '../FloatField'
+import SimpleScreenBuilder from './SimpleScreenBuilder'
+import ScreenTemplateLibrary from './ScreenTemplateLibrary'
+import { emptySimpleScreen, isSimpleScreen, simpleScreenSpec } from '../../lib/simpleScreen'
 import ScreenHotspotSolver from '../ScreenHotspotSolver'
 
 export interface EditorAccent { color: string; bg: string; fill: string }
@@ -63,9 +68,21 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
   accent: EditorAccent
 }) {
   const t = useT()
+  const dark = useTheme(s => s.dark)
   const spec = value
+  const latest = useRef(value)
+  latest.current = value
+  const [library, setLibrary] = useState(false)
+  const [simpleMode, setSimpleMode] = useState<'build' | 'answer'>('build')
+  const simple = spec?.image.kind === 'recon' && isSimpleScreen(spec.image.simple) ? spec.image.simple : undefined
+  const replaceScreen = async (next: HotspotSpec) => {
+    const before = latest.current
+    if (before && !await confirmDialog({ title: t('Заменить экран задания?'), message: t('Текущая разметка ответа будет заменена. Другие задания и шаблоны останутся без изменений.'), confirmLabel: t('Заменить') })) return
+    if (latest.current !== before) return
+    onChange(next); setSelected(null); setPreview(false); setPreviewAns(''); setLibrary(false); setSimpleMode('build')
+  }
   const isRecon = !spec || spec.image.kind !== 'upload'
-  const screen = useMemo(() => (spec && (spec.image.kind !== 'upload' || spec.image.src) ? hotspotScreen(spec) : null), [spec])
+  const screen = useMemo(() => (spec && (spec.image.kind !== 'upload' || spec.image.src) ? hotspotScreen(spec, dark) : null), [spec, dark])
   const [selected, setSelected] = useState<string | null>(null)
   const [preview, setPreview] = useState(false)
   const [previewAns, setPreviewAns] = useState<string>('')
@@ -93,14 +110,15 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
   const removeArea = (id: string) => spec && setAreas(spec.targets.filter(a => a.id !== id), (spec.traps ?? []).filter(a => a.id !== id))
 
   const attachFile = (file: File) => {
+    const before = latest.current
     void optimizePhoto(file).then(src => {
       if (!src) throw new Error('read')
       const img = new Image()
-      img.onload = () => onChange({
+      img.onload = () => { if (latest.current !== before) return; void replaceScreen({
         image: { kind: 'upload', src, alt: spec?.image.alt ?? '', badge: false },
         natural: { w: img.naturalWidth || 640, h: img.naturalHeight || 400 },
         targets: [], traps: [], hint: spec?.hint, attempts: spec?.attempts,
-      })
+      }) }
       img.src = src
     }).catch(err => {
       void alertDialog({ title: err instanceof ImageTooLargeError ? err.message : t('Не удалось загрузить картинку. Попробуйте ещё раз.'), tone: 'danger' })
@@ -122,7 +140,7 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
     .sort((a, b) => a.w * a.h - b.w * b.h)[0]
 
   const onStageDown = (e: React.PointerEvent) => {
-    if (!spec) return
+    if (!spec || (simple && simpleMode === 'build')) return
     const p = frac(e)
     const handle = (e.target as HTMLElement).dataset.corner
     if (handle && selected) {
@@ -179,44 +197,16 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
   const pc = (v: number) => `${v * 100}%`
   const tpl = spec?.image.kind === 'recon' ? spec.image.recon : null
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={capSt}>{t('Картинка')}</div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {RECON_TEMPLATES.map(tp => (
-          <button key={tp.id} type="button" data-hover="layer" style={chip(!!tpl && tpl.window === tp.recon.window && tpl.app === tp.recon.app, accent)}
-            onClick={() => { onChange(fromTemplate(tp.recon, spec)); setSelected(null) }}>
-            {t(tp.title)}
-          </button>
-        ))}
-        <button type="button" data-hover="layer" style={chip(spec?.image.kind === 'upload', accent)} onClick={() => fileRef.current?.click()}>
-          <Camera size={13} /> {spec?.image.kind === 'upload' ? t('Заменить картинку') : t('Своя картинка')}
-        </button>
-        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" style={{ display: 'none' }}
-          onChange={e => { const f = e.target.files?.[0]; if (f) attachFile(f); e.target.value = '' }} />
-      </div>
-
-      {tpl && spec && (
-        <div style={{ display: 'grid', gap: 6 }}>
-          <input style={fieldSt} value={tpl.window} aria-label={t('Заголовок окна')} placeholder={t('Заголовок окна')}
-            onChange={e => onChange(fromTemplate({ ...tpl, window: e.target.value }, spec))} />
-          <input style={fieldSt} value={(tpl.buttons ?? []).join('; ')} aria-label={t('Кнопки через «;»')} placeholder={t('Кнопки через «;»')}
-            onChange={e => onChange(fromTemplate({ ...tpl, buttons: e.target.value.split(';').map(s => s.trim()).filter(Boolean) }, spec))} />
-          <GrowTextarea style={fieldSt} value={(tpl.fields ?? []).map(([a, b]) => `${a} = ${b}`).join('\n')}
-            placeholder={t('Поля: по строке «Подпись = значение»')}
-            onChange={v => onChange(fromTemplate({ ...tpl, fields: v.split('\n').map(l => l.split('=')).filter(x => x[0]?.trim()).map(([a, ...b]) => [a.trim(), b.join('=').trim()] as [string, string]) }, spec))} />
-        </div>
-      )}
-
-      {spec && screen && (
+  const stage = spec && screen && (
         <>
-          <div style={{ fontSize: 12, color: 'var(--color-text-3)' }}>
+          {!simple && <div style={{ fontSize: 12, color: 'var(--color-text-3)' }}>
             {isRecon
               ? t('Выбрать элемент: нажмите на кнопку, поле, вкладку или ячейку — область встанет по её рамке. Первая — верный ответ, следующие — частые ошибки.')
               : t('Протяните прямоугольник мышью или пальцем. Выбранную область можно подогнать за углы.')}
-          </div>
+          </div>}
           <div
             ref={stageRef}
+            data-testid="hotspot-editor-stage"
             onPointerDown={onStageDown}
             onPointerMove={onStageMove}
             onPointerUp={onStageUp}
@@ -224,7 +214,7 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
             onPointerLeave={() => setHoverEl(null)}
             style={{
               position: 'relative', width: '100%', maxWidth: 640, aspectRatio: `${screen.natural.w} / ${screen.natural.h}`,
-              borderRadius: 10, overflow: 'hidden', border: '1px solid var(--color-border-medium)', background: '#fff',
+              borderRadius: 10, overflow: 'hidden', border: '1px solid var(--color-border-medium)', background: simple ? 'var(--color-bg)' : '#fff',
               cursor: isRecon ? 'pointer' : 'crosshair', touchAction: 'none', userSelect: 'none',
             }}
           >
@@ -243,7 +233,7 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
               }}>
                 {!isRecon && selected === a.id && [0, 1, 2, 3].map(c => (
                   <span key={c} data-corner={c} style={{
-                    position: 'absolute', width: 14, height: 14, borderRadius: 7, background: '#fff', border: '2px solid #7C5CFF',
+                    position: 'absolute', width: 14, height: 14, borderRadius: 7, background: simple ? 'var(--color-bg)' : '#fff', border: '2px solid #7C5CFF',
                     left: c % 2 ? 'calc(100% - 7px)' : -7, top: c >= 2 ? 'calc(100% - 7px)' : -7,
                     pointerEvents: 'auto', cursor: 'nwse-resize', touchAction: 'none',
                   }} />
@@ -253,7 +243,56 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
             {draft && <span style={{ position: 'absolute', left: pc(draft.x), top: pc(draft.y), width: pc(draft.w), height: pc(draft.h), border: '2px dashed #7C5CFF', pointerEvents: 'none' }} />}
           </div>
         </>
+      )
+
+  return (
+    <div className="hs-editor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="ss-source-button" data-hover="layer" onClick={() => { void replaceScreen(simpleScreenSpec(emptySimpleScreen())) }}><Plus size={16} />{t('Собрать свой экран')}</button>
+        <button type="button" className="ss-source-button" data-hover="layer" aria-expanded={library} onClick={() => setLibrary(v => !v)}>{t('Мои шаблоны')}</button>
+      </div>
+      {library && <ScreenTemplateLibrary key={simple ? JSON.stringify(simple) : 'library'} document={simple} onClose={() => setLibrary(false)} onUse={next => { void replaceScreen(next) }} />}
+      <div style={capSt}>{t('Готовые основы и картинки')}</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {RECON_TEMPLATES.map(tp => (
+          <button key={tp.id} type="button" data-hover="layer" style={chip(!!tpl && tpl.window === tp.recon.window && tpl.app === tp.recon.app, accent)}
+            onClick={() => { void replaceScreen(fromTemplate(tp.recon)) }}>
+            {t(tp.title)}
+          </button>
+        ))}
+        <button type="button" data-hover="layer" style={chip(spec?.image.kind === 'upload', accent)} onClick={() => fileRef.current?.click()}>
+          <Camera size={13} /> {spec?.image.kind === 'upload' ? t('Заменить картинку') : t('Своя картинка')}
+        </button>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" style={{ display: 'none' }}
+          onChange={e => { const f = e.target.files?.[0]; if (f) attachFile(f); e.target.value = '' }} />
+      </div>
+
+      {simple && spec && <SimpleScreenBuilder document={simple} mode={simpleMode} onMode={setSimpleMode} onSave={() => setLibrary(true)} onPreview={() => { if (issues.length) { void alertDialog({ title: t('Сначала отметьте ответ'), message: issues.map(t).join(' ') }); return }; setPreview(p => !p); setPreviewAns('') }} onChange={doc => { onChange(simpleScreenSpec(doc, spec)); setPreviewAns('') }}>{stage}</SimpleScreenBuilder>}
+
+      {tpl && !simple && spec && (
+        <div style={{ display: 'grid', gap: 6 }}>
+          <input style={fieldSt} value={tpl.window} aria-label={t('Заголовок окна')} placeholder={t('Заголовок окна')}
+            onChange={e => onChange(fromTemplate({ ...tpl, window: e.target.value }, spec))} />
+          <input style={fieldSt} value={(tpl.buttons ?? []).join('; ')} aria-label={t('Кнопки через «;»')} placeholder={t('Кнопки через «;»')}
+            onChange={e => onChange(fromTemplate({ ...tpl, buttons: e.target.value.split(';').map(s => s.trim()).filter(Boolean) }, spec))} />
+          <GrowTextarea style={fieldSt} value={(tpl.fields ?? []).map(([a, b]) => `${a} = ${b}`).join('\n')}
+            placeholder={t('Поля: по строке «Подпись = значение»')}
+            onChange={v => onChange(fromTemplate({ ...tpl, fields: v.split('\n').map(l => l.split('=')).filter(x => x[0]?.trim()).map(([a, ...b]) => [a.trim(), b.join('=').trim()] as [string, string]) }, spec))} />
+        </div>
       )}
+
+      {!simple && stage}
+
+      {spec && screen && isRecon && (!simple || simpleMode === 'answer') && <details>
+        <summary style={{ cursor: 'pointer', padding: 12 }}>{t('Выбрать элемент списком')}</summary>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{screen.elements.map(el => <button key={el.id} type="button" data-hover="layer" style={{ ...chip(areas.some(x => x.a.id === el.id), accent), minHeight: 44 }} onClick={() => {
+          if (!areas.some(x => x.a.id === el.id)) {
+            const a = { ...el, label: stripKind(el.label) }
+            setAreas(spec.targets.length ? spec.targets : [a], spec.targets.length ? [...(spec.traps ?? []), a] : spec.traps ?? [])
+          }
+          setSelected(el.id)
+        }}>{el.label}</button>)}</div>
+      </details>}
 
       {spec && areas.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -293,13 +332,8 @@ export default function ScreenHotspotEditor({ value, onChange, accent }: {
 
       {spec && (
         <div style={{ display: 'grid', gap: 6 }}>
-          <div style={capSt}>{t('Описание картинки (alt)')}</div>
-          <GrowTextarea style={fieldSt} value={spec.image.alt}
-            placeholder={t('Что на картинке — для скринридера')}
-            onChange={v => onChange({ ...spec, image: { ...spec.image, alt: v } })} />
-          <div style={capSt}>{t('Общая подсказка при промахе')}</div>
-          <input style={fieldSt} value={spec.hint ?? ''} placeholder={t('Например: ищите в командной панели кнопку, которая открывает движения')}
-            onChange={e => onChange({ ...spec, hint: e.target.value })} />
+          <FloatField label={t('Описание картинки (alt)')} multiline value={spec.image.alt} onChange={v => onChange({ ...spec, image: { ...spec.image, alt: v } })} />
+          <FloatField label={t('Общая подсказка при промахе')} value={spec.hint ?? ''} onChange={hint => onChange({ ...spec, hint })} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={capSt}>{t('Попыток')}</span>
             {[1, 2, 3].map(n => (
