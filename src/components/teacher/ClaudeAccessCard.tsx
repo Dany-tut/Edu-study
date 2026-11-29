@@ -27,6 +27,9 @@ const endpoint = SUPABASE_URL + '/functions/v1/iskra-mcp'
 const phone = PLATFORM === 'iphone' || PLATFORM === 'android'
 // iPad: «скопировать», «обновить» и фильтр журнала — в капсуле справа, не на экране (без дублей).
 const ipad = PLATFORM === 'ipad'
+// Codex — настольное приложение без веб-формы подключения: на ПК даём запись
+// для ~/.codex/config.toml и ссылку на приложение (схема codex://).
+const codexConfig = `[mcp_servers.iskra]\nurl = "${endpoint}"\n`
 
 const fmtTime = (iso: string) => {
   const d = new Date(iso)
@@ -165,6 +168,13 @@ export default function ClaudeAccessCard() {
     }, () => { setNotice('Не удалось отозвать доступ. Попробуйте ещё раз.'); void refresh() })
   }
 
+  function copyCodex() {
+    setNotice('')
+    void runCopy(() => navigator.clipboard.writeText(codexConfig),
+      () => setNotice('Настройка для Codex скопирована. Добавьте её в ~/.codex/config.toml и перезапустите Codex.'),
+      () => setNotice('Не удалось скопировать настройку.'))
+  }
+
   function copy() {
     setNotice('')
     void runCopy(() => navigator.clipboard.writeText(endpoint),
@@ -246,6 +256,8 @@ export default function ClaudeAccessCard() {
       {!ipad && <button type="button" className="integration-action" disabled={acting} onClick={copy}><Copy size={15} /><OpticalText as="iskra-button-label">{t('Скопировать адрес')}</OpticalText></button>}
       <a href="https://claude.ai/customize/connectors/yours?modal=add-custom-connector" target="_blank" rel="noopener noreferrer"
         className="integration-action"><ExternalLink size={15} />{t('Открыть Claude')}</a>
+      {PLATFORM === 'pc' && <button type="button" className="integration-action" disabled={acting} onClick={copyCodex}><Copy size={15} /><OpticalText as="iskra-button-label">{t('Настройка для Codex')}</OpticalText></button>}
+      {PLATFORM === 'pc' && <a href="codex://" className="integration-action"><ExternalLink size={15} />{t('Открыть Codex')}</a>}
       {!ipad && <button type="button" className="integration-action" disabled={acting || status === 'loading'} onClick={() => { setNotice(''); void refresh() }}><OpticalText as="iskra-button-label">{t('Обновить статус')}</OpticalText></button>}
     </div>
     <div><strong>{t('Подключённые помощники')}</strong>
