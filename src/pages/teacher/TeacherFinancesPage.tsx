@@ -364,7 +364,9 @@ export default function TeacherFinancesPage() {
       if (filter === 'debt') return students.filter(x => (bill(x)?.debt ?? 0) > 0)
       if (filter === 'paid') return students.filter(x => bill(x)?.kind && !(bill(x)?.debt))
       if (filter === 'unset') return students.filter(x => !bill(x)?.kind)
-      return students
+      // «Все» — у кого настроена оплата, есть уроки в периоде или старый долг;
+      // пустые карточки без уроков остаются во вкладке «Не настроено».
+      return students.filter(x => bill(x)?.kind || (bill(x)?.track.length ?? 0) > 0 || (x.lessonBalance ?? 0) < 0)
     }
     const s = studentsWithDue
     if (filter === 'all')     return s
@@ -379,7 +381,7 @@ export default function TeacherFinancesPage() {
   const soonCount    = useMemo(() => studentsWithDue.filter(s => getStatus(s) === 'soon' || getStatus(s) === 'pending').length, [studentsWithDue])
 
   const tabs: { id: FilterTab; label: string; count?: number }[] = v2 ? [
-    { id: 'all', label: t('Все'), count: students.length },
+    { id: 'all', label: t('Все'), count: students.filter(x => bill(x)?.kind || (bill(x)?.track.length ?? 0) > 0 || (x.lessonBalance ?? 0) < 0).length },
     { id: 'decide', label: t('Требует решения'), count: moves.length || undefined },
     { id: 'debt', label: t('Долги'), count: students.filter(x => (bill(x)?.debt ?? 0) > 0).length || undefined },
     { id: 'paid', label: t('Оплачено') },
