@@ -30,7 +30,7 @@ import { Check as LoopInlineCheck } from '../icons/appIcons'
 
 import { useState, useRef, type ReactNode, type CSSProperties, type ComponentType } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowUpDown, BookOpen, ChevronUp, Search, X } from '../icons/appIcons'
+import { ArrowUpDown, BookOpen, Search, X } from '../icons/appIcons'
 import { useT } from '../../lib/i18n'
 import { SUBJECTS, getSubject, isMySubject, ICON_GAP } from '../../lib/subjects'
 import { useTeacherAccess } from '../../lib/teacherAccess'
@@ -463,7 +463,7 @@ export function SubjectFacet({ values, onChange, accent, only, minWidth = 116, s
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) { setOpen(false); setQuery('') } }}>
       <button data-hover="layer" ref={trigger} type="button" aria-expanded={open} onClick={() => { setOpen(o => !o); setQuery('') }}
         // Таблетка как у соседей по ряду: своя обводка акцентом выбивалась из
-        // ряда. Куда нажать, подсказывает строка под рядом (PickSubjectHint).
+        // ряда.
         style={pillStyle(open, { fontWeight: on.length ? 700 : 600 })}>
         <span style={{ display: 'flex', fontSize: 12, color: 'var(--color-text-3)' }}>
           {on.length === 1 ? <SubjectMark subject={on[0]} size={12} /> : <BookOpen size={12} />}
@@ -505,21 +505,6 @@ export function SubjectFacet({ values, onChange, accent, only, minWidth = 116, s
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
-  )
-}
-
-/**
- * Витрина ждёт предмета: у учителя их несколько, а отмеченных нет. Вместо
- * сетки — одна строка, указывающая на фасет; карточки чужих предметов не
- * показываем даже «пока».
- */
-export function PickSubjectHint() {
-  const t = useT()
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '28px 4px', fontSize: 13, color: 'var(--color-muted)' }}>
-      <ChevronUp size={14} />
-      {t('Выберите предмет — можно несколько')}
     </div>
   )
 }

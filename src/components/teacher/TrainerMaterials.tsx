@@ -53,7 +53,7 @@ import {
 } from '../../data/trainerMaterials'
 import { ContentCard, CardSkeleton } from './ContentCard'
 import { plural } from '../trainer/TrainerShell'
-import { SortDropdown, SubjectFacet, useShelfSubjects, PickSubjectHint, ShelfCount, ShelfSearch, ViewSwitch, normSearch, PILL_GLASS } from './ShelfFilters'
+import { SortDropdown, SubjectFacet, useShelfSubjects, ShelfCount, ShelfSearch, ViewSwitch, normSearch, PILL_GLASS } from './ShelfFilters'
 import { cardChip, btn } from '../../lib/pillStyles'
 import TeacherSelect from './TeacherSelect'
 import CardGroupsManager, { useOwnDecks } from './CardGroupsManager'
@@ -460,12 +460,11 @@ export default function TrainerMaterials({ createNonce = 0, subjects, onSubjects
           tasks.view
         ) : onDecks && !active ? (
           // Подборки рисует CardGroupsManager со своими готовыми наборами всех
-          // языков — без предмета он показал бы их все. Ряд с фасетом и подсказка.
+          // языков — без предмета он показал бы их все. Ряд с фасетом.
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <MaterialsFacet values={subjects} onChange={onSubjects} only={facetOpts} />
             </div>
-            <PickSubjectHint />
           </>
         ) : onDecks ? (
           <CardGroupsManager
@@ -488,9 +487,7 @@ export default function TrainerMaterials({ createNonce = 0, subjects, onSubjects
               <ShelfCount style={{ marginLeft: 0 }}>{totalShown} {t(plural(totalShown, ['единица', 'единицы', 'единиц']))}</ShelfCount>
             </div>
 
-            {!active ? (
-              <PickSubjectHint />
-            ) : loading ? (
+            {!active ? null : loading ? (
               view === 'cards' ? (
                 <div style={GRID}>{Array.from({ length: 8 }, (_, i) => <CardSkeleton key={i} />)}</div>
               ) : (
