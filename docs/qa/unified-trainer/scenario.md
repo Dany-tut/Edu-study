@@ -39,3 +39,13 @@
 - src/pages/teacher/TeacherCourseEditorPage.tsx: `e15e106033ae0a7eaee901db928f0581e2ba5bd3fad816433f8aa3a76306881f`
 - src/components/teacher/TestlyPicker.tsx: `781a447d401596c5a3a6325e50dfb5ffa751238e34f467232d5075c75ff2b279`
 - src/lib/i18nEn.ts: `22e91b64887aa185288d5e88324b90ec70bdd34e83a9a02d166241211a99c274`
+
+## Подготовка production · 29 ноября 2026
+
+После успешного `npm ci --ignore-scripts` полная `npx tsc --noEmit` завершилась с кодом 0.
+`npm run release:check` прошёл, включая check:ui и проверку актуального main / production.
+Исходники компонентов с момента fixture QA не менялись (кроме комментариев).
+Локальная Vite-сборка не запускалась: MRM critical, memory warning и недостаток disk reserve;
+также занят единственный слот локальным Release-архивом другого проекта.
+По правилу прямого выполнения авторизованной сетевой публикации сборка проверяется удалёнными CI/Vercel.
+Публикация — обычный fast-forward в main, без CLI deploy или promotion.
