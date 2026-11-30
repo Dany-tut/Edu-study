@@ -2868,7 +2868,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
   const subjectPicker = allRosterView ? <StudentSubjectFilter subjects={rosterSubjects} value={selectedSubject} onChange={changeRosterSubject} /> : null
   return (
     <div ref={scrollRoot} className={renderRoster ? 'js-journal-host' : undefined} style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'visible', position: 'relative' }}>
-      <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', scrollbarGutter: 'stable', marginTop: renderRoster ? -100 : 0, padding: `${renderRoster ? 100 : 0}px ${rosterInset}px ${rosterInset}px`, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="teacher-roster-layout" style={{ flex: 1, minWidth: 0, overflowY: 'auto', scrollbarGutter: 'stable', marginTop: renderRoster ? -100 : 0, padding: `${renderRoster ? 100 : 0}px ${rosterInset}px var(--teacher-table-bottom, ${rosterInset}px)`, display: 'flex', flexDirection: 'column', gap: 'var(--teacher-table-gap, 16px)' }}>
         <motion.div {...fadeUp(0.04)} className={renderRoster || onOpenStudent ? 'js-stand-strip' : undefined}>
           <GroupStrip
             mergePersons

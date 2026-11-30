@@ -234,10 +234,6 @@
 .js-matrix .js-grid-gutter { padding: 0; }
 .js-head-slots { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; row-gap: 3px; }
 /* Keep the sticky header the same height as virtual columns enter and leave. */
-.js-grid-content thead th[aria-colindex]:not(:first-child) .js-head-slots {
-  grid-template-rows: var(--work-meta-height, 14px) 30px 14px;
-}
-.js-grid-content[data-has-upcoming] { --work-meta-height: 28px; }
 .js-grid-content[data-work-grid] .js-col-meta { align-self: start; }
 .js-grid-content[data-work-grid] .js-col-title { align-self: start; }
 .js-work-title-text { display: block; line-height: 15px; max-height: calc(2 * 1lh); overflow: hidden; }
@@ -649,11 +645,6 @@
 
 /* PC journal tracks retain their geometry across rosters and matrix tabs. */
 .js-grid-content[data-pc-matrix] { --data-col:var(--work-col); --cell-height:44px; width:calc(var(--student-col) + var(--columns) * var(--data-col)); }
-.js-grid-content[data-pc-matrix] .js-head-slots,
-.js-grid-content[data-pc-matrix] thead th[aria-colindex]:not(:first-child) .js-head-slots { grid-template-rows:28px 36px 14px; row-gap:6px; }
-.js-grid-content[data-pc-matrix] .js-col-title { align-self:start; height:auto; min-width:0; line-height:18px; }
-.js-grid-content[data-pc-matrix] .js-col-meta { align-self:start; height:28px; align-content:start; justify-content:flex-start; gap:0 6px; }
-.js-grid-content[data-pc-matrix] .js-col-meta > time { flex-basis:100%; }
 .js-today-line { position:absolute; top:0; bottom:0; width:2px; background:color-mix(in srgb, var(--color-accent) 65%, transparent); z-index:1; pointer-events:none; }
 /* Glass covers only the body of the table and spills 8 px below it.
    Header geometry comes from its actual height, including wrapped titles. */
@@ -671,9 +662,6 @@
 
 /* По запросу Дани: таблица остаётся читаемой до нижней границы.
    Боковые индикаторы сохраняются только там, где скрыты колонки. */
-.js-grid-content[data-pc-matrix] :is(.js-col-title, .js-work-title-text) {
-  max-height: 36px; overflow: hidden; line-height: 18px;
-}
 [data-platform='pc'] :is(.js-matrix-viewport, .teacher-roster-viewport) > .js-fade-bottom { display: none; }
 .js-grid-content[data-pc-matrix] thead th:first-child { padding-inline: 20px; }
 .js-grid-content[data-pc-matrix] tbody th:first-child { padding-inline-start: 13px; }
@@ -684,3 +672,30 @@
 .js-matrix .jh-header-link { border-radius:6px; }
 
 .js-matrix[data-focus-input='keyboard'] :is(.jh-header-link,.js-name,.js-cell):focus { outline:2px solid currentColor; outline-offset:-2px; }
+
+/* Reserve scrollable space after the final PC column so explicit date/work
+   jumps can center it in the area to the right of the frozen student names. */
+.js-center-tail { position:absolute; left:100%; top:0; width:max(0px, calc((100cqi - var(--student-col) - var(--data-col)) / 2)); height:1px; pointer-events:none; }
+
+/* PC tables share a tighter frame; touch layouts retain their own spacing. */
+[data-platform='pc'] .teacher-roster-layout { --teacher-table-bottom:20px; --teacher-table-gap:8px; }
+[data-platform='pc'] .js-compact-rail { padding-bottom:4px; }
+/* Two title lines and one date/count line. The text observer masks only
+   overflowing titles, while the metadata always stays fully readable. */
+.js-grid-content thead th[aria-colindex] { height:62px; padding-block:4px 3px; }
+.js-grid-content thead th[aria-colindex] .js-head-slots {
+  grid-template-rows:32px 14px; row-gap:8px; height:54px;
+}
+.js-grid-content .js-col-title { grid-row:1; align-self:start; min-width:0; }
+.js-grid-content :is(.js-col-title, .js-work-title-text) { line-height:16px; max-height:32px; overflow:hidden; }
+.js-grid-content .js-col-meta { grid-row:2; justify-content:flex-start; gap:6px; flex-wrap:nowrap; font-variant-numeric:tabular-nums; }
+.js-grid-content .js-col-meta > * { flex-shrink:0; }
+.js-grid-content .js-col-student { grid-row:1; align-self:center; }
+.js-grid-content .js-next-link { grid-row:2; align-self:center; line-height:14px; }
+.js-toolbar .js-pending-filter { flex:none; white-space:nowrap; }
+.js-toolbar .js-pending-filter[aria-pressed='true'] { color:var(--color-accent); background:var(--color-purple-soft); }
+.js-grid-content[data-transfer-header] thead th[aria-colindex] { height:96px; }
+.js-grid-content[data-transfer-header] thead th[aria-colindex] .js-head-slots {
+  grid-template-rows:32px 14px 26px; height:88px;
+}
+.js-grid-content .jt-head-actions { grid-row:3; margin:0; }

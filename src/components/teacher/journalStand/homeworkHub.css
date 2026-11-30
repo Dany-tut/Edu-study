@@ -48,3 +48,6 @@
   .jh-homework-group>header>.jh-assignment-title { grid-column:2; grid-row:1; }
   .jh-homework-group>header>.cj-button { grid-column:2; grid-row:2; justify-self:start; }
 }
+
+.jh-assignment-topic { font-size:13px; font-weight:650; line-height:16px; min-height:32px; overflow-wrap:anywhere; }
+.jh-assignment-title .jh-assignment-meta { margin-top:8px; white-space:nowrap; font-variant-numeric:tabular-nums; }

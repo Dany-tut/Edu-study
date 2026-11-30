@@ -25,12 +25,13 @@ export function useColumnWindow(scroller: RefObject<HTMLDivElement | null>, coun
     el.addEventListener('scroll', schedule, { passive: true })
     return () => { cancelAnimationFrame(raf); resize.disconnect(); el.removeEventListener('scroll', schedule) }
   }, [count, scroller, position])
-  const reveal = useCallback((index: number) => {
+  const reveal = useCallback((index: number, align: 'nearest' | 'center' = 'nearest') => {
     const el = scroller.current
-    if (!el || index < 0) return
+    if (!el || index < 0 || index >= count) return
     const { column, frozen } = metrics.current
     const left = index * column, right = left + column
-    if (left < el.scrollLeft) el.scrollLeft = left
+    if (align === 'center') el.scrollLeft = Math.max(0, left + column / 2 - (el.clientWidth - frozen) / 2)
+    else if (left < el.scrollLeft) el.scrollLeft = left
     else if (right > el.scrollLeft + el.clientWidth - frozen) el.scrollLeft = right - el.clientWidth + frozen
     const next = columnWindow(count, el.scrollLeft, el.clientWidth - frozen, column)
     setRange(previous => previous.start === next.start && previous.end === next.end ? previous : next)

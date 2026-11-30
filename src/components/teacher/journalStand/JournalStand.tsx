@@ -37,10 +37,10 @@ import { PLATFORM } from '../../../lib/platform'
 import { useIpadScreenActions } from '../../../store/ipadRailActionsStore'
 import TestlyMark from '../../TestlyMark'
 import TeacherSelect from '../TeacherSelect'
-import { ArrowLeft, BookOpen, CalendarCheck, Check, ChevronRight, CircleAlert, ClipboardList, ClipboardPaste, LayoutGrid, Play, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from '../../icons/appIcons'
+import { ArrowLeft, BookOpen, CalendarCheck, Check, ChevronRight, ClipboardList, ClipboardPaste, LayoutGrid, Play, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from '../../icons/appIcons'
 import { useScrollEdges } from './useScrollEdges'
 import { matrixRuns } from './matrixRuns'
-import { todayBoundary, nearestWorkColumn } from './matrixTimeline'
+import { todayBoundary } from './matrixTimeline'
 import { columnSpacers } from './columnWindow'
 import { useColumnWindow } from './useColumnWindow'
 import { LessonStatusCard } from './LessonStatusCard'
@@ -388,9 +388,9 @@ function shortDate(value: string | null) {
 function monogram(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(v => v[0]).join('')
 }
-/** Статусы работ, из-за которых ученик «требует внимания». */
-const ATTENTION_STATUSES = ['Просрочено', 'На проверке', 'На доработке', 'Ниже порога']
-const needsAttention = (e: RosterEntry) => e.works.some(w => ATTENTION_STATUSES.includes(w.status))
+function pendingMatrixCell(work: StudentWork, withWork: boolean) {
+  return withWork ? work.status === 'На проверке' : !!work.attendanceCell?.needsAttendance
+}
 function MatrixTools({ selected, set, picker, attention, toggle, pendingCount, attentionCount, workViews, transferButton, attendanceHelp }: Pick<MatrixProps, 'selected' | 'set' | 'picker'> & {
   attention: boolean; toggle: () => void; pendingCount: number; attentionCount: number
   transferButton?: ReactNode
@@ -426,18 +426,11 @@ function MatrixTools({ selected, set, picker, attention, toggle, pendingCount, a
           )
         })}
       </div>
-      {/* «Требуют внимания» — кружок с «!» сразу за вкладками. Подпись и
-          счётчик раскрываются при наведении ПОВЕРХ соседей: ячейка 40 px
-          не меняется, поэтому ничего в строке не сдвигается. */}
-      {selected.tab !== 'Обзор' && <span className="js-attention-slot">
-        <button type="button" className="cj-button js-attention" aria-pressed={attention} onClick={toggle}
-          aria-label={attentionCount ? `Требуют внимания · ${attentionCount}` : 'Требуют внимания'}>
-          <CircleAlert size={16} aria-hidden />
-          <span className="js-attention-label"><OpticalText as="iskra-button-label">Требуют внимания
-            </OpticalText>{attentionCount > 0 && <CountBadge count={attentionCount} tone={attention ? 'accent' : 'danger'} className="js-attention-count" />}
-          </span>
-        </button>
-      </span>}
+      {selected.tab !== 'Обзор' && <button data-hover="layer" type="button" className="cj-button js-pending-filter"
+        aria-pressed={attention} onClick={toggle}>
+        <OpticalText as="iskra-button-label">{selected.tab === 'Работы' ? 'На проверке' : 'Без отметок'}</OpticalText>
+        {attentionCount > 0 && <CountBadge count={attentionCount} tone={attention ? 'accent' : 'danger'} />}
+      </button>}
       {workViews}
       {attendanceHelp}
       {transferButton}
@@ -516,6 +509,17 @@ export function Matrix(props: MatrixProps) {
     ...(showAttendanceHelp ? [{ id: 'journal-help', icon: CalendarCheck, label: 'Отметки', onClick: openAttendanceHelp }] : []),
   ])
   const overview = selected.tab === 'Обзор'
+  const attentionCount = useMemo(() => {
+    if (overview) return 0
+    const refs = new Set(props.slots.map(slot => slot.ref))
+    const query = selected.search.trim().toLocaleLowerCase('ru')
+    const byAssignment = selected.tab === 'Работы' && workView === 'assignments'
+    return entries.reduce((count, entry) => count + entry.works.filter(work =>
+      refs.has(work.slot.ref) && pendingMatrixCell(work, selected.tab === 'Работы') &&
+      (!byAssignment || work.slot.required || work.submitted) &&
+      (byAssignment ? entry.student.name + ' ' + work.slot.title : entry.student.name).toLocaleLowerCase('ru').includes(query)
+    ).length, 0)
+  }, [entries, overview, props.slots, selected.search, selected.tab, workView])
   const entry = entries.find(e => e.student.id === selected.student)
   const drawerOpen = !!(reportHost && entry && overview)
   useEffect(() => { if (!showAttendanceHelp) setAttendanceHelpOpen(false) }, [showAttendanceHelp])
@@ -544,9 +548,9 @@ export function Matrix(props: MatrixProps) {
   usePointerFocus(host)
   return <section className="course-journal js-matrix teacher-table" ref={host} data-report-open={drawerOpen || undefined}
     aria-label={'Журнал успеваемости · ' + groupLabel}>
-    <div className="js-toolbar-slot"><MatrixTools selected={selected} set={v => {setReportHost(null); set(v)}} picker={picker}
+    <div className="js-toolbar-slot"><MatrixTools selected={selected} set={v => {setReportHost(null); if (v.tab && v.tab !== selected.tab) setAttention(false); set(v)}} picker={picker}
       attendanceHelp={!ipad && showAttendanceHelp && <button type="button" className="cj-icon-button" aria-label="О посещаемости" title="О посещаемости" onClick={openAttendanceHelp}><CalendarCheck size={16}/></button>}
-      pendingCount={props.pendingAttendance?.length ?? 0} attentionCount={entries.filter(needsAttention).length} attention={!overview && attention} toggle={() => setAttention(v => !v)}
+      pendingCount={props.pendingAttendance?.length ?? 0} attentionCount={attentionCount} attention={!overview && attention} toggle={() => setAttention(v => !v)}
       transferButton={!ipad && props.onTransfer && selected.tab !== 'Обзор' && <button type="button" className="cj-button js-transfer-toggle" aria-pressed={!!props.transfer}
         title="Перенос прошлых уроков: отметки без списания с баланса"
         onClick={toggleTransfer}>
@@ -591,10 +595,20 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
   const [cellMenu, setCellMenu] = useState<{ studentId: string; ref: string; anchor: HTMLButtonElement } | null>(null)
   const contextEnabled = PLATFORM === 'pc' && !!lessonPayment
   const detail = selected.workRef ?? ''
-  const visible = entries.filter(e =>
-    e.student.name.toLocaleLowerCase('ru').includes(selected.search.trim().toLocaleLowerCase('ru')) &&
-    (!attention || needsAttention(e))
-  )
+  const withWork = selected.tab === 'Работы'
+  const query = selected.search.trim().toLocaleLowerCase('ru')
+  const visible = useMemo(() => {
+    const refs = new Set(slots.map(slot => slot.ref))
+    return entries.filter(entry => entry.student.name.toLocaleLowerCase('ru').includes(query) &&
+      (!attention || entry.works.some(work => refs.has(work.slot.ref) && pendingMatrixCell(work, withWork))))
+  }, [entries, slots, query, attention, withWork])
+  const pendingByColumn = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const { works } of visible) for (const work of works) {
+      if (pendingMatrixCell(work, withWork)) counts.set(work.slot.ref, (counts.get(work.slot.ref) ?? 0) + 1)
+    }
+    return counts
+  }, [visible, withWork])
   const entry = visible.find(e => e.student.id === selected.student)
   const work = entry?.works.find(w => w.slot.ref === detail)
   const byStudent = useMemo(
@@ -603,7 +617,6 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
   const menuStudent = cellMenu && visible.find(row => row.student.id === cellMenu.studentId)?.student
   const menuWork = cellMenu && menuStudent && byStudent.get(menuStudent.id)?.get(cellMenu.ref)
   useEffect(() => { setCellMenu(null) }, [selected.tab, selected.course, selected.module, selected.search, transfer, attention])
-  const withWork = selected.tab === 'Работы'
   // Колесо над шапкой листает таблицу вбок — общий слушатель lib/tableHeaderWheel.
   const attendanceColumns = new Map<string, JournalCell[]>()
   if (!withWork && onOpenAttendance) {
@@ -632,21 +645,16 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     if (!withWork && !col.lesson) return []
     const sources = new Set<WorkSource>()
     let hasHomework = false
-    let outstanding = false
     for (const works of byStudent.values()) {
       const w = works.get(col.ref)
       if (w) {
         sources.add(w.source)
         if (w.status !== 'Без ДЗ') hasHomework = true
-        if (!w.submitted || w.status === 'На доработке' || w.status === 'Пересдача') outstanding = true
       }
     }
-    const test = col.lesson?.lesson?.kind === 'test'
-    const date = test && col.date && col.date >= today ? col.date : col.due ?? col.date
-    const upcoming = col.required && outstanding && date && date >= today ? date : null
     const displayDate = !col.lesson && col.topic ? col.due ?? col.date : col.date
-    return (sources.size || PLATFORM === 'pc') ? [{ col, displayDate, source: sources.size === 1 ? [...sources][0] : null, hasHomework, upcoming }] : []
-  }).sort((a, b) => (a.displayDate ?? '9999').localeCompare(b.displayDate ?? '9999')), [slots, byStudent, today, withWork])
+    return (sources.size || PLATFORM === 'pc') ? [{ col, displayDate, source: sources.size === 1 ? [...sources][0] : null, hasHomework }] : []
+  }).sort((a, b) => (a.displayDate ?? '9999').localeCompare(b.displayDate ?? '9999')), [slots, byStudent, withWork])
   const columnPositions = useMemo(() => new Map(columns.map((c, i) => [c.col.ref, i])), [columns])
   const window = useColumnWindow(frame, columns.length, position)
   const mountedColumns = useMemo(() => columns.slice(window.start, window.end), [columns, window.start, window.end])
@@ -676,8 +684,6 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
   const trackCount = Math.max(1, columnCount)
   // Reserve the source line across the roster when a work column mixes sources.
   const showSourceLine = withWork && columns.some(({ source }) => source === null)
-  const nearestIndex = withWork ? nearestWorkColumn(columns.map(c => c.upcoming)) : -1
-  const nearest = nearestIndex >= 0 ? columns[nearestIndex].upcoming : null
   const pendingSelection = useRef(false)
   useLayoutEffect(() => {
     pendingSelection.current = !!detail
@@ -699,7 +705,9 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     if (cell.bottom > bottom) wrap.scrollTop += cell.bottom - bottom + 6
     else if (cell.top < box.top + head) wrap.scrollTop += cell.top - box.top - head - 6
   }, [detail, selected.student, work?.slot.ref, frame, viewport, window.start, window.end])
-  const jumpToNearest = () => window.reveal(nearestIndex)
+  const jumpToToday = () => {
+    if (todayEdge !== null) window.reveal(Math.min(todayEdge, columns.length - 1), 'center')
+  }
 
   function columnTab(event: KeyboardEvent<HTMLTableElement>) {
     if (event.key !== 'Tab' || !(event.target instanceof HTMLElement)) return
@@ -743,8 +751,9 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
         }}>
           <div className="js-grid-content" data-source-line={showSourceLine || undefined}
             data-pc-matrix={PLATFORM === 'pc' || undefined}
-            data-work-grid={withWork || undefined} data-has-upcoming={!!nearest || undefined}
+            data-work-grid={withWork || undefined} data-transfer-header={transfer && !withWork || undefined}
             style={{ '--columns': columnCount, '--grid-tracks': trackCount } as CSSProperties}>
+          {PLATFORM === 'pc' && columnCount > 0 && <div className="js-center-tail" aria-hidden="true" />}
           {todayEdge !== null && <div className="js-today-line" aria-hidden="true"
             style={{ left: `calc(var(--student-col) + ${todayEdge} * var(--data-col) - ${todayEdge === columns.length ? 2 : 1}px)` }} />}
           <table aria-colcount={columnCount + 1} onKeyDown={columnTab}>
@@ -754,21 +763,22 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
             </colgroup>
             <thead><tr>
               <th scope="col" aria-colindex={1}><div className="js-head-slots"><span className="js-col-student">Ученик <small>{visible.length}</small></span>
-                {nearest && <button className="js-next-link" type="button" onClick={jumpToNearest}><OpticalText as="iskra-button-label">К ближайшей работе</OpticalText> <ChevronRight size={11}/></button>}
+                {!withWork && todayEdge !== null && <button className="js-next-link" type="button" onClick={jumpToToday} title={shortDate(today)}><OpticalText as="iskra-button-label">Сегодня</OpticalText> <ChevronRight size={11}/></button>}
               </div></th>
               {before.map((span, i) => <th key={"before-" + i} aria-hidden="true" className="js-grid-gutter" colSpan={span} />)}
               {mountedColumns.map(({ col, displayDate, source, hasHomework }, i) => (
-                <th scope="col" aria-colindex={window.start + i + 2} key={col.ref} data-today-edge={todayEdge === window.start + i ? 'before' : todayEdge === columns.length && window.start + i === columns.length - 1 ? 'after' : undefined} data-nearest-work={nearestIndex === window.start + i || undefined}>
+                <th scope="col" aria-colindex={window.start + i + 2} key={col.ref} title={[col.title, shortDate(displayDate), withWork && hasHomework ? source || 'Разные источники' : '', withWork && col.due ? 'Срок: ' + shortDate(col.due) : ''].filter(Boolean).join(' · ')} data-today-edge={todayEdge === window.start + i ? 'before' : todayEdge === columns.length && window.start + i === columns.length - 1 ? 'after' : undefined}>
                   <div className="js-head-slots">
-                  <div className="js-col-meta">
-                    <time dateTime={displayDate ?? undefined}>{shortDate(displayDate)}</time>
-                    {todayEdge !== null && (todayEdge === window.start + i || todayEdge === columns.length && window.start + i === columns.length - 1) && <span className="js-today-label" title="Граница между прошедшими и предстоящими датами">Сегодня {today.slice(8, 10)}.{today.slice(5, 7)}</span>}
-                    {nearest && nearestIndex === window.start + i && <span className="js-next-label" title={'Ближайшая работа · ' + shortDate(nearest)}>Ближайшая</span>}
-                  </div>
                   {withWork ? (onOpenAssignment
-                    ? <button type="button" className="js-col-title jh-header-link" title={'Все работы · ' + col.title} aria-label={'Все работы · ' + col.title} onClick={() => onOpenAssignment(col.ref)}><span className="js-work-title-text"><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button>
-                    : <span className="js-col-title js-work-title-text" title={col.title}>{col.title}</span>)
-                    : !withWork && onOpenAttendance && attendanceColumns.has(col.ref) ? <button type="button" className="js-col-title jh-header-link" title={col.title} aria-label={'Оценки за урок · ' + col.title} onClick={() => onOpenAttendance(attendanceColumns.get(col.ref)!)}><span className="js-work-title-text"><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button> : <span className="js-col-title" title={col.title}>{col.title}</span>}
+                    ? <button type="button" className="js-col-title jh-header-link" title={'Все работы · ' + col.title} aria-label={'Все работы · ' + col.title} onClick={() => onOpenAssignment(col.ref)}><span className="js-work-title-text" data-text-fade={2} data-text-fade-mode="last-line"><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button>
+                    : <span className="js-col-title js-work-title-text" data-text-fade={2} data-text-fade-mode="last-line" title={col.title}>{col.title}</span>)
+                    : !withWork && onOpenAttendance && attendanceColumns.has(col.ref) ? <button type="button" className="js-col-title jh-header-link" title={col.title} aria-label={'Оценки за урок · ' + col.title} onClick={() => onOpenAttendance(attendanceColumns.get(col.ref)!)}><span className="js-work-title-text" data-text-fade={2} data-text-fade-mode="last-line"><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button> : <span className="js-col-title" data-text-fade={2} data-text-fade-mode="last-line" title={col.title}>{col.title}</span>}
+                  <div className="js-col-meta">
+                    <time dateTime={displayDate ?? undefined}>{shortDate(displayDate).replace(/\s\d{4}$/, '')}</time>
+                    {!!pendingByColumn.get(col.ref) && <span className="js-col-count" aria-label={`${withWork ? 'На проверке' : 'Без отметок'} · ${pendingByColumn.get(col.ref)}`}>
+                      {pendingByColumn.get(col.ref)} {withWork ? 'к пров.' : 'без отм.'}
+                    </span>}
+                  </div>
                   {transfer && !withWork && (attendanceColumns.has(col.ref) || missingDate.has(col.ref)) && <div className="jt-head-actions">
                     {missingDate.has(col.ref) && onSetDate && <button type="button" className="jt-date-chip" data-hover="layer"
                       onClick={() => onSetDate(col.lesson!, missingDate.get(col.ref)!)}><CalendarCheck size={13} /><OpticalText as="iskra-button-label">Указать дату</OpticalText></button>}
@@ -779,10 +789,6 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
                         { label: 'Открыть отметки столбца', onSelect: () => onOpenAttendance(attendanceColumns.get(col.ref)!) },
                         { label: 'Очистить столбец', onSelect: () => onOpenAttendance(attendanceColumns.get(col.ref)!, 'clear') },
                       ]} />}
-                  </div>}
-                  {withWork && <div className="js-col-source">{hasHomework && (source ? <Source value={source} /> : 'Разные источники')}
-                    {nearest && nearestIndex === window.start + i && col.due === nearest && col.due !== displayDate &&
-                      <time dateTime={nearest}>до {shortDate(nearest).replace(/\s\d{4}$/, '')}</time>}
                   </div>}
                   </div>
                 </th>
@@ -857,7 +863,7 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
               </tr>
             ))}</tbody>
           </table>
-          {!visible.length && <p className="js-empty">{selected.search ? 'Никого не найдено' : attention ? 'Нет учеников, требующих внимания.' : 'В выбранном составе пока нет учеников.'}</p>}
+          {!visible.length && <p className="js-empty">{selected.search ? 'Никого не найдено' : attention ? (withWork ? 'Нет работ на проверке.' : 'Нет пропущенных отметок.') : 'В выбранном составе пока нет учеников.'}</p>}
           {entry && <div aria-hidden className="js-pill-space"/>}
           </div>
         </div>
