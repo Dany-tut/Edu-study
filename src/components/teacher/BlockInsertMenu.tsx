@@ -32,7 +32,7 @@ function groupOf(tpl: BlockTemplate): Group {
 
 // Match ordinary dropdowns, with a fixed frame independent of filtered contents.
 function menuPosition(anchor: { left: number; top: number }) {
-  const p = viewportDropdownPosition({ left: anchor.left, top: anchor.top - 6, bottom: anchor.top - 6, width: 380 }, 420, 380)
+  const p = viewportDropdownPosition({ left: anchor.left, top: anchor.top - 6, bottom: anchor.top - 6, width: 480 }, 420, 480)
   const height = Math.min(420, p.maxHeight)
   return { left: p.left, top: p.up ? window.innerHeight - p.bottom - height : p.top, width: p.width, height }
 }

@@ -77,8 +77,8 @@ function Miniature({ template, example }: { template: BlockTemplate; example: Pr
       const width = outer.clientWidth, height = outer.clientHeight
       const naturalHeight = inner.offsetHeight
       if (!width || !height || !naturalHeight) return
-      const scale = Math.min(width / 240, height / naturalHeight, 1)
-      const next = { scale, left: (width - 240 * scale) / 2, top: (height - naturalHeight * scale) / 2 }
+      const scale = Math.min(width / 400, height / naturalHeight, 1)
+      const next = { scale, left: (width - 400 * scale) / 2, top: (height - naturalHeight * scale) / 2 }
       setFit(prev => Math.abs(prev.scale - next.scale) < .001 && Math.abs(prev.left - next.left) < .1 && Math.abs(prev.top - next.top) < .1 ? prev : next)
     }
     measure()
