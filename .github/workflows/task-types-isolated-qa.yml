@@ -1,0 +1,36 @@
+name: Isolated task types acceptance
+on:
+  push:
+    branches: [codex/qa-task-types-live-20261130]
+permissions:
+  contents: read
+jobs:
+  task-types:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Start disposable Supabase
+        run: bash qa/task-types/start-live.sh
+      - name: Task author to student to lecturer
+        run: |
+          node_modules/.bin/esbuild qa/task-types/live.ts --bundle --packages=external --platform=node --format=esm --outfile=qa/task-types/.live.mjs
+          node qa/task-types/.live.mjs
+      - name: Local parity, UI and types
+        run: |
+          npm run check:task-types
+          npm run check:ui
+          node_modules/.bin/tsc --noEmit
+      - name: Stop disposable Supabase
+        if: always()
+        run: |
+          if test -f /tmp/iskra-task-types/supabase/config.toml; then
+            supabase stop --workdir /tmp/iskra-task-types --no-backup
+          fi
