@@ -1,4 +1,4 @@
-import { quizQuestionsFromWidgets } from './widgetTasks'
+import type { TaskWidgetItem } from './widgetTasks'
 import { lessonNumberShift } from './lessonNumber'
 import { visibleCourseModules, type CourseVisibilityRow } from './courseVisibilityModel'
 import { readTranscript } from './localTranscription'
@@ -1277,15 +1277,16 @@ export function computeSubjectStats(subject: Subject, progress: ProgressMap): St
 
 export async function fetchQuizQuestions(): Promise<QuizQuestion[]> {
   // Inner lesson join and existing RLS restrict authored widgets to this student's courses.
-  const { data: widgets, error: widgetError } = await supabase.from('widgets')
-    .select('id, title, type, items, lessons!inner(id)')
-    .in('type', ['quiz', 'qod'])
-  if (widgetError) reportDbError('fetchAuthoredWidgetTasks', widgetError)
-  const authored = await quizQuestionsFromWidgets((widgets ?? []) as Parameters<typeof quizQuestionsFromWidgets>[0])
-  const { data, error } = await supabase
-    .from('quiz_questions')
-    .select('id, title, subject, answers')
-    .order('created_at', { ascending: true })
+  const [widgetsResult, { data, error }] = await Promise.all([
+    supabase.from('widgets').select('id, title, type, items, lessons!inner(id)').in('type', ['quiz', 'qod']),
+    supabase.from('quiz_questions').select('id, title, subject, answers').order('created_at', { ascending: true }),
+  ])
+  if (widgetsResult.error) reportDbError('fetchAuthoredWidgetTasks', widgetsResult.error)
+  let authored: QuizQuestion[] = []
+  if (widgetsResult.data?.length) {
+    const { quizQuestionsFromWidgets } = await import('./widgetTasks')
+    authored = await quizQuestionsFromWidgets(widgetsResult.data as Array<{ id: string; title: string; type: string; items: TaskWidgetItem[] }>)
+  }
 
   if (error) reportDbError('fetchQuizQuestions', error)
   if (error || !data || data.length === 0) return authored
