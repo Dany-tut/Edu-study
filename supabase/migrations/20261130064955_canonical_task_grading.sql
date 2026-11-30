@@ -169,11 +169,18 @@ begin
   -- Записанный ответ не переписывается: старое значение побеждает при слиянии.
   -- У сданного прогона присланное не учитывается вовсе: иначе ответ функции
   -- (пересчитанный балл) выдавал бы верность новых ответов.
-  v_answers := case
-    when coalesce(v_row.completed, false) then v_row.answers
-    else case when jsonb_typeof(p_answers) = 'object' then p_answers else '{}'::jsonb end
-         || coalesce(v_row.answers, '{}'::jsonb)
-  end;
+  if coalesce(v_row.completed, false) then
+    v_answers := v_row.answers;
+  else
+    -- Only persisted answers may carry the server's annotation. Scrub it
+    -- before merging even when a submitted key no longer matches a question.
+    select coalesce(jsonb_object_agg(e.key, case
+      when private.diag_task_annotation(e.value) is not null
+        then to_jsonb(((e.value #>> '{}')::jsonb - '_server')::text)
+      else e.value end), '{}'::jsonb) into v_answers
+    from jsonb_each(case when jsonb_typeof(p_answers) = 'object' then p_answers else '{}'::jsonb end) e;
+    v_answers := v_answers || coalesce(v_row.answers, '{}'::jsonb);
+  end if;
   v_completed := coalesce(v_row.completed, false) or coalesce(p_completed, false);
 
   for q in select * from public.diag_questions where subject = v_subject order by position loop

@@ -38,7 +38,10 @@ try {
  const save=async(token,subject,answers,complete=true)=>(await db.query(`select public.save_diag_progress($1,'Fixture',$2,null,$3,null,null,null,null,null,$4) as value`,[token,subject,JSON.stringify(answers),complete])).rows[0].value
  await assert.rejects(()=>save('fixture-before-check','canonical',{numeric:answer}),/Answer has not been checked/)
  await db.query(`select record_diag_task_checks('canonical',$1)`,[JSON.stringify([{id:'numeric',task,answer,auto:true,correct:true}])])
- const correct=await save('fixture-correct-answer','canonical',{numeric:answer})
+ const clientExtra=JSON.stringify({v:'task-1',value:'ungraded',_server:{automatic:false}})
+ const correct=await save('fixture-correct-answer','canonical',{numeric:answer,clientExtra})
+ const extras=(await db.query(`select answers->>'clientExtra' as extra from diag_results where owner_token='fixture-correct-answer'`)).rows[0]
+ assert.deepEqual(JSON.parse(extras.extra),{v:'task-1',value:'ungraded'},'only the server supplies review state')
  assert.equal(correct.score_pct,100)
  assert.equal(correct.completed,true)
  const retry=await save('fixture-correct-answer','canonical',{numeric:'tampered'})
