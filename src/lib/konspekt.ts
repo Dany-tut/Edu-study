@@ -31,17 +31,20 @@ export type KBlock =
   | { k: 'details'; title: string; body: KBlock[] }
   | { k: 'prompt'; text: string; note: string }
 
+/** Inline LINE SEPARATOR belongs to a field, while blank LF lines delimit blocks. */
+export const trimKonspektChunk = (s: string) => s.replace(/^[^\S\u2028]+|[^\S\u2028]+$/g, '')
+
 const LEAD = /^\*\*([^*\n]+?)\*\*[ \t]*/
 const CODE_LINE = /^`([^`\n]+)`$/
 const EN_LINE = /^Англ\.?:\s*`([^`\n]+)`\s*$/
-const STEP_LINE = /^\*\*Шаг\s+(\d+)\.\*\*\s*(.*)$/
-const LIST_LINE = /^[—–-]\s+(.*)$/
+const STEP_LINE = /^\*\*Шаг\s+(\d+)\.\*\*[ \t]*([\s\S]*)$/
+const LIST_LINE = /^[—–-]\s+([\s\S]*)$/
 const FIX = /\s*Исправление[.:]\s*/
 // «ГЛАВНАЯ ОШИБКА РУССКОЯЗЫЧНЫХ.» — капслок-лид в языковых курсах.
 const CAPS_LEAD = /^([А-ЯЁ][А-ЯЁ ,-]{7,}[А-ЯЁ])[.:!]\s+/
 
-const norm = (s: string) => s.trim().replace(/[.:]+$/, '').trim()
-const lc = (s: string) => norm(s).toLowerCase()
+const norm = (s: string) => trimKonspektChunk(trimKonspektChunk(s).replace(/[.:]+$/, ''))
+const lc = (s: string) => norm(s.replace(/\u2028/g, '')).toLowerCase()
 
 const HERO = new Set(['вопрос из работы', 'постановка'])
 const META = new Set([
@@ -79,7 +82,7 @@ function parseBody(body: string, errorsMode = false): KBlock[] {
     else out.push(b)
   }
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim()
+    const line = trimKonspektChunk(lines[i])
     if (!line) continue
     const step = STEP_LINE.exec(line)
     if (step) {
@@ -126,10 +129,10 @@ function authorMarkup(text: string): KBlock[] | null {
   let buf: string[] = []
   const flush = () => { if (buf.length) { out.push(...parseBody(buf.join('\n'))); buf = [] } }
   for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    if (line.startsWith('### ')) { flush(); out.push({ k: 'h3', text: line.slice(4).trim() }) }
-    else if (line.startsWith('## ')) { flush(); out.push({ k: 'h2', text: line.slice(3).trim() }) }
-    else if (line.startsWith('> ')) { flush(); out.push({ k: 'quote', text: line.slice(2).trim() }) }
+    const line = trimKonspektChunk(raw)
+    if (line.startsWith('### ')) { flush(); out.push({ k: 'h3', text: trimKonspektChunk(line.slice(4)) }) }
+    else if (line.startsWith('## ')) { flush(); out.push({ k: 'h2', text: trimKonspektChunk(line.slice(3)) }) }
+    else if (line.startsWith('> ')) { flush(); out.push({ k: 'quote', text: trimKonspektChunk(line.slice(2)) }) }
     else buf.push(raw)
   }
   flush()
@@ -154,8 +157,8 @@ export function parseKonspekt(text: string): KBlock[] | null {
       const pr = splitPrompt(rest)
       return pr ? [{ k: 'prompt', text: pr[0].replace(/`/g, ''), note: pr[1] }] : null
     }
-    if (HERO.has(l)) return [{ k: 'hero', eyebrow: norm(label), text: rest.trim() }]
-    if (META.has(l) && !rest.includes('\n')) return [{ k: 'meta', label: norm(label), text: rest.trim() }]
+    if (HERO.has(l)) return [{ k: 'hero', eyebrow: norm(label), text: trimKonspektChunk(rest) }]
+    if (META.has(l) && !rest.includes('\n')) return [{ k: 'meta', label: norm(label), text: trimKonspektChunk(rest) }]
     if (META.has(l) || l.startsWith('исходный пример')) return [{ k: 'h2', text: norm(label) }, ...parseBody(rest)]
     if (ERRORS.has(l)) return [{ k: 'h2', text: norm(label) }, ...parseBody(rest, true)]
     if (TIP.has(l)) return [{ k: 'callout', tone: 'tip', title: norm(label), body: parseBody(rest) }]

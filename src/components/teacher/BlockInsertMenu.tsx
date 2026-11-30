@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { BLOCK_TEMPLATES, type BlockTemplate } from '../../lib/konspektBlocks'
 import { useT } from '../../lib/i18n'
 import { Z } from '../../lib/layers'
+import { viewportDropdownPosition, watchDropdownViewport } from '../../lib/dropdownPosition'
 import { textFadeLines } from '../../lib/textFades'
 import FloatField from '../FloatField'
 import ScrollFade from '../ScrollFade'
@@ -29,16 +30,14 @@ function groupOf(tpl: BlockTemplate): Group {
     : tpl.group === 'Текст' && !['h2', 'h3'].includes(tpl.id) ? 'Текст' : 'Структура'
 }
 
-// The gallery is a centered modal; its frame never shifts when filters change.
-function menuPosition(_anchor: { left: number; top: number }) {
-  const width = Math.min(740, window.innerWidth - 32)
-  const height = Math.min(660, window.innerHeight - 32)
-  const left = Math.round((window.innerWidth - width) / 2)
-  const top = Math.round((window.innerHeight - height) / 2)
-  return { left, top, width, height }
+// Match ordinary dropdowns, with a fixed frame independent of filtered contents.
+function menuPosition(anchor: { left: number; top: number }) {
+  const p = viewportDropdownPosition({ left: anchor.left, top: anchor.top - 6, bottom: anchor.top - 6, width: 380 }, 420, 380)
+  const height = Math.min(420, p.maxHeight)
+  return { left: p.left, top: p.up ? window.innerHeight - p.bottom - height : p.top, width: p.width, height }
 }
 
-/** PC modal gallery; the existing mobile insert menu keeps its own layout. */
+/** PC anchored picker; the existing mobile insert menu keeps its own layout. */
 export default function BlockInsertMenu({ anchor, onPick, onClose }: {
   anchor: { left: number; top: number }
   onPick: (template: BlockTemplate) => void
@@ -48,7 +47,6 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
   const ref = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<Group | null>(null)
-  const [sampleIndex, setSampleIndex] = useState(0)
   const [position, setPosition] = useState(() => menuPosition(anchor))
   const shown = BLOCK_TEMPLATES.filter(tpl => (!category || groupOf(tpl) === category)
     && `${t(tpl.label)} ${t(tpl.hint)}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
@@ -57,22 +55,21 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
     const place = () => setPosition(menuPosition(anchor))
     place()
     window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    const stop = watchDropdownViewport(place)
+    return () => { window.removeEventListener('resize', place); stop() }
   }, [anchor.left, anchor.top])
 
-  useEffect(() => {
-    const timer = window.setInterval(() => { if (!document.hidden) setSampleIndex(value => (value + 1) % 3) }, 4000)
-    return () => window.clearInterval(timer)
-  }, [])
 
   useEffect(() => {
     const outside = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) onClose() }
     const escape = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose() }
     }
+    const parentScroll = (event: Event) => { if (event.target instanceof Node && !ref.current?.contains(event.target)) onClose() }
+    window.addEventListener('scroll', parentScroll, { capture: true, passive: true })
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape, true)
-    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape, true) }
+    return () => { window.removeEventListener('scroll', parentScroll, true); document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape, true) }
   }, [onClose])
 
   function navigate(event: KeyboardEvent) {
@@ -105,9 +102,8 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
   }
 
   return createPortal(<>
-    <div className="bim-backdrop" aria-hidden="true" style={{ zIndex: Z.modal }} />
-    <div ref={ref} className="bim" role="dialog" aria-modal="true" aria-label={t('Добавить блок')}
-    style={{ left: position.left, top: position.top, height: position.height, width: position.width, zIndex: Z.modal + 1 }} onKeyDown={navigate}>
+    <div ref={ref} className="bim" role="dialog" aria-label={t('Добавить блок')}
+    style={{ left: position.left, top: position.top, height: position.height, width: position.width, zIndex: Z.popover }} onKeyDown={navigate}>
     <div className="bim-heading"><strong>{t('Добавить блок')}</strong><button type="button" data-hover="layer" className="bim-close" aria-label={t('Закрыть')} onClick={onClose}><X size={16} /></button></div>
     <FloatField autoFocus label={t('Поиск блока')} value={query} onChange={setQuery} />
     <div className="bim-groups" role="group" aria-label={t('Группа блоков')}>
@@ -118,7 +114,7 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
       <div className="bim-options">
         {shown.map(tpl => <div key={tpl.id} className="bim-card">
           <div className="bim-card-preview" aria-hidden="true">
-            <BlockExamplePreview template={tpl} sampleIndex={sampleIndex} compact />
+            <BlockExamplePreview template={tpl} sampleIndex={0} compact />
           </div>
           <button type="button" data-block-option={tpl.id} className="bim-option"
             aria-label={`${t('Добавить блок')}: ${t(tpl.label)} — ${t(tpl.hint)}`} onClick={() => onPick(tpl)}>

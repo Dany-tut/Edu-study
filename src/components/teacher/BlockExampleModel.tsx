@@ -3,10 +3,11 @@ import type { ModelSpec } from '../../lib/models3d/spec'
 import type { ModelViewer } from '../../lib/models3d/viewer'
 
 /** Preview-only geometry; uses the student viewer without adding insertion/registry IDs. */
-export default function BlockExampleModel({ shape, height = 210 }: { shape: 'cube' | 'tetrahedron'; height?: number }) {
+export default function BlockExampleModel({ shape, height = 210, still = false }: { shape: 'cube' | 'tetrahedron'; height?: number; still?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
+    let pauseFrame = 0
     let alive = true, viewer: ModelViewer | undefined
     const spec: ModelSpec = { id: `preview-${shape}`, title: shape, radius: 2, canExplode: false,
       parts: [{ id: shape, name: shape, info: '', color: '#8971e8', build: T => {
@@ -18,11 +19,16 @@ export default function BlockExampleModel({ shape, height = 210 }: { shape: 'cub
     import('../../lib/models3d/viewer').then(({ createModelViewer }) => {
       if (!alive || !canvas.current) return
       viewer = createModelViewer(canvas.current, spec, {})
-      viewer.setAutoRotate(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      viewer.setAutoRotate(!still && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      if (still) {
+        viewer.setAnimation(false)
+        // Draw one frame, then leave a stable canvas; the viewer repaints on resize.
+        pauseFrame = requestAnimationFrame(() => viewer?.setPaused(true))
+      }
       canvas.current.dataset.sceneReady = 'true'
     }).catch(() => { if (alive) setFailed(true) })
-    return () => { alive = false; viewer?.dispose() }
-  }, [shape])
+    return () => { alive = false; cancelAnimationFrame(pauseFrame); viewer?.dispose() }
+  }, [shape, still])
   return <div style={{ height, borderRadius: 12, background: 'var(--m3d-scene, #EEEDF6)', position: 'relative' }}>
     <canvas ref={canvas} style={{ display: 'block', width: '100%', height: '100%' }} />
     {failed && <span style={{ position: 'absolute', inset: 16 }}>3D-превью недоступно</span>}

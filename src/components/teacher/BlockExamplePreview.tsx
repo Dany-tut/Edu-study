@@ -41,7 +41,7 @@ function SampleBody({ template, example, compact }: { template: BlockTemplate; e
   if (template.id === 'image') return <figure><Diagram kind={example.diagram} compact={compact} /><figcaption>{example.text}</figcaption></figure>
   if (template.id === 'model') return <figure>{example.diagram === 'molecule'
     ? <Model3DThumb src="model:molecule:h2o" style={{ height: compact ? 74 : 210, borderRadius: 12 }} />
-    : <BlockExampleModel shape={example.diagram === 'cube' ? 'cube' : 'tetrahedron'} height={compact ? 74 : 210} />}<figcaption>{example.text}</figcaption></figure>
+    : <BlockExampleModel shape={example.diagram === 'cube' ? 'cube' : 'tetrahedron'} height={compact ? 74 : 210} still={compact} />}<figcaption>{example.text}</figcaption></figure>
   if (template.id === 'check' || template.id === 'after') return <>{compact && <div>{example.text}</div>}<AnswerReveal compact={compact} kind={template.id === 'check' ? 'tap' : 'after-submit'} title={example.text} unlocked={false}><Prose text={example.text} /></AnswerReveal></>
   return <>{blocks ? <KonspektPara pid={`block-example-${template.id}`} blocks={blocks} rt={rt} /> : rt(text, 'example')}{example.author && <small>{example.author}</small>}</>
 }
@@ -50,29 +50,18 @@ const Sample = memo(SampleBody, (before, after) => before.compact === after.comp
   && sampleContentKey(before.template.id, before.example, before.compact)
     === sampleContentKey(after.template.id, after.example, after.compact))
 
-/** Read-only student rendering. One menu-level clock drives the visible cards. */
+/** Read-only student rendering. Compact dropdown cards stay still while the user reads and scrolls. */
 export default function BlockExamplePreview({ template, sampleIndex = 0, compact = false }: {
   template: BlockTemplate; sampleIndex?: number; compact?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const content = useRef<HTMLDivElement>(null)
   const examples = BLOCK_PREVIEW_EXAMPLES[template.id]
   const index = sampleIndex % examples.length
   const example = examples[index]
   const contentKey = sampleContentKey(template.id, example, compact)
   useLayoutEffect(() => { ref.current?.setAttribute('inert', '') }, [])
-  useLayoutEffect(() => {
-    if (!compact || !content.current) return
-    const element = content.current
-    const update = () => { element.dataset.overflow = String(element.scrollHeight > element.clientHeight + 1) }
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(element)
-    for (const child of element.children) observer.observe(child)
-    return () => observer.disconnect()
-  }, [compact, contentKey])
   return <div ref={ref} className="bim-example" data-compact={compact || undefined} data-example={template.id} data-sample={index}>
     <div className="bim-example-subject"><span>{example.subject}</span><span>{index + 1} / {examples.length}</span></div>
-    <div ref={content} className="bim-example-content" key={contentKey}><Sample template={template} example={example} compact={compact} /></div>
+    <div className="bim-example-content" key={contentKey}><Sample template={template} example={example} compact={compact} /></div>
   </div>
 }

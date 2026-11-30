@@ -55,7 +55,7 @@ const isPromptText = (code: string) => !code.trimStart().startsWith('=') && code
 export function useCopy(text: string) {
   const [copied, setCopied] = useState(false)
   const copy = () => {
-    void navigator.clipboard?.writeText(text).then(() => {
+    void navigator.clipboard?.writeText(text.replace(/\u2028/g, '\n')).then(() => {
       // Ответ даёт только иконка (копировать → галочка), без надписи
       // «Скопировано»; на телефоне — короткий тактильный щелчок.
       haptic(10)
@@ -83,6 +83,7 @@ const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
  * Слово длиннее строки всё же переносится (overflow-wrap), а не вылезает.
  */
 export function formulaNodes(code: string): ReactNode[] {
+  if (code.includes('\u2028')) return code.split('\u2028').map((line, i) => <Fragment key={i}>{i > 0 && <br />}{formulaNodes(line)}</Fragment>)
   // Разделитель внутри кавычек («","») — часть строки, после него не рвём.
   // Посимвольно, без lookbehind в регулярке (его нет в Safari до 16.4).
   const parts: string[] = []
@@ -255,6 +256,7 @@ function PromptCopy({ text }: { text: string }) {
 
 /** Абзац учебного текста: причёсан и разрезан на неразрывные связки. */
 export default function Prose({ text }: { text: string }) {
+  if (text.includes('\u2028')) return <>{text.split('\u2028').map((line, i) => <Fragment key={i}>{i > 0 && <br />}<Prose text={line} /></Fragment>)}</>
   const ready = splitReadyPrompt(text)
   if (ready) {
     const [lead, prompt, tail] = ready

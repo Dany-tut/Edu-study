@@ -28,7 +28,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import Highlight from '@tiptap/extension-highlight'
 import Link from '@tiptap/extension-link'
 import Italic from '@tiptap/extension-italic'
-import { chunkToJSON, nodeToChunk, theoryToDoc, type JNode } from '../../../lib/konspektDoc'
+import { chunkToJSON, nodeToChunk, theoryToDoc, trimKonspektChunk, type JNode } from '../../../lib/konspektDoc'
 import { PLATFORM } from '../../../lib/platform'
 import BlockInsertMenu, { blockIcon } from '../BlockInsertMenu'
 import { BLOCK_TEMPLATES, type BlockTemplate } from '../../../lib/konspektBlocks'
@@ -107,10 +107,10 @@ function FormulaView({ node, updateAttributes, deleteNode }: NodeViewProps) {
           {!prompt && <span className="kx-formula-tag">{tag}</span>}
           <textarea
             rows={1}
-            value={String(node.attrs[field] ?? '')}
+            value={String(node.attrs[field] ?? '').replace(/\u2028/g, '\n')}
             spellCheck={false}
             placeholder={field === 'en' ? t('Английский Excel — по желанию') : prompt ? t('Текст промпта') : '=ФОРМУЛА()'}
-            onChange={e => updateAttributes({ [field]: e.target.value.replace(/\n/g, ' ') })}
+            onChange={e => updateAttributes({ [field]: e.target.value.replace(/\n/g, '\u2028') })}
             className="kx-formula-input"
           />
           {i === 0 && <span className="kx-formula-copy" aria-hidden><Copy size="1em" /></span>}
@@ -275,8 +275,8 @@ function FigureView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
         ? <div className="kx-figure-model">{media.renderModelThumb(src)}<span><Atom size={14} /> {t('У ученика — живая 3D-сцена')}</span></div>
         : src ? <div className="kx-figure-sheet"><img src={src} alt="" /></div>
           : <div className="kx-figure-missing">{t('Картинка не найдена — ученик её не увидит')}</div>}
-      <input className="kx-figure-caption" value={String(node.attrs.caption ?? '')} placeholder={t('Подпись к картинке')}
-        onChange={e => updateAttributes({ caption: e.target.value })} />
+      <textarea rows={1} className="kx-figure-caption" value={String(node.attrs.caption ?? '').replace(/\u2028/g, '\n')} placeholder={t('Подпись к картинке')}
+        onChange={e => updateAttributes({ caption: e.target.value.replace(/\n/g, '\u2028') })} />
       <div className="kx-figure-tools">
         <button type="button" title={t('Выше')} onClick={() => move(-1)}><ChevronUp size={14} /></button>
         <button type="button" title={t('Ниже')} onClick={() => move(1)}><ChevronDown size={14} /></button>
@@ -326,6 +326,10 @@ const Shortcuts = Extension.create({
       // пустая строка в тексте), а не ещё одна строка внутри этого.
       Enter: ({ editor }) => {
         const { $from, empty } = editor.state.selection
+        // Fixed-shape blocks (hero/meta/title) cannot be split by splitBlock.
+        if ($from.parent.isTextblock && ($from.parent.type.name !== 'kText' || $from.node(1).type.name !== 'kGeneric')) {
+          return editor.commands.setHardBreak()
+        }
         if (!empty || $from.parent.type.name !== 'kText' || $from.parent.content.size) return false
         if ($from.depth !== 2) return false
         const topNode = $from.node(1)
@@ -369,7 +373,7 @@ function serialize(doc: PMNode, src: WeakMap<PMNode, string>): string {
   const out: string[] = []
   doc.forEach(child => {
     const own = src.get(child)
-    const text = (own ?? nodeToChunk(child.toJSON() as JNode)).trim()
+    const text = trimKonspektChunk(own ?? nodeToChunk(child.toJSON() as JNode))
     if (text && !/^(##|###|>)$/.test(text)) out.push(text)
   })
   return out.join('\n\n')
@@ -394,22 +398,6 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   const revealAfterInsert = useRef(false)
   const welcome = desktop && empty && !writing
 
-  useLayoutEffect(() => {
-    if (!desktop || !menu?.origin || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const panel = document.querySelector<HTMLElement>('.bim')
-    if (!panel) return
-    const r = panel.getBoundingClientRect()
-    const from = menu.origin
-    // Translate the clipped square too: viewport clamping may place the panel above its trigger.
-    const start = `inset(0px ${r.width - from.width}px ${r.height - from.height}px 0px round 7px)`
-    const animation = panel.animate([
-      { clipPath: start, transform: `translate(${from.left - r.left}px, ${from.top - r.top}px)` },
-      { clipPath: 'inset(0px round 18px)', transform: 'translate(0px, 0px)' },
-    ], {
-      duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)',
-    })
-    return () => animation.cancel()
-  }, [desktop, menu])
 
   const writingModes = desktop && !!props.onWritingFocusChange
   const structureLocale = `${t('Развернуть раздел')}|${t('Свернуть раздел')}|${t('Содержимое свёрнуто')}`
@@ -453,7 +441,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
   }
 
   const remember = (ed: Editor, text: string) => {
-    const chunks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
+    const chunks = text.split(/\n\s*\n/).map(trimKonspektChunk).filter(Boolean)
     const map = new WeakMap<PMNode, string>()
     let i = 0
     ed.state.doc.forEach(child => { if (chunks[i] !== undefined) map.set(child, chunks[i]); i++ })
@@ -465,7 +453,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
     extensions: [
       StarterKit.configure({
         document: false, paragraph: false, heading: false, blockquote: false, bulletList: false, orderedList: false,
-        listItem: false, codeBlock: false, horizontalRule: false, hardBreak: false, italic: false, strike: false,
+        listItem: false, codeBlock: false, horizontalRule: false, italic: false, strike: false,
       }),
       structureExtension,
       Doc, KText, KTitle, KHeading, KQuote, KSteps, KStep, KErr, KFormula,

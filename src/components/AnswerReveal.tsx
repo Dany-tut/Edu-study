@@ -80,8 +80,8 @@ export default function AnswerReveal({ kind, title, unlocked, compact = false, s
           </span>
         )}
         <span className="flex-1 min-w-0 flex flex-col" style={{ gap: 2 }}>
-          <span style={{ fontSize: (compact ? 13 : 14) * scale, fontWeight: 600, lineHeight: 1.35 }}>
-            {compact ? t('Эталон для сверки') : title || label}
+          <span style={{ fontSize: (compact ? 13 : 14) * scale, fontWeight: 600, lineHeight: 1.35, whiteSpace: 'pre-line' }}>
+            {compact ? t('Эталон для сверки') : (title || label).replace(/\u2028/g, '\n')}
           </span>
           {!compact && (
             <span style={{ fontSize: 12 * scale, lineHeight: 1.35, color: 'var(--color-muted)' }}>{hint}</span>

@@ -293,10 +293,13 @@ const PROSE_BULLET = /^[•▪‣·—–-]\s/
 
 export function proseLines(text: string): ProseLine[] {
   const out: ProseLine[] = []
-  text.split('\n').forEach((raw, i) => {
+  text.split(/\n|\u2028/).forEach((raw, i) => {
     const lead = /^[ \t]*/.exec(raw)![0].length
     const body = raw.slice(lead).trimEnd()
-    if (!body) return
+    if (!body) {
+      if (text.includes('\u2028')) out.push({ key: `l${i}`, text: '\u00a0', style: {} })
+      return
+    }
     // Уровень, а не число пробелов: в исходнике их то два, то три, то четыре, а
     // на экране отступ должен быть один и тот же.
     const level = Math.min(3, Math.ceil(lead / 3))

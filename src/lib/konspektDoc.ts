@@ -13,12 +13,14 @@
 // курсах так: разбор у ученика (parseKonspekt) до и после — одинаковый.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { parseKonspekt, type KBlock } from './konspekt'
+import { parseKonspekt, trimKonspektChunk, type KBlock } from './konspekt'
 import { revealKind } from './answerReveal'
 import { tokenizeInline, type InlineKind } from './markup'
 
 export type JMark = { type: 'bold' | 'code' | 'italic' | 'highlight' | 'link'; attrs?: Record<string, unknown> }
 export type JNode = { type: string; attrs?: Record<string, unknown>; content?: JNode[]; text?: string; marks?: JMark[] }
+
+export { trimKonspektChunk } from './konspekt'
 
 const LEAD = /^\*\*([^*\n]+?)\*\*[ \t]*/
 const CAPS_LEAD = /^([А-ЯЁ][А-ЯЁ ,-]{7,}[А-ЯЁ])[.:!]\s+/
@@ -42,7 +44,14 @@ export function inlineToJSON(s: string): JNode[] {
       if (!piece) continue
       const code = /^\uE000(\d+)\uE001$/.exec(piece)
       if (code) out.push({ type: 'text', text: codes[Number(code[1])], marks: [{ type: 'code' }] })
-      else out.push(marks.length ? { type: 'text', text: piece, marks } : { type: 'text', text: piece })
+      else {
+        // Unicode LINE SEPARATOR keeps an inline break inside the existing chunk.
+        // Literal blank lines continue to delimit top-level blocks.
+        piece.split('\u2028').forEach((line, index) => {
+          if (index) out.push({ type: 'hardBreak' })
+          if (line) out.push(marks.length ? { type: 'text', text: line, marks } : { type: 'text', text: line })
+        })
+      }
     }
   }
   return out
@@ -71,7 +80,7 @@ const sig = (marks: JMark[] = []) => JSON.stringify(marks.map(m => [m.type, m.at
 export function inlineToText(nodes: JNode[] = []): string {
   const runs: Array<{ text: string; marks: JMark[] }> = []
   for (const n of nodes) {
-    if (n.type === 'hardBreak') { runs.push({ text: '\n', marks: [] }); continue }
+    if (n.type === 'hardBreak') { runs.push({ text: '\u2028', marks: [] }); continue }
     const prev = runs[runs.length - 1]
     if (prev && sig(prev.marks) === sig(n.marks)) prev.text += n.text ?? ''
     else runs.push({ text: n.text ?? '', marks: n.marks ?? [] })
@@ -80,7 +89,7 @@ export function inlineToText(nodes: JNode[] = []): string {
 }
 
 /** Подпись лида так, как её видит ученик: без точки или двоеточия в конце. */
-const bare = (s: string) => s.trim().replace(/[.:]+$/, '').trim()
+const bare = (s: string) => trimKonspektChunk(trimKonspektChunk(s).replace(/[.:]+$/, ''))
 
 const inl = (type: string, s: string, attrs?: Record<string, unknown>): JNode => {
   const content = inlineToJSON(s)
@@ -120,8 +129,8 @@ const linesToParts = (text: string): JNode[] => {
 
 /** Тело выноски/блока: разбор как у ученика, иначе строки текста. */
 const bodyParts = (body: string): JNode[] => {
-  const b = body.trim() ? parseKonspekt(body.trim()) : null
-  return b ? partsFromBlocks(b) : body.trim() ? linesToParts(body.trim()) : [{ type: 'kText' }]
+  const b = trimKonspektChunk(body) ? parseKonspekt(trimKonspektChunk(body)) : null
+  return b ? partsFromBlocks(b) : trimKonspektChunk(body) ? linesToParts(trimKonspektChunk(body)) : [{ type: 'kText' }]
 }
 
 // ─── Абзац ⇄ узел верхнего уровня ────────────────────────────────────────────
@@ -130,7 +139,7 @@ const bodyParts = (body: string): JNode[] => {
 export function chunkToJSON(chunk: string): JNode {
   const src = chunk
   const fig = FIGURE.exec(chunk.trim())
-  if (fig) return { type: 'kFigure', attrs: { src, key: fig[2].slice(4), caption: fig[1].trim() } }
+  if (fig) return { type: 'kFigure', attrs: { src, key: fig[2].slice(4), caption: trimKonspektChunk(fig[1]) } }
 
   const lead = LEAD.exec(chunk)
   const reveal = revealKind(chunk)
@@ -197,7 +206,7 @@ function partsToText(parts: JNode[] = []): string {
         (p.content ?? []).forEach((st, i) => {
           const [head, ...extra] = st.content ?? []
           const start = Number(p.attrs?.start ?? 1) || 1
-          lines.push(`**Шаг ${start + i}.** ${txt(head)}`.trimEnd())
+          lines.push(trimKonspektChunk(`**Шаг ${start + i}.** ${txt(head)}`))
           if (extra.length) lines.push(partsToText(extra))
         })
         break
@@ -208,7 +217,7 @@ function partsToText(parts: JNode[] = []): string {
 
 /** Заголовок с лидом: если учитель его не менял — исходный лид байт в байт. */
 function leadFor(n: JNode, titleNode: JNode | undefined, fallbackDot = '.'): string {
-  const title = txt(titleNode).trim()
+  const title = trimKonspektChunk(txt(titleNode))
   const orig = String(n.attrs?.title ?? n.attrs?.label ?? '')
   const raw = String(n.attrs?.lead ?? '')
   if (raw && title === orig) return raw
@@ -222,10 +231,10 @@ export function nodeToChunk(n: JNode): string {
   switch (n.type) {
     case 'kFigure': return `![${String(n.attrs?.caption ?? '')}](img:${String(n.attrs?.key ?? '')})`
     case 'kHero': return `${String(n.attrs?.lead ?? '**Вопрос из работы.** ')}${txt(first)}`
-    case 'kMeta': return `${leadFor(n, first)}${txt(rest[0])}`.trim()
-    case 'kCallout': return `${leadFor(n, first)}${partsToText(rest)}`.trim()
-    case 'kDetails': return `${leadFor(n, first)}— ${partsToText(rest)}`.trim()
-    case 'kReveal': return `${leadFor(n, first)}${partsToText(rest)}`.trim()
+    case 'kMeta': return trimKonspektChunk(`${leadFor(n, first)}${txt(rest[0])}`)
+    case 'kCallout': return trimKonspektChunk(`${leadFor(n, first)}${partsToText(rest)}`)
+    case 'kDetails': return trimKonspektChunk(`${leadFor(n, first)}— ${partsToText(rest)}`)
+    case 'kReveal': return trimKonspektChunk(`${leadFor(n, first)}${partsToText(rest)}`)
     case 'kPrompt': {
       const lead = String(n.attrs?.lead ?? '**Готовый промпт для ИИ.** ')
       const note = rest[0] ? ' ' + txt(rest[0]) : ''
@@ -248,6 +257,6 @@ export function nodeToChunk(n: JNode): string {
 
 /** Конспект → документ редактора. */
 export function theoryToDoc(theory: string): JNode {
-  const chunks = theory.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
+  const chunks = theory.split(/\n\s*\n/).map(trimKonspektChunk).filter(Boolean)
   return { type: 'doc', content: chunks.length ? chunks.map(chunkToJSON) : [{ type: 'kGeneric', attrs: { src: '' }, content: [{ type: 'kText' }] }] }
 }

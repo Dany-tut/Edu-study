@@ -60,14 +60,14 @@ function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anc
     case 'meta':
       return (
         <div className="k-meta">
-          <span style={{ fontSize: '0.8125em', fontWeight: 600, lineHeight: 1.85, color: 'var(--color-text-3)' }}>{b.label}</span>
+          <span style={{ fontSize: '0.8125em', fontWeight: 600, lineHeight: 1.85, color: 'var(--color-text-3)' }}><span style={{ whiteSpace: 'pre-line' }}>{b.label.replace(/\u2028/g, '\n')}</span></span>
           {rt(b.text, k, SMALL)}
         </div>
       )
     case 'h2':
-      return <h2 id={anchor} className="k-h2" style={{ margin: '0.6em 0 0', fontSize: '1.25em', lineHeight: 1.4, fontWeight: 700, color: 'var(--color-text)' }}>{b.text}</h2>
+      return <h2 id={anchor} className="k-h2" style={{ margin: '0.6em 0 0', fontSize: '1.25em', lineHeight: 1.4, fontWeight: 700, color: 'var(--color-text)' }}><span style={{ whiteSpace: 'pre-line' }}>{b.text.replace(/\u2028/g, '\n')}</span></h2>
     case 'h3':
-      return <h3 id={anchor} className="k-h3" style={{ margin: '0.25em 0 0', fontSize: '1em', lineHeight: 1.5, fontWeight: 650, color: 'var(--color-text)' }}>{b.text}</h3>
+      return <h3 id={anchor} className="k-h3" style={{ margin: '0.25em 0 0', fontSize: '1em', lineHeight: 1.5, fontWeight: 650, color: 'var(--color-text)' }}><span style={{ whiteSpace: 'pre-line' }}>{b.text.replace(/\u2028/g, '\n')}</span></h3>
     case 'text':
       return <>{rt(b.text, k)}</>
     case 'quote':
@@ -123,7 +123,7 @@ function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anc
         <div className="k-callout" style={{ ...CARD, padding: '0.875em 1em', display: 'flex', gap: '0.75em', alignItems: 'flex-start' }}>
           <Tile soft={tone.soft} ink={tone.ink}><tone.Icon size="1.125em" /></Tile>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.5em', paddingTop: '0.25em' }}>
-            <span style={{ fontSize: '0.9375em', fontWeight: 650, lineHeight: 1.45, color: 'var(--color-text)' }}>{b.title}</span>
+            <span style={{ fontSize: '0.9375em', fontWeight: 650, lineHeight: 1.45, color: 'var(--color-text)' }}><span style={{ whiteSpace: 'pre-line' }}>{b.title.replace(/\u2028/g, '\n')}</span></span>
             <Blocks blocks={b.body} rt={(x, kk, st) => rt(x, kk, { ...SMALL, color: 'var(--color-text-2)', ...st })} k={k} />
           </div>
         </div>
@@ -140,7 +140,7 @@ function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anc
             style={{ gap: '0.75em', padding: '0.75em 0.875em', border: 0, borderRadius: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 'inherit', cursor: 'pointer', color: 'var(--color-text)' }}
           >
             <Tile soft="var(--color-accent-soft)" ink="var(--color-accent)"><Sparkles size="1.0625em" /></Tile>
-            <span style={{ flex: 1, minWidth: 0, fontSize: '0.875em', fontWeight: 600, lineHeight: 1.35 }}>{b.title}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: '0.875em', fontWeight: 600, lineHeight: 1.35 }}><span style={{ whiteSpace: 'pre-line' }}>{b.title.replace(/\u2028/g, '\n')}</span></span>
             <span className="flex items-center flex-shrink-0" style={{
               gap: '0.25em', height: '2em', padding: '0 0.75em', borderRadius: 999,
               border: '1px solid var(--color-border-soft)', background: 'var(--color-bg-card)', fontSize: '0.8125em', fontWeight: 600,
@@ -182,7 +182,7 @@ function PromptCard({ text, note, rt, k }: { text: string; note: string; rt: Ren
           <OpticalText as="iskra-button-label">{t('Копировать')}</OpticalText>
         </button>
       </div>
-      <div style={{ padding: '0.625em 0.75em', borderRadius: '0.625em', background: 'var(--color-bg-3)', fontSize: '0.9375em', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }}>{text}</div>
+      <div style={{ padding: '0.625em 0.75em', borderRadius: '0.625em', background: 'var(--color-bg-3)', fontSize: '0.9375em', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }}>{text.replace(/\u2028/g, '\n')}</div>
       {note && rt(note, `${k}-n`, { fontSize: '0.8125em', lineHeight: 1.45, color: 'var(--color-text-3)' })}
     </div>
   )
