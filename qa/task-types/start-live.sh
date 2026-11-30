@@ -7,6 +7,10 @@ release="https://github.com/supabase/cli/releases/download/v${version}"
   grep -F "$asset" checksums.txt | sha256sum -c - && sudo dpkg -i "$asset")
 work=/tmp/iskra-task-types
 python3 scripts/security/prepareLocalSupabase.py --workdir "$work"
+# The baseline helper adds other functions that this acceptance does not call.
+for name in reset-student-password reset-teacher-password provision-student-account; do
+  rm -r "$work/supabase/functions/$name"
+done
 cp -R supabase/functions/diagnostic-tasks "$work/supabase/functions/"
 mkdir -p "$work/supabase/functions/_shared"
 cp supabase/functions/_shared/taskGrader.generated.mjs "$work/supabase/functions/_shared/"
