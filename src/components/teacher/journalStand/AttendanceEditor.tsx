@@ -135,7 +135,9 @@ export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted,
   const title = cells.length === 1 ? cells[0].student.name : transfer ? 'Перенос прошлых уроков' : 'Оценки за урок'
   const subtitle = [...new Set(cells.map(c => c.column.title))].slice(0, 3).join(' · ')
   const footer = <><button type="button" className="cj-button ja-action" onClick={close}><OpticalText as="iskra-button-label">Отмена</OpticalText></button><button type="button" className="cj-button cj-primary ja-action" disabled={busy || !dirty || blocked || invalidPercent} onClick={() => void save()}><OpticalText as="iskra-button-label">{busy ? 'Сохранение…' : 'Сохранить'}</OpticalText></button></>
-  const compact = PLATFORM === 'pc' && !mobile && !transfer && cells.length > 1 && new Set(cells.map(cell => cell.student.id)).size > 1
+  // «По одному / Доска» — всегда, когда в окне больше одной отметки: урок в записи,
+  // перенос и строка одного ученика тоже. ПК и айпад (айпад — нажатием, без ховера).
+  const compact = (PLATFORM === 'pc' || PLATFORM === 'ipad') && !mobile && cells.length > 1
   const renderMark = (cell: JournalCell, i: number) => {
         const recording = recordings[i]
         const m = draft[i]

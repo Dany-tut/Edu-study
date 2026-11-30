@@ -14,6 +14,10 @@ type Mark = { present: boolean | null; grade: number | null }
 const VIEW_KEY = 'iskra:attendance-view:v1'
 const cellKey = (cell: JournalCell) => `${cell.event?.id}:${cell.student.id}`
 function initials(name: string) { return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase() }
+function lessonDay(cell: JournalCell) {
+  const day = cell.event?.date ?? cell.column.date
+  return day ? String(Number(day.slice(8, 10))) : '—'
+}
 function shortName(name: string) {
   const parts = name.trim().split(/\s+/)
   return parts.length > 1 ? `${parts[0]} ${parts[1][0]}.` : name
@@ -38,6 +42,11 @@ export default function AttendanceRoster({ cells, marks, busy, renderEditor }: {
   const selected = Math.max(0, cells.findIndex(cell => cellKey(cell) === active))
   const openedIndex = opened ? cells.findIndex(cell => cellKey(cell) === opened) : -1
   const selectedKey = cells[selected] ? cellKey(cells[selected]) : ''
+  // Строка одного ученика: чипы различаются уроком, а не именем.
+  const byLesson = new Set(cells.map(cell => cell.student.id)).size === 1
+  const chipLabel = (cell: JournalCell) => byLesson ? cell.column.title : shortName(cell.student.name)
+  const chipBadge = (cell: JournalCell) => byLesson ? lessonDay(cell) : initials(cell.student.name)
+  const heading = (cell: JournalCell) => byLesson ? cell.column.title : cell.student.name
   useScrollFades(host, true, '.ar-strip, .ar-board')
 
   function cancelClose() { if (closeTimer.current) clearTimeout(closeTimer.current); closeTimer.current = null }
@@ -69,7 +78,7 @@ export default function AttendanceRoster({ cells, marks, busy, renderEditor }: {
     const place = () => {
       const anchor = anchors.current.get(opened)?.getBoundingClientRect()
       if (!anchor) return
-      const width = Math.min(370, window.innerWidth - 24)
+      const width = popover.current?.offsetWidth || Math.min(370, window.innerWidth - 24)
       const maxHeight = Math.min(320, window.innerHeight - 24)
       const height = Math.min(popover.current?.offsetHeight ?? 240, maxHeight)
       const left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12))
@@ -108,7 +117,7 @@ export default function AttendanceRoster({ cells, marks, busy, renderEditor }: {
         const key = cellKey(cell), mark = marks[index]
         return <button key={key} ref={node => { if (node) anchors.current.set(key, node); else anchors.current.delete(key) }}
           type="button" data-hover="layer" className="ar-student" data-current={selected === index || undefined}
-          aria-label={`${cell.student.name} · ${status(mark)}`} aria-pressed={selected === index}
+          aria-label={`${heading(cell)} · ${status(mark)}`} aria-pressed={selected === index}
           aria-expanded={view === 'board' ? opened === key : undefined} aria-controls={view === 'board' && opened === key ? id : undefined}
           onClick={event => {
             if (view === 'board') {
@@ -117,30 +126,30 @@ export default function AttendanceRoster({ cells, marks, busy, renderEditor }: {
             } else select(index)
           }}
           onPointerEnter={event => { if (view === 'board' && event.pointerType === 'mouse') open(key) }}
-          onPointerLeave={() => { if (view === 'board') scheduleClose() }}
+          onPointerLeave={event => { if (view === 'board' && event.pointerType === 'mouse') scheduleClose() }}
           onFocus={() => { if (view === 'board' && !suppressFocus.current) open(key) }}
           onBlur={event => { if (view === 'board' && !popover.current?.contains(event.relatedTarget as Node)) scheduleClose() }}
           onKeyDown={event => {
             const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
             if (direction) { event.preventDefault(); select((index + direction + cells.length) % cells.length, true) }
           }}>
-          <span className="ar-avatar" aria-hidden="true">{initials(cell.student.name)}</span>
-          <span className="ar-name" style={textFadeLines(1)} title={cell.student.name}>{shortName(cell.student.name)}</span>
+          <span className="ar-avatar" aria-hidden="true">{chipBadge(cell)}</span>
+          <span className="ar-name" style={textFadeLines(1)} title={heading(cell)}>{chipLabel(cell)}</span>
           <span className="ar-status" data-presence={mark.present === null ? 'empty' : mark.present ? 'present' : 'absent'}>{status(mark)}</span>
         </button>
       })}
     </div>
     {view === 'single' && cells[selected] && <div className="ar-inspector">
-      <div className="ar-inspector-heading"><strong style={textFadeLines(2)}>{cells[selected].student.name}</strong><div className="ar-navigation">
+      <div className="ar-inspector-heading"><strong style={textFadeLines(2)}>{heading(cells[selected])}</strong><div className="ar-navigation">
         <button type="button" data-hover="layer" aria-label={t('Предыдущий ученик')} disabled={selected === 0} onClick={() => select(selected - 1)}><ChevronLeft size={16} /></button>
         <button type="button" data-hover="layer" aria-label={t('Следующий ученик')} disabled={selected === cells.length - 1} onClick={() => select(selected + 1)}><ChevronRight size={16} /></button>
       </div></div>
       {renderEditor(cells[selected], selected)}
     </div>}
-    {view === 'board' && openedIndex >= 0 && createPortal(<div ref={popover} id={id} className="course-journal ar-popover" role="dialog" aria-label={cells[openedIndex].student.name}
-      style={{ left: position.left, top: position.top, maxHeight: position.maxHeight, zIndex: Z.popover }} onPointerEnter={cancelClose} onPointerLeave={scheduleClose}
+    {view === 'board' && openedIndex >= 0 && createPortal(<div ref={popover} id={id} className="course-journal ar-popover" role="dialog" aria-label={heading(cells[openedIndex])}
+      style={{ left: position.left, top: position.top, maxHeight: position.maxHeight, zIndex: Z.popover }} onPointerEnter={cancelClose} onPointerLeave={event => { if (event.pointerType === 'mouse') scheduleClose() }}
       onFocus={cancelClose} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) scheduleClose() }}>
-      <div className="ar-inspector-heading"><strong style={textFadeLines(2)}>{cells[openedIndex].student.name}</strong><button type="button" data-hover="layer" className="ar-dismiss" aria-label={t('Закрыть быстрые отметки')} onClick={() => close(true)}><X size={14} /></button></div>
+      <div className="ar-inspector-heading"><strong style={textFadeLines(2)}>{heading(cells[openedIndex])}</strong><button type="button" data-hover="layer" className="ar-dismiss" aria-label={t('Закрыть быстрые отметки')} onClick={() => close(true)}><X size={14} /></button></div>
       {renderEditor(cells[openedIndex], openedIndex)}
       {busy && <span className="ar-saving" role="status">{t('Сохранение…')}</span>}
     </div>, document.body)}

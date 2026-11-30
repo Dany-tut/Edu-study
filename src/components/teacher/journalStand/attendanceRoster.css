@@ -43,3 +43,12 @@
   border-color:transparent; box-shadow:inset 0 0 0 2px currentColor;
 }
 :is(.ar,.ar-popover) .ja-options .cj-button[data-status-tone]:focus-visible { outline:2px solid var(--color-accent); outline-offset:3px; }
+
+/* Перенос: оценка ДЗ «2–5 или %» переносится на вторую строку в узком поповере. */
+:is(.ar,.ar-popover) .ja-options.ja-hw-score { flex-wrap:wrap; }
+
+/* iPad: всё нажатием, цели не меньше 44 px. */
+[data-platform='ipad'] :is(.ar,.ar-popover) .ja-options .cj-button { min-height:44px; min-width:44px; }
+[data-platform='ipad'] .ar-navigation button,[data-platform='ipad'] .ar-dismiss { width:44px; height:44px; border-radius:12px; }
+[data-platform='ipad'] .ar-strip .ar-student { flex-basis:104px; min-height:88px; }
+[data-platform='ipad'] .ar-popover { width:min(400px,calc(100vw - 24px)); }
