@@ -5,8 +5,8 @@
 .bim-groups button { border:0; border-radius:999px; background:transparent; color:var(--color-text-3); font:inherit; font-size:12px; padding:6px 7px; cursor:pointer; }
 .bim-groups button[aria-pressed=true] { color:var(--color-purple-text); background:var(--color-purple-soft); }
 .bim-options { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:5px; padding:3px; }
-.bim-card { min-width:0; position:relative; display:flex; flex-direction:row; align-items:center; gap:10px; padding:6px; border:1px solid var(--color-border-medium); border-radius:10px; background:var(--color-bg-card); }
-.bim-card-preview { width:108px; height:72px; flex:none; padding:5px; box-sizing:border-box; border-radius:5px; border:1px solid var(--color-border-strong); background:var(--color-bg); pointer-events:none; min-width:0; }
+.bim-card { min-width:0; position:relative; display:flex; flex-direction:row; align-items:center; gap:10px; padding:6px; border:1px solid transparent; border-radius:12px; background:transparent; }
+.bim-card-preview { width:108px; height:72px; flex:none; padding:5px; box-sizing:border-box; border-radius:6px; border:1px solid var(--color-border-medium); background:var(--color-bg); pointer-events:none; min-width:0; }
 .bim-option { display:block; width:100%; padding:0 2px 2px; text-align:left; border:0; background:transparent; color:var(--color-text); cursor:pointer; font:inherit; }
 .bim-option::after { content:''; position:absolute; inset:0; border-radius:9px; }
 .bim-option:focus-visible { outline:none; }
@@ -27,9 +27,18 @@
 .bim-example[data-compact] .bim-example-content { flex:1; min-height:0; overflow:hidden; display:block; }
 .bim-example[data-compact] .bim-example-content > * + * { margin-top:8px; }
 .bim-example[data-compact] figcaption { display:none; }
-@media(hover:hover) and (pointer:fine) { .bim-card:hover { border-color:var(--color-accent); } .bim-close:hover { color:var(--color-text); } }
+@media(hover:hover) and (pointer:fine) { .bim-card:hover { background:var(--color-bg-3); } .bim-close:hover { color:var(--color-text); } }
 
 @keyframes bim-in { from { opacity:0; } to { opacity:1; } }
 @media(prefers-reduced-motion:reduce) { .bim,.bim-example-content { animation:none; } }
 .bim-example[data-compact] { font-size:9px; gap:3px; }
 .bim-example[data-compact] .bim-example-subject { display:none; }
+
+/* Compact floating search stays local to this dropdown. */
+.bim-search .ff-control { min-height:36px; height:36px; padding:14px 10px 3px; font-size:12px; line-height:16px; }
+.bim-search .ff-box { border-radius:9px; }
+.bim-search .ff-label { left:10px; right:10px; top:calc(8px + var(--iskra-control-text-offset, 0px)); font-size:12px; line-height:18px; }
+.bim-search[data-floated] .ff-label { transform:translateY(-6px) scale(.786); }
+.bim-miniature { position:relative; width:100%; height:100%; }
+.bim-miniature-sheet { position:absolute; width:240px; font-size:20px; line-height:1.6; transform-origin:0 0; overflow-wrap:normal; }
+.bim-miniature-sheet > small { display:block; font-size:.7em; color:var(--color-text-3); margin-top:4px; }

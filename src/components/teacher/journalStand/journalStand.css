@@ -248,8 +248,7 @@
 .js-col-title { overflow-wrap: anywhere; line-height: 15px; grid-row: 2; max-height: calc(2 * 1lh); overflow: hidden; }
 .js-col-student { grid-row: 2; align-self: start; line-height: 15px; display: inline-flex; align-items: center; gap: 6px; }
 .js-col-student small { background: var(--color-bg-3); color: var(--color-text-2); padding: 1px 6px; border-radius: 99px; font-size: 10px; }
-.js-matrix td[data-upcoming] { background: color-mix(in srgb, var(--color-accent) 7%, var(--color-bg-card)); }
-.js-matrix th[data-upcoming] { background: color-mix(in srgb, var(--color-accent) 12%, var(--color-bg-2)); box-shadow: inset 0 2px var(--color-accent); }
+/* Nearest work is a compact header hint, never another full-height today line. */
 .js-col-meta, .js-col-source { display: flex; align-items: center; justify-content: space-between; gap: 3px; white-space: nowrap; }
 .js-next-label { font-size: 9px; color: var(--color-text-2); font-weight: 650; }
 .js-col-source time { font-size: 9px; color: var(--color-text-2); }
@@ -678,3 +677,10 @@
 [data-platform='pc'] :is(.js-matrix-viewport, .teacher-roster-viewport) > .js-fade-bottom { display: none; }
 .js-grid-content[data-pc-matrix] thead th:first-child { padding-inline: 20px; }
 .js-grid-content[data-pc-matrix] tbody th:first-child { padding-inline-start: 13px; }
+
+/* A pointer click (including restored focus after a mouse-opened dialog) does
+   not leave a focus frame. Keyboard focus and selection semantics stay intact. */
+.js-matrix[data-focus-input='pointer'] :is(.jh-header-link,.js-name,.js-cell):focus { outline:none; }
+.js-matrix .jh-header-link { border-radius:6px; }
+
+.js-matrix[data-focus-input='keyboard'] :is(.jh-header-link,.js-name,.js-cell):focus { outline:2px solid currentColor; outline-offset:-2px; }

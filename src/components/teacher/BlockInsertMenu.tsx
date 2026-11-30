@@ -105,7 +105,7 @@ export default function BlockInsertMenu({ anchor, onPick, onClose }: {
     <div ref={ref} className="bim" role="dialog" aria-label={t('Добавить блок')}
     style={{ left: position.left, top: position.top, height: position.height, width: position.width, zIndex: Z.popover }} onKeyDown={navigate}>
     <div className="bim-heading"><strong>{t('Добавить блок')}</strong><button type="button" data-hover="layer" className="bim-close" aria-label={t('Закрыть')} onClick={onClose}><X size={16} /></button></div>
-    <FloatField autoFocus label={t('Поиск блока')} value={query} onChange={setQuery} />
+    <FloatField className="bim-search" autoFocus label={t('Поиск блока')} value={query} onChange={setQuery} />
     <div className="bim-groups" role="group" aria-label={t('Группа блоков')}>
       {[null, ...GROUPS].map(group => <button key={group ?? 'all'} type="button" data-hover="layer" aria-pressed={category === group}
         onClick={() => setCategory(group)}>{t(group ?? 'Все')}</button>)}

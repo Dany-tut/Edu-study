@@ -1,4 +1,4 @@
-import { memo, useRef, useLayoutEffect } from 'react'
+import { memo, useRef, useLayoutEffect, useState } from 'react'
 import type { BlockTemplate } from '../../lib/konspektBlocks'
 import { parseKonspekt } from '../../lib/konspekt'
 import KonspektPara, { type RenderText } from '../konspekt/KonspektBlocks'
@@ -34,19 +34,66 @@ function Diagram({ kind, compact }: { kind: PreviewExample['diagram']; compact: 
       : <><rect x="40" y="25" width="65" height="110" rx="6" fill="currentColor" opacity=".85" /><rect x="145" y="65" width="65" height="70" rx="6" fill="currentColor" opacity=".35" /><text x="29" y="156" fill="currentColor" fontSize="13">Выручка</text><text x="143" y="156" fill="currentColor" fontSize="13">Расходы</text></>}
   </svg>
 }
-function SampleBody({ template, example, compact }: { template: BlockTemplate; example: PreviewExample; compact: boolean }) {
+function SampleBody({ template, example, compact, miniature = false }: { template: BlockTemplate; example: PreviewExample; compact: boolean; miniature?: boolean }) {
   const text = exampleText(template.id, example), blocks = parseKonspekt(text)
   if (template.id === 'meta') return <KonspektPara pid="example-meta" blocks={(example.rows ?? []).map(([label, text]) => ({ k: 'meta', label, text }))} rt={rt} />
   if (template.id === 'fast') return <KonspektPara pid="example-fast" blocks={[{ k: 'details', title: example.text, body: [{ k: 'text', text: example.text }] }]} rt={rt} />
   if (template.id === 'image') return <figure><Diagram kind={example.diagram} compact={compact} /><figcaption>{example.text}</figcaption></figure>
   if (template.id === 'model') return <figure>{example.diagram === 'molecule'
     ? <Model3DThumb src="model:molecule:h2o" style={{ height: compact ? 74 : 210, borderRadius: 12 }} />
-    : <BlockExampleModel shape={example.diagram === 'cube' ? 'cube' : 'tetrahedron'} height={compact ? 74 : 210} still={compact} />}<figcaption>{example.text}</figcaption></figure>
+    : <BlockExampleModel shape={example.diagram === 'cube' ? 'cube' : 'tetrahedron'} height={compact ? 74 : 210} still={compact || miniature} />}<figcaption>{example.text}</figcaption></figure>
   if (template.id === 'check' || template.id === 'after') return <>{compact && <div>{example.text}</div>}<AnswerReveal compact={compact} kind={template.id === 'check' ? 'tap' : 'after-submit'} title={example.text} unlocked={false}><Prose text={example.text} /></AnswerReveal></>
   return <>{blocks ? <KonspektPara pid={`block-example-${template.id}`} blocks={blocks} rt={rt} /> : rt(text, 'example')}{example.author && <small>{example.author}</small>}</>
 }
 
-const Sample = memo(SampleBody, (before, after) => before.compact === after.compact
+// Display-only examples. Short complete sentences suit a thumbnail; insertion
+// still uses the original template object in BlockInsertMenu.
+const COMPACT_EXAMPLES: Readonly<Record<string, Partial<PreviewExample>>> = {
+  p: { text: 'Мембрана защищает клетку.' },
+  h2: { text: 'Строение клетки' },
+  h3: { text: 'Клеточная мембрана' },
+  quote: { text: 'Краткость — сестра таланта.', author: 'А. П. Чехов' },
+  hero: { text: 'Как найти площадь круга?' },
+  meta: { rows: [['Радиус', '3 см'], ['Площадь', '9π см²']] },
+  steps: { steps: ['Запишите радиус.', 'Вычислите S = πr².'] },
+  tip: { text: 'Сначала проверьте единицы.' },
+  warn: { text: 'Не путайте радиус и диаметр.' },
+  errors: { wrong: 'S = 2r.', text: 'S = πr².' },
+  check: { text: 'Чему равна площадь круга?' },
+  after: { text: 'Сверьте ход решения.' },
+  fast: { text: 'Проверьте формулу с ИИ.' },
+  prompt: { text: 'Объясни формулу на простом примере.' },
+  formula: { formula: { ru: '=СУММ(A1:A3)', en: '=SUM(A1:A3)' } },
+}
+
+/** Fixed-width student sheet, scaled as a whole rather than reflowed at 100px. */
+function Miniature({ template, example }: { template: BlockTemplate; example: PreviewExample }) {
+  const viewport = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState({ scale: 0, left: 0, top: 0 })
+  useLayoutEffect(() => {
+    const outer = viewport.current, inner = sheet.current
+    if (!outer || !inner) return
+    const measure = () => {
+      const width = outer.clientWidth, height = outer.clientHeight
+      const naturalHeight = inner.offsetHeight
+      if (!width || !height || !naturalHeight) return
+      const scale = Math.min(width / 240, height / naturalHeight, 1)
+      const next = { scale, left: (width - 240 * scale) / 2, top: (height - naturalHeight * scale) / 2 }
+      setFit(prev => Math.abs(prev.scale - next.scale) < .001 && Math.abs(prev.left - next.left) < .1 && Math.abs(prev.top - next.top) < .1 ? prev : next)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(outer); observer.observe(inner)
+    return () => observer.disconnect()
+  }, [template.id])
+  return <div ref={viewport} className="bim-miniature">
+    <div ref={sheet} className="bim-miniature-sheet" style={{ transform: `scale(${fit.scale})`, left: fit.left, top: fit.top, visibility: fit.scale ? 'visible' : 'hidden' }}>
+      <Sample template={template} example={{ ...example, ...COMPACT_EXAMPLES[template.id] }} compact={false} miniature />
+    </div>
+  </div>
+}
+
+const Sample = memo(SampleBody, (before, after) => before.compact === after.compact && before.miniature === after.miniature
   && sampleContentKey(before.template.id, before.example, before.compact)
     === sampleContentKey(after.template.id, after.example, after.compact))
 
@@ -62,6 +109,6 @@ export default function BlockExamplePreview({ template, sampleIndex = 0, compact
   useLayoutEffect(() => { ref.current?.setAttribute('inert', '') }, [])
   return <div ref={ref} className="bim-example" data-compact={compact || undefined} data-example={template.id} data-sample={index}>
     <div className="bim-example-subject"><span>{example.subject}</span><span>{index + 1} / {examples.length}</span></div>
-    <div className="bim-example-content" key={contentKey}><Sample template={template} example={example} compact={compact} /></div>
+    <div className="bim-example-content" key={contentKey}><>{compact ? <Miniature template={template} example={example} /> : <Sample template={template} example={example} compact={false} />}</></div>
   </div>
 }

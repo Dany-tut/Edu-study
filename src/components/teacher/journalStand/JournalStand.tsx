@@ -1,3 +1,4 @@
+import { usePointerFocus } from '../../../lib/usePointerFocus'
 import OpticalText from '../../OpticalText'
 import Modal from '../../Modal'
 import { type StudentPerson } from '../../../lib/studentPersonRoster'
@@ -39,7 +40,7 @@ import TeacherSelect from '../TeacherSelect'
 import { ArrowLeft, BookOpen, CalendarCheck, Check, ChevronRight, CircleAlert, ClipboardList, ClipboardPaste, LayoutGrid, Play, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from '../../icons/appIcons'
 import { useScrollEdges } from './useScrollEdges'
 import { matrixRuns } from './matrixRuns'
-import { todayBoundary } from './matrixTimeline'
+import { todayBoundary, nearestWorkColumn } from './matrixTimeline'
 import { columnSpacers } from './columnWindow'
 import { useColumnWindow } from './useColumnWindow'
 import { LessonStatusCard } from './LessonStatusCard'
@@ -540,6 +541,7 @@ export function Matrix(props: MatrixProps) {
     if (entry) props.onOpenWork?.(entry.student.id, w.slot.ref)
     else props.onOpenAssignment?.(w.slot.ref)
   }
+  usePointerFocus(host)
   return <section className="course-journal js-matrix teacher-table" ref={host} data-report-open={drawerOpen || undefined}
     aria-label={'Журнал успеваемости · ' + groupLabel}>
     <div className="js-toolbar-slot"><MatrixTools selected={selected} set={v => {setReportHost(null); set(v)}} picker={picker}
@@ -674,8 +676,8 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
   const trackCount = Math.max(1, columnCount)
   // Reserve the source line across the roster when a work column mixes sources.
   const showSourceLine = withWork && columns.some(({ source }) => source === null)
-  const nearest = withWork ? columns.reduce<string | null>((min, { upcoming }) =>
-    upcoming && (!min || upcoming < min) ? upcoming : min, null) : null
+  const nearestIndex = withWork ? nearestWorkColumn(columns.map(c => c.upcoming)) : -1
+  const nearest = nearestIndex >= 0 ? columns[nearestIndex].upcoming : null
   const pendingSelection = useRef(false)
   useLayoutEffect(() => {
     pendingSelection.current = !!detail
@@ -697,7 +699,7 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     if (cell.bottom > bottom) wrap.scrollTop += cell.bottom - bottom + 6
     else if (cell.top < box.top + head) wrap.scrollTop += cell.top - box.top - head - 6
   }, [detail, selected.student, work?.slot.ref, frame, viewport, window.start, window.end])
-  const jumpToNearest = () => window.reveal(columns.findIndex(c => c.upcoming === nearest))
+  const jumpToNearest = () => window.reveal(nearestIndex)
 
   function columnTab(event: KeyboardEvent<HTMLTableElement>) {
     if (event.key !== 'Tab' || !(event.target instanceof HTMLElement)) return
@@ -755,13 +757,13 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
                 {nearest && <button className="js-next-link" type="button" onClick={jumpToNearest}><OpticalText as="iskra-button-label">К ближайшей работе</OpticalText> <ChevronRight size={11}/></button>}
               </div></th>
               {before.map((span, i) => <th key={"before-" + i} aria-hidden="true" className="js-grid-gutter" colSpan={span} />)}
-              {mountedColumns.map(({ col, displayDate, source, hasHomework, upcoming }, i) => (
-                <th scope="col" aria-colindex={window.start + i + 2} key={col.ref} data-today-edge={todayEdge === window.start + i ? 'before' : todayEdge === columns.length && window.start + i === columns.length - 1 ? 'after' : undefined} data-upcoming={!!nearest && upcoming === nearest || undefined}>
+              {mountedColumns.map(({ col, displayDate, source, hasHomework }, i) => (
+                <th scope="col" aria-colindex={window.start + i + 2} key={col.ref} data-today-edge={todayEdge === window.start + i ? 'before' : todayEdge === columns.length && window.start + i === columns.length - 1 ? 'after' : undefined} data-nearest-work={nearestIndex === window.start + i || undefined}>
                   <div className="js-head-slots">
                   <div className="js-col-meta">
                     <time dateTime={displayDate ?? undefined}>{shortDate(displayDate)}</time>
-                    {todayEdge !== null && (todayEdge === window.start + i || todayEdge === columns.length && window.start + i === columns.length - 1) && <span className="js-today-label">Сегодня</span>}
-                    {nearest && upcoming === nearest && <span className="js-next-label" title={'Ближайшая работа · ' + shortDate(nearest)}>Ближайшая</span>}
+                    {todayEdge !== null && (todayEdge === window.start + i || todayEdge === columns.length && window.start + i === columns.length - 1) && <span className="js-today-label" title="Граница между прошедшими и предстоящими датами">Сегодня {today.slice(8, 10)}.{today.slice(5, 7)}</span>}
+                    {nearest && nearestIndex === window.start + i && <span className="js-next-label" title={'Ближайшая работа · ' + shortDate(nearest)}>Ближайшая</span>}
                   </div>
                   {withWork ? (onOpenAssignment
                     ? <button type="button" className="js-col-title jh-header-link" title={'Все работы · ' + col.title} aria-label={'Все работы · ' + col.title} onClick={() => onOpenAssignment(col.ref)}><span className="js-work-title-text"><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button>
@@ -779,7 +781,7 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
                       ]} />}
                   </div>}
                   {withWork && <div className="js-col-source">{hasHomework && (source ? <Source value={source} /> : 'Разные источники')}
-                    {nearest && upcoming === nearest && col.due === nearest && col.due !== displayDate &&
+                    {nearest && nearestIndex === window.start + i && col.due === nearest && col.due !== displayDate &&
                       <time dateTime={nearest}>до {shortDate(nearest).replace(/\s\d{4}$/, '')}</time>}
                   </div>}
                   </div>
@@ -812,7 +814,7 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
                   </div>
                 </th>
                 {before.map((span, i) => <td key={"before-" + i} aria-hidden="true" className="js-grid-gutter" colSpan={span} />)}
-                {rows.get(student.id)?.map(({ item: { col, source, upcoming }, span }) => {
+                {rows.get(student.id)?.map(({ item: { col, source }, span }) => {
                   const w = byStudent.get(student.id)?.get(col.ref)
                   const unavailable = !withWork && !!onOpenAttendance && !w?.attendanceCell
                   const active = selected.student === student.id && detail === col.ref
@@ -821,7 +823,7 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
                     ...(selected.tab !== 'Работы' ? attendanceWords(w) : []),
                     ...(unavailable && w.attendanceReason && w.attendanceReason !== 'Запись урока' ? [w.attendanceReason] : []),
                   ].join(' · ')
-                  return <td key={col.ref} aria-colindex={(columnPositions.get(col.ref) ?? 0) + 2} colSpan={span} className={!w ? 'js-unassigned-run' : undefined} data-upcoming={!!nearest && upcoming === nearest || undefined}>{w ? (
+                  return <td key={col.ref} aria-colindex={(columnPositions.get(col.ref) ?? 0) + 2} colSpan={span} className={!w ? 'js-unassigned-run' : undefined}>{w ? (
                     <button type="button" disabled={unavailable} data-selected-work={active || undefined} aria-pressed={active}
                       className="js-cell" aria-label={label} title={contextEnabled ? [
                         ...(!withWork ? [t(w.present === true ? 'Был' : w.present === false ? 'Пропуск' : 'Нет отметки')] : []),

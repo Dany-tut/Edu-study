@@ -16,3 +16,17 @@ export function todayBoundary(dates: readonly (string | null | undefined)[], tod
   }
   return lastDated < 0 ? null : lastDated + 1
 }
+
+/** One primary nearest-work column. Equal deadlines keep display order, so
+ * the hint and the jump action cannot refer to different columns. */
+export function nearestWorkColumn(deadlines: readonly (string | null | undefined)[]): number {
+  let index = -1
+  for (let i = 0; i < deadlines.length; i++) {
+    const day = deadlines[i]
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue
+    const value = new Date(`${day}T00:00:00.000Z`)
+    if (!Number.isFinite(value.getTime()) || value.toISOString().slice(0, 10) !== day) continue
+    if (index < 0 || day < deadlines[index]!) index = i
+  }
+  return index
+}
