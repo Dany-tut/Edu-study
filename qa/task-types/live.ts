@@ -18,10 +18,10 @@ async function result(request: PromiseLike<{ data: any, error: any }>) {
   if (error) throw Error(error.message)
   return data
 }
-async function login(role: 'teacher' | 'student') {
+async function login(role: 'admin' | 'teacher' | 'student') {
   const email = `qa-${role}-${randomUUID()}@example.com`
   const password = randomUUID()
-  await result(admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { role } }))
+  await result(admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { role: role === 'admin' ? 'admin' : 'student' } }))
   const account = client()
   const user = await result(account.auth.signInWithPassword({ email, password }))
   assert.ok(user.session)
@@ -38,9 +38,20 @@ function totp(secret: string) {
 }
 const teacher = await login('teacher')
 const student = await login('student')
+const operator = await login('admin')
+const invite = await result(operator.account.rpc('admin_create_teacher_invite', {
+  p_email: teacher.email, p_hidden_tabs: [], p_hidden_widgets: [],
+  p_course_assignments: [], p_group_ids: [], p_subjects: ['chemistry'],
+}))
+await result(teacher.account.rpc('apply_teacher_invite', { p_token: invite }))
+const profile = await result(teacher.account.from('profiles').select('role').eq('id', teacher.id).single())
+assert.equal(profile.role, 'teacher')
+assert.equal(await result(teacher.account.rpc('is_staff')), true, 'Invited teacher role reaches PostgREST')
 const enrollment = await result(teacher.account.auth.mfa.enroll({ factorType: 'totp' }))
 await result(teacher.account.auth.mfa.challengeAndVerify({ factorId: enrollment.id, code: totp(enrollment.totp.secret) }))
 assert.equal((await result(teacher.account.auth.mfa.getAuthenticatorAssuranceLevel())).currentLevel, 'aal2')
+assert.equal(await result(teacher.account.rpc('mfa_ok')), true, 'AAL2 reaches PostgREST')
+assert.equal(await result(teacher.account.rpc('is_staff')), true, 'MFA retains staff role')
 const lowAssuranceTeacher = client()
 await result(lowAssuranceTeacher.auth.signInWithPassword({ email: teacher.email, password: teacher.password }))
 
@@ -66,7 +77,10 @@ assert.ok((await write(null, saved.version)).error, 'missing question list canno
 assert.equal((await load()).version, saved.version)
 
 const edge = (body: Record<string, unknown>) => student.account.functions.invoke('diagnostic-tasks', { body })
-const projected = await result(edge({ action: 'questions', subject }))
+const legacyProjection = await result(anonymous.rpc('get_diag_questions', { p_subject: subject }))
+assert.equal(legacyProjection.length, 36)
+assert.deepEqual(legacyProjection.find((row: any) => row.id === 'fixture-numeric').payload.task, { publicView: true })
+const projected = await result(anonymous.functions.invoke('diagnostic-tasks', { body: { action: 'questions', subject } }))
 assert.equal(projected.questions.length, 36)
 const byType = new Map(projected.questions.map((row: any) => [row.payload.task?.type, row] as const))
 const manual = new Set(['whiteboard', 'extended', 'speaking', 'imageDescribe', 'imageCompare'])
