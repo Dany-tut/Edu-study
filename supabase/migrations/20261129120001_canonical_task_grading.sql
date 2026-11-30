@@ -283,7 +283,8 @@ create or replace function public.review_diag_task_answer(p_result uuid,p_questi
 language plpgsql security definer set search_path = '' as $$
 declare r public.diag_results; a jsonb; v jsonb; prior jsonb; section text; sec jsonb; was_pending boolean; pending boolean; total_count int; correct_count int;
 begin
- if auth.uid() is null or not public.is_staff() then raise exception 'Teacher access required'; end if;
+ if auth.uid() is null or not coalesce(public.is_staff(),false) or not coalesce(public.mfa_ok(),false) then raise exception 'Teacher access required'; end if;
+ if p_correct is null then raise exception 'Review verdict required'; end if;
  select * into r from public.diag_results where id=p_result for update;
  if not found or not r.completed then raise exception 'Submitted attempt required'; end if;
  a := r.answers->p_question; prior := private.diag_task_annotation(a);
@@ -311,11 +312,12 @@ grant execute on function public.review_diag_task_answer(uuid,text,boolean) to a
 -- or all roll back. Protected row-history triggers remain enabled.
 create or replace function public.load_diag_authoring(p_subject text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare rows jsonb;
+declare rows jsonb; metadata jsonb;
 begin
- if auth.uid() is null or not public.is_staff() then raise exception 'Teacher access required'; end if;
+ if auth.uid() is null or not coalesce(public.is_staff(),false) or not coalesce(public.mfa_ok(),false) then raise exception 'Teacher access required'; end if;
  select coalesce(jsonb_agg(to_jsonb(q) order by q.position,q.id),'[]'::jsonb) into rows from public.diag_questions q where q.subject=p_subject;
- return jsonb_build_object('version',encode(sha256(convert_to(rows::text,'UTF8')),'hex'),'questions',rows);
+ select to_jsonb(t) into metadata from public.custom_diag_tests t where t.id=p_subject;
+ return jsonb_build_object('version',encode(sha256(convert_to(jsonb_build_array(rows,metadata)::text,'UTF8')),'hex'),'questions',rows,'metadata',metadata);
 end $$;
 revoke all on function public.load_diag_authoring(text) from public,anon;
 grant execute on function public.load_diag_authoring(text) to authenticated;
@@ -324,27 +326,33 @@ create or replace function public.save_diag_authoring(p_subject text,p_questions
 language plpgsql security definer set search_path = '' as $$
 declare current jsonb; revision text; item jsonb; payload jsonb; ordinal int := 0;
 begin
- if auth.uid() is null or not public.is_staff() then raise exception 'Teacher access required'; end if;
+ if auth.uid() is null or not coalesce(public.is_staff(),false) or not coalesce(public.mfa_ok(),false) then raise exception 'Teacher access required'; end if;
  if p_subject is null or btrim(p_subject)='' or p_questions is null or jsonb_typeof(p_questions) is distinct from 'array' or length(p_subject)>200 then raise exception 'Invalid test'; end if;
  perform pg_advisory_xact_lock(hashtextextended('diag-authoring:'||p_subject,0));
  current := public.load_diag_authoring(p_subject);
  revision := current->>'version';
- if (p_version is not null and p_version<>revision) or (p_version is null and jsonb_array_length(current->'questions')>0) then raise exception 'Test changed; reopen the editor'; end if;
+ if (p_version is not null and p_version<>revision) or (p_version is null and (jsonb_array_length(current->'questions')>0 or current->'metadata' <> 'null'::jsonb)) then raise exception 'Test changed; reopen the editor'; end if;
  if exists(select 1 from jsonb_array_elements(p_questions) e where jsonb_typeof(e) is distinct from 'object' or not (e ?& array['id','section','text','options','correct']) or jsonb_typeof(e->'options') is distinct from 'array' or jsonb_typeof(e->'text') is distinct from 'string' or jsonb_typeof(e->'section') is distinct from 'string' or jsonb_typeof(e->'correct') is distinct from 'number') then raise exception 'Incomplete question'; end if;
  if exists(select 1 from jsonb_array_elements(p_questions) e where coalesce(btrim(e->>'id'),'')='') then raise exception 'Missing question ID'; end if;
  if (select count(distinct value->>'id') from jsonb_array_elements(p_questions))<>jsonb_array_length(p_questions) then raise exception 'Duplicate question ID'; end if;
  if exists(select 1 from jsonb_array_elements(p_questions) e join public.diag_questions q on q.id=e->>'id' where q.subject<>p_subject) then raise exception 'Question belongs to another test'; end if;
  if p_metadata is not null then
-   insert into public.custom_diag_tests(id,label,accent,icon_key,subject)
+   insert into public.custom_diag_tests as stored(id,label,accent,icon_key,subject)
      values(p_subject,p_metadata->>'label',p_metadata->>'accent',p_metadata->>'icon_key',p_metadata->>'subject')
-     on conflict(id) do update set label=excluded.label,accent=excluded.accent,icon_key=excluded.icon_key,subject=excluded.subject;
+     on conflict(id) do update set label=excluded.label,accent=excluded.accent,icon_key=excluded.icon_key,subject=excluded.subject
+     where (stored.label,stored.accent,stored.icon_key,stored.subject) is distinct from
+           (excluded.label,excluded.accent,excluded.icon_key,excluded.subject);
  end if;
  for item in select * from jsonb_array_elements(p_questions) loop
    payload := coalesce((select q.payload from public.diag_questions q where q.id=item->>'id' and q.subject=p_subject),'{}'::jsonb) || (item-'id'-'section'-'text'-'options'-'correct');
    insert into public.diag_questions as stored(id,subject,section,text,options,correct,payload,position)
      values(item->>'id',p_subject,coalesce(item->>'section',''),coalesce(item->>'text',''),coalesce(item->'options','[]'::jsonb),coalesce((item->>'correct')::int,0),payload,ordinal)
      on conflict(id) do update set section=excluded.section,text=excluded.text,options=excluded.options,correct=excluded.correct,payload=excluded.payload,position=excluded.position
-     where (stored.section,stored.text,stored.options,stored.correct,stored.payload,stored.position) is distinct from (excluded.section,excluded.text,excluded.options,excluded.correct,excluded.payload,excluded.position);
+     where stored.subject=excluded.subject and (stored.section,stored.text,stored.options,stored.correct,stored.payload,stored.position) is distinct from (excluded.section,excluded.text,excluded.options,excluded.correct,excluded.payload,excluded.position);
+   -- Another authoring transaction may claim the same ID after the precheck.
+   if exists(select 1 from public.diag_questions q where q.id=item->>'id' and q.subject<>p_subject) then
+     raise exception 'Question belongs to another test';
+   end if;
    ordinal := ordinal+1;
  end loop;
  delete from public.diag_questions q where q.subject=p_subject and not exists(select 1 from jsonb_array_elements(p_questions) e where e->>'id'=q.id);

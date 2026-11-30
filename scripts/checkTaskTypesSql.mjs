@@ -8,6 +8,7 @@ try {
  create role anon; create role authenticated; create role service_role;
  create schema auth;
  create function auth.uid() returns uuid language sql as $$select case when current_setting('fixture.staff',true)='true' then '11111111-1111-1111-1111-111111111111'::uuid end$$;
+ create function public.mfa_ok() returns boolean language sql as $$select coalesce(current_setting('fixture.mfa',true),'true')='true'$$;
  create function public.is_staff() returns boolean language sql as $$select coalesce(current_setting('fixture.staff',true),'false')='true'$$;
  create table public.custom_diag_tests(id text primary key,label text not null,accent text,icon_key text,subject text);
  create table public.diag_questions(id text primary key, subject text, section text, text text, options jsonb, correct int, payload jsonb, position int);
@@ -91,7 +92,17 @@ try {
  await assert.rejects(()=>write('old',[{...authored[0],correct:'invalid'}],after.version,{label:'Partial'}))
  assert.equal((await load('old')).version,after.version,'failed question save must rollback metadata and questions')
  assert.equal((await db.query(`select * from custom_diag_tests where id='old'`)).rows.length,0)
- await db.exec(`set fixture.staff='false'`)
+ const meta = {label:'Fixture test',accent:'test',icon_key:'book',subject:'old'}
+ const withMeta = await write('old',compact,after.version,meta)
+ assert.notEqual(withMeta.version,after.version,'Metadata is part of the authoring version')
+ await assert.rejects(()=>write('old',compact,after.version,{...meta,label:'Stale'}),/Test changed/)
+ await assert.rejects(()=>write('old',compact,null,meta),/Test changed/)
+ assert.equal((await load('old')).metadata.label,meta.label)
+ await db.exec(`set fixture.mfa='false'`)
+ await assert.rejects(()=>load('old'),/Teacher access required/)
+ await assert.rejects(()=>write('old',compact,withMeta.version),/Teacher access required/)
+ await assert.rejects(()=>db.query(`select review_diag_task_answer(gen_random_uuid(),'fixture',true)`),/Teacher access required/)
+ await db.exec(`set fixture.mfa='true';set fixture.staff='false'`)
  await assert.rejects(()=>load('old'),/Teacher access required/)
  console.log('Isolated PostgreSQL: migration, grants, no key disclosure, server attestation, manual review, immutable submission, legacy grading and stale-task rejection passed.')
 } finally { await db.close() }
