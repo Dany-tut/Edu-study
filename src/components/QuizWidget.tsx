@@ -1,3 +1,4 @@
+import CanonicalWidgetQuiz from './CanonicalWidgetQuiz'
 import OpticalText from './OpticalText'
 import QuizDialogContent from './QuizDialogContent'
 import { textFadeLines } from '../lib/textFades'
@@ -193,6 +194,8 @@ export default function QuizWidget({ active = true, columns = 1, dialog = false 
     return 'var(--color-border-medium)'
   }
 
+  const authored = quizQuestions.filter(question => question.task && question.widgetKind !== 'qod')
+  if (authored.length) return <CanonicalWidgetQuiz questions={authored} dialog={dialog}/>
   if (dialog) return <QuizDialogContent state={quizState} question={question} answers={shuffledAnswers} current={current} questions={quizQuestions} timeLeft={timeLeft} selected={selectedAnswer} results={results} resumeIndex={quizResumeIndex} onStart={handleStart} onStop={handleStop} onAnswer={handleAnswer} onNavigate={reviewQuestion} onNext={handleNext} liveIndex={liveIndex} onRestart={handleRestart}/>
 
   // Done state — score summary

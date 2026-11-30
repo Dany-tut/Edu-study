@@ -35,7 +35,7 @@ const NO_TXT = 'var(--color-red-text)'
 
 interface SectionScore { correct: number; total: number }
 type Scores = Partial<Record<DomainKey, SectionScore>>
-interface SectionProps<C> { cfg: C; step: number; labels: string[]; onComplete: (s: SectionScore) => void }
+interface SectionProps<C> { limit?: number; cfg: C; step: number; labels: string[]; onComplete: (s: SectionScore) => void }
 
 const clampN = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 const shuffleArr = <T,>(a: T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
@@ -536,7 +536,7 @@ function makeSpeedTrial(): { left: GenCell[]; right: GenCell[]; same: boolean } 
   return { left, right, same }
 }
 
-function SpeedSection({ cfg, step, labels, onComplete }: SectionProps<SpeedConfig>) {
+function SpeedSection({ cfg, step, labels, onComplete, limit }: SectionProps<SpeedConfig>) {
   const t = useT()
   const [trial, setTrial] = useState(() => makeSpeedTrial())
   const [remain, setRemain] = useState(cfg.durationSec)
@@ -544,7 +544,8 @@ function SpeedSection({ cfg, step, labels, onComplete }: SectionProps<SpeedConfi
   const [, force] = useState(0)
   const correctRef = useRef(0)
   const done = useRef(false)
-  const target = Math.max(1, Math.round(cfg.durationSec * 0.5))
+  const attemptsRef = useRef(0)
+  const target = limit ?? Math.max(1, Math.round(cfg.durationSec * 0.5))
 
   useEffect(() => {
     const iv = setInterval(() => {
@@ -557,9 +558,11 @@ function SpeedSection({ cfg, step, labels, onComplete }: SectionProps<SpeedConfi
   }, [])
 
   function answer(saysSame: boolean) {
-    if (remain <= 0 || flash !== null) return
+    if (done.current || remain <= 0 || flash !== null) return
     const ok = saysSame === trial.same
     if (ok) correctRef.current++
+    attemptsRef.current++
+    if (limit && attemptsRef.current >= limit) { done.current = true; onComplete({correct:correctRef.current,total:limit}); return }
     setFlash(ok)
     setTimeout(() => { setFlash(null); setTrial(makeSpeedTrial()); force(x => x + 1) }, 160)
   }
@@ -607,9 +610,9 @@ function SpeedSection({ cfg, step, labels, onComplete }: SectionProps<SpeedConfi
 type MemPhase = 'show' | 'recall' | 'feedback'
 const MEM_GRID = 6
 
-function MemorySection({ cfg, step, labels, onComplete }: SectionProps<MemoryConfig>) {
+function MemorySection({ cfg, step, labels, onComplete, limit }: SectionProps<MemoryConfig>) {
   const t = useT()
-  const [schedule]              = useState<MemTrial[]>(() => buildMemorySchedule(cfg.minSpan, cfg.maxSpan, cfg.backward, MEM_GRID))
+  const [schedule]              = useState<MemTrial[]>(() => buildMemorySchedule(cfg.minSpan, cfg.maxSpan, cfg.backward, MEM_GRID).slice(0, limit))
   const [trialIdx, setTrialIdx] = useState(0)
   const [memPhase, setMemPhase] = useState<MemPhase>('show')
   const [lit, setLit]           = useState<number | null>(null)
@@ -955,6 +958,20 @@ const SECTIONS = {
 } as Record<DomainKey, React.FC<SectionProps<never>>>
 
 // ── Main page ──────────────────────────────────────────────────────────────────
+
+/** Embed the existing screening, without inventing four answer options for it. */
+export function EmbeddedScreening({ domain, count, onComplete }: {
+  domain: DomainKey; count: number; onComplete: (score: SectionScore) => void
+}) {
+  const config = loadScreeningConfig()
+  const selected = config[domain]
+  if (!selected || !SECTIONS[domain]) return <p role="alert">Блок недоступен</p>
+  count = Math.max(1, Math.min(40, Math.trunc(count) || 1))
+  const Component = SECTIONS[domain] as unknown as React.ComponentType<SectionProps<typeof selected>>
+  const cfg = { ...selected, adaptive: false, count, trials: count,
+    ...('tasks' in selected ? { tasks: selected.tasks.slice(0, count) } : {}) }
+  return <Component cfg={cfg} limit={count} step={0} labels={[selected.info.short]} onComplete={onComplete}/>
+}
 
 type Mode = 'name' | 'intro' | 'run' | 'results'
 

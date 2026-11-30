@@ -1,3 +1,6 @@
+import { EmbeddedScreening } from './CognitiveScreeningPage'
+import type { DomainKey } from '../data/screeningConfig'
+import DiagnosticTaskAnswer from '../components/DiagnosticTaskAnswer'
 import OpticalText from '../components/OpticalText'
 import { textFadeStyle } from '../lib/textFades'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
@@ -713,7 +716,7 @@ export default function DiagnosticTestPage() {
         token: ownerToken, name: studentName.trim() || 'Аноним', subject: fetchSubject,
         answers: next, completed: false, studentId: assignedStudentId, assignmentId,
       }).then(r => {
-        if (r?.feedback) setFeedback(r.feedback)
+        if (r?.feedback) setFeedback(previous => ({ ...previous, ...r.feedback }))
         // Уверенность — к уже записанному ответу: верность база берёт из строки.
         if (r && conf !== null) void logDiagConfidence(ownerToken, qid, conf)
         return r
@@ -794,7 +797,7 @@ export default function DiagnosticTestPage() {
     void saveDiagProgress({
       token: ownerToken, name: studentName.trim() || 'Аноним', subject: fetchSubject,
       answers: chosen, completed: false, studentId: assignedStudentId, assignmentId,
-    }).then(r => { if (r?.feedback) setFeedback(r.feedback) })
+    }).then(r => { if (r?.feedback) setFeedback(previous => ({ ...previous, ...r.feedback })) })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLinkMode, step, questions.length, chosen])
 
@@ -1100,7 +1103,11 @@ export default function DiagnosticTestPage() {
             )}
 
             {/* Термин в таблицу: ячейка «?» — поле ввода, ответ уходит кнопкой или Enter */}
-            {q.kind === 'term' && (() => {
+            {q.type === 'screening' && picked === undefined && <EmbeddedScreening key={q.id} domain={(q.screeningDomain ?? 'matrices') as DomainKey} count={q.screeningCount ?? 5}
+              onComplete={score => pick(JSON.stringify({ v: 'screening-1', domain: q.screeningDomain, ...score }))}/>}
+            {q.task && <DiagnosticTaskAnswer key={q.id} task={q.task} picked={picked} gated={askConfidence && picked === undefined && confident === null} onSubmit={pick}/>}
+
+            {!q.task && q.kind === 'term' && (() => {
               const blank = Object.keys(q.table?.emptyCells ?? {})[0]
               const locked = picked !== undefined
               const gated = askConfidence && !locked && confident === null
@@ -1166,7 +1173,7 @@ export default function DiagnosticTestPage() {
             })()}
 
             {/* Options */}
-            {q.kind !== 'term' && <div style={{ display: 'flex', flexDirection: 'column', gap: 10, opacity: askConfidence && picked === undefined && confident === null ? 0.45 : 1, pointerEvents: askConfidence && picked === undefined && confident === null ? 'none' : 'auto', transition: 'opacity 0.15s' }}>
+            {!q.task && q.type !== 'screening' && q.kind !== 'term' && <div style={{ display: 'flex', flexDirection: 'column', gap: 10, opacity: askConfidence && picked === undefined && confident === null ? 0.45 : 1, pointerEvents: askConfidence && picked === undefined && confident === null ? 'none' : 'auto', transition: 'opacity 0.15s' }}>
               {optionOrder.map((canon, place) => {
                 const opt = q.options[canon]
                 const isChosen = picked === canon
@@ -1234,6 +1241,7 @@ export default function DiagnosticTestPage() {
             {/* Result feedback card — shown below options, not inside them */}
             <AnimatePresence>
               {fb && (() => {
+                if (fb.review) return <p role="status">{t('Ответ отправлен преподавателю.')}</p>
                 const isRight = fb.correct
                 // Термин без расставленных ответов проверить нечем — не пишем «Неверно».
                 if (q.kind === 'term' && !fb.label) return null

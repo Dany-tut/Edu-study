@@ -1,0 +1,93 @@
+.course-task-editor input,
+.course-task-editor textarea,
+.task-answer-control input,
+.task-answer-control textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-platform='iphone'] .course-task-editor :is(input,textarea,select),
+html[data-platform='ipad'] .course-task-editor :is(input,textarea,select),
+html[data-platform='android'] .course-task-editor :is(input,textarea,select),
+html[data-platform='iphone'] .task-answer-control :is(input,textarea,select),
+html[data-platform='ipad'] .task-answer-control :is(input,textarea,select),
+html[data-platform='android'] .task-answer-control :is(input,textarea,select) {
+  font-size: 16px !important;
+}
+html[data-platform='iphone'] :is(.course-task-editor,.task-answer-control) button,
+html[data-platform='ipad'] :is(.course-task-editor,.task-answer-control) button,
+html[data-platform='android'] :is(.course-task-editor,.task-answer-control) button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.task-creator { display: flex; flex-direction: column; box-sizing: border-box; }
+.task-creator .task-creator-content { flex: 1; min-height: 0; overflow-y: auto; }
+.task-creator-actions { display: none; }
+html:not([data-platform='pc']) .task-creator .task-creator-body { flex-direction: column; align-items: stretch !important; }
+html:not([data-platform='pc']) .task-creator .task-creator-left { display: none; position: static !important; padding: 0 16px 16px !important; width: 100%; }
+html:not([data-platform='pc']) .task-creator .task-creator-left[data-open='true'] { display: block; }
+html:not([data-platform='pc']) .task-creator .task-creator-left > div { width: 100% !important; }
+html:not([data-platform='pc']) .task-creator .task-creator-center { width: 100%; padding: 0 16px 24px !important; }
+html:not([data-platform='pc']) .task-creator .task-creator-palette { display: none; }
+html:not([data-platform='pc']) .task-creator .task-creator-header button,
+html:not([data-platform='pc']) .task-creator .task-creator-header > div:last-child { display: none; }
+html:not([data-platform='pc']) .task-creator .task-creator-header { min-height: 48px; }
+html:not([data-platform='pc']) .task-creator .task-creator-header > div { max-width: 100% !important; }
+html:not([data-platform='pc']) .task-creator :is(input,textarea,select) { font-size: 16px !important; min-width: 0; max-width: 100%; }
+html:not([data-platform='pc']) .task-creator button { min-height: 44px; }
+html[data-platform='iphone'] .task-creator,
+html[data-platform='android'] .task-creator { padding-top: 64px !important; }
+html[data-platform='iphone'] .task-creator .task-creator-content,
+html[data-platform='android'] .task-creator .task-creator-content { padding-bottom: 100px !important; }
+html[data-platform='ipad'] .task-creator { padding-right: 88px; }
+html[data-platform='iphone'] .task-creator-actions,
+html[data-platform='android'] .task-creator-actions { display: flex; position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: 16px; right: 16px; padding: 8px; gap: 8px; z-index: 100; background: var(--color-bg-2); border: 1px solid var(--color-border); border-radius: 28px; box-shadow: var(--shadow-3); }
+.task-creator-actions button { display: grid; place-items: center; min-width: 44px; border: 0; border-radius: 22px; padding: 8px 14px; background: var(--color-bg-3); color: var(--color-text); font-size: 16px; }
+.task-creator-actions button:last-child { flex: 1; background: var(--color-control-accent); color: white; }
+html[data-platform='android'] .task-creator-actions { border-radius: 20px; }
+html:not([data-platform='pc']) .task-creator > .docked-pills-row { display: none; }
+
+html:not([data-platform='pc']) .diag-task-editor .diag-task-body { flex-direction: column; align-items: stretch !important; padding: 0 16px 100px !important; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-settings { position: static !important; width: auto !important; max-height: none !important; margin: 0 !important; padding: 0 !important; transform: none !important; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-content { flex-direction: column; align-items: stretch !important; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-content > div { max-width: 100%; width: auto !important; position: static !important; }
+
+html:not([data-platform='pc']) .task-creator .task-creator-header button,
+html:not([data-platform='pc']) .task-creator .task-creator-header > div:last-child { display: none !important; }
+html:not([data-platform='pc']) .task-creator-score-modes { flex-wrap: wrap; }
+.task-creator-actions button { min-width: 0; padding: 8px; font-size: 14px; }
+.task-creator-actions button:first-child { width: 44px; min-width: 44px; padding: 0; }
+
+html:not([data-platform='pc']) .diag-task-editor { padding-top: 64px !important; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-header button,
+html:not([data-platform='pc']) .diag-task-editor .docked-pills-row,
+html:not([data-platform='pc']) .diag-task-editor .diag-task-editor-actions { display: none !important; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-settings,
+html:not([data-platform='pc']) .diag-task-editor .diag-task-list { display: none; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-settings[data-open='true'],
+html:not([data-platform='pc']) .diag-task-editor .diag-task-list[data-open='true'] { display: block; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-list { order: -1; height: min(420px, 55dvh) !important; align-self: stretch !important; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-settings { order: -1; }
+html[data-platform='ipad'] .diag-task-editor { padding-right: 88px; }
+html[data-platform='iphone'] .diag-task-actions,
+html[data-platform='android'] .diag-task-actions { display: flex; }
+html[data-platform='ipad'] .diag-task-actions { display: none; }
+html:not([data-platform='pc']) .diag-task-editor :is(input,textarea,select) { font-size: 16px !important; min-width: 0; max-width: 100%; }
+html:not([data-platform='pc']) .diag-task-editor button { min-height: 44px; }
+
+[data-native-actions='true'] > .task-creator-actions { display: none !important; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-settings { display: none !important; }
+html:not([data-platform='pc']) .diag-task-editor .diag-task-settings[data-open='true'] { display: flex !important; }
+html:not([data-platform='pc']) .diag-task-colors { flex-wrap: wrap !important; justify-content: flex-start !important; gap: 8px; }
+html:not([data-platform='pc']) .diag-task-colors button { min-width: 44px; min-height: 44px; }
+
+@media (max-width: 1023px) {
+  html[data-platform='pc'] .task-creator .task-creator-body { flex-direction: column; align-items: stretch !important; }
+  html[data-platform='pc'] .task-creator .task-creator-center { order: 0; padding: 0 24px 20px !important; }
+  html[data-platform='pc'] .task-creator .task-creator-left { order: 1; position: static !important; padding: 0 24px 20px !important; }
+  html[data-platform='pc'] .task-creator .task-creator-left > div { width: 100% !important; }
+  html[data-platform='pc'] .task-creator .task-creator-palette { display: none; }
+  html[data-platform='pc'] .diag-task-editor .diag-task-body { flex-direction: column; align-items: stretch !important; }
+  html[data-platform='pc'] .diag-task-editor .diag-task-settings { order: 1; width: auto !important; position: static !important; margin: 0 !important; max-height: none !important; }
+  html[data-platform='pc'] .diag-task-editor .diag-task-content { order: 0; }
+  html[data-platform='pc'] .diag-task-editor .diag-task-list { width: 160px !important; }
+}

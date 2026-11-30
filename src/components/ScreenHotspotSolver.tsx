@@ -72,6 +72,7 @@ function tapCaption(hit: HotspotHit, el: HotspotArea | undefined): string {
 }
 
 export interface ScreenHotspotSolverProps {
+  blind?: boolean
   spec: HotspotSpec
   value: string | undefined
   disabled?: boolean
@@ -80,12 +81,13 @@ export interface ScreenHotspotSolverProps {
   platform?: Platform
 }
 
-export default function ScreenHotspotSolver({ spec, value, disabled = false, onChange, platform = PLATFORM }: ScreenHotspotSolverProps) {
+export default function ScreenHotspotSolver({ spec, value, disabled = false, onChange, platform = PLATFORM, blind = false }: ScreenHotspotSolverProps) {
   const t = useT()
   const dark = useTheme(s => s.dark)
   const screen = useMemo(() => hotspotScreen(spec, dark), [spec, dark])
-  const out = useMemo(() => hotspotOutcome(spec, value), [spec, value])
-  const locked = disabled || out.done
+  const scored = useMemo(() => hotspotOutcome(spec, value), [spec, value])
+  const out = blind ? { ...scored, done: false, correct: false, hits: [] } : scored
+  const locked = disabled || (blind ? scored.attemptsLeft === 0 : out.done)
   const [mode, setModeState] = useState<'image' | 'list'>(readMode)
   const setMode = (m: 'image' | 'list') => { setModeState(m); saveMode(m) }
   const [full, setFull] = useState(false)
@@ -109,6 +111,7 @@ export default function ScreenHotspotSolver({ spec, value, disabled = false, onC
       natural={screen.natural}
       alt={spec.image.alt}
       outcome={out}
+      blind={blind}
       locked={locked}
       platform={platform}
       full={full}
@@ -198,12 +201,13 @@ export default function ScreenHotspotSolver({ spec, value, disabled = false, onC
 
 // ─── Картинка с жестами ──────────────────────────────────────────────────────
 
-function HotspotViewport({ spec, src, natural, alt, outcome, locked, platform, full, onTap, onExitFull }: {
+function HotspotViewport({ spec, src, natural, alt, outcome, locked, platform, full, onTap, onExitFull, blind = false }: {
   spec: HotspotSpec
   src: string
   natural: { w: number; h: number }
   alt: string
   outcome: ReturnType<typeof hotspotOutcome>
+  blind?: boolean
   locked: boolean
   platform: Platform
   full: boolean
@@ -464,7 +468,7 @@ function HotspotViewport({ spec, src, natural, alt, outcome, locked, platform, f
             <span
               key={i}
               className="hs-tap"
-              data-tone={ok ? 'ok' : 'bad'}
+              data-tone={blind ? 'pending' : ok ? 'ok' : 'bad'}
               // Номер — с той стороны, где есть место: у края картинки он обрезался.
               data-flip-x={view.x + tp.x * natural.w * T > W - 30 || undefined}
               data-flip-y={view.y + tp.y * natural.h * T < 16 || undefined}

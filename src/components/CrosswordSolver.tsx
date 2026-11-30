@@ -41,7 +41,9 @@ export function parseCells(raw: string | undefined): Record<string, string> {
 
 const CELL = 46
 
-export default function CrosswordSolver({ clues, value, disabled, showVerdict, onChange }: {
+export default function CrosswordSolver({ clues, value, disabled, showVerdict, onChange, layout, symbols }: {
+  symbols?: string[]
+  layout?: import('../lib/crossword').CrosswordGrid
   clues: CrosswordClue[]
   value: string | undefined
   disabled?: boolean
@@ -49,7 +51,7 @@ export default function CrosswordSolver({ clues, value, disabled, showVerdict, o
   onChange: (value: string) => void
 }) {
   const t = useT()
-  const grid = useMemo(() => buildCrossword(clues), [clues])
+  const grid = useMemo(() => layout ?? buildCrossword(clues), [clues, layout])
   const [answerNow, emit] = useOwnString(value, onChange)
   const filled = useMemo(() => parseCells(answerNow), [answerNow])
   // Выбранная клетка живёт и в состоянии (по нему она подсвечивается), и в
@@ -73,11 +75,12 @@ export default function CrosswordSolver({ clues, value, disabled, showVerdict, o
    * кроссворд нельзя ввести вообще ничего. Пока она была только корейской,
    * семьдесят девять японских кроссвордов ученик открыть мог, а решить — нет.
    */
+  const keyboardClues = symbols ? [{ answer: symbols.join(''), clue: '' }] : clues
   const script: 'hangul' | 'kana' | null = useMemo(() => {
-    if (clues.some(c => Array.from(c.answer).some(isSyllable))) return 'hangul'
-    if (clues.some(c => KANA.test(c.answer))) return 'kana'
+    if (keyboardClues.some(c => Array.from(c.answer).some(isSyllable))) return 'hangul'
+    if (keyboardClues.some(c => KANA.test(c.answer))) return 'kana'
     return null
-  }, [clues])
+  }, [clues, symbols])
 
   // Клавиатура: буквы всех ответов плюс пара похожих. Клетка набирается ими же,
   // чем собирают слоги в остальных заданиях курса.
@@ -87,14 +90,14 @@ export default function CrosswordSolver({ clues, value, disabled, showVerdict, o
   // порядок годзюона.
   const keyboard = useMemo(() => {
     const all = new Set<string>()
-    for (const c of clues) {
+    for (const c of keyboardClues) {
       for (const u of Array.from(c.answer)) {
         if (script === 'kana') all.add(u)
         else for (const k of keysOf(u)) all.add(k)
       }
     }
     return [...all].sort((a, b) => (script === 'kana' ? a.localeCompare(b, 'ja') : a.localeCompare(b, 'ko')))
-  }, [clues, script])
+  }, [clues, symbols, script])
 
   const setCell = (k: string, ch: string) => {
     emit(prev => {

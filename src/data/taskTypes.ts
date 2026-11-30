@@ -228,6 +228,12 @@ export interface TaskTable {
  * AuthoredHomeworkTask (lessonContent). Они постепенно сводятся сюда.
  */
 export interface TaskPayload {
+  /** Server-projected exercise: no answer keys; grading remains on the server. */
+  publicRevision?: string
+  publicSymbols?: string[]
+  publicView?: boolean
+  publicItemIds?: string[]
+  publicCrossword?: import('../lib/crossword').CrosswordGrid
   id: string
   /** Может прийти легаси-написанием из старых данных — читать через taskTypeDef(). */
   type: StoredTaskType
@@ -1697,6 +1703,17 @@ export function taskTypeDef(type: string | undefined): TaskTypeDef {
 
 /** Единая точка проверки — используют и тесты, и домашки. */
 export function gradeTask(t: TaskPayload, a: TaskAnswer): GradeResult {
+  if (t.publicView) return NOT_AUTO
+  // Several shared solvers persist their map as JSON. The final-test flow used
+  // to pass that string straight to graders expecting an object, rejecting every
+  // correct drill/gap/crossword answer. Normalize only map-shaped exercise types.
+  const type = normalizeTaskType(t.type)
+  if (typeof a === 'string' && ['pattern', 'wordDrop', 'dropdownGap', 'trueFalse', 'columnSort', 'crossword', 'tableFill', 'matching'].includes(type)) {
+    try {
+      const parsed: unknown = JSON.parse(a)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) a = parsed as Record<string, string>
+    } catch { /* Not a map; the type's grader rejects it normally. */ }
+  }
   return taskTypeDef(t.type).grade(t, a)
 }
 

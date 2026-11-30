@@ -1,3 +1,4 @@
+import type { TaskPayload, TaskAnswer } from './taskTypes'
 // Diagnostic tests: types, answer helpers, Supabase I/O. Built-in question sets (with keys)
 // live in scripts/diag/defaultQuestions.ts and in the DB — never in the bundle.
 // Teachers can view and edit these in Constructor → Тестирование.
@@ -8,6 +9,11 @@ import type { QTable } from '../components/QuestionTable'
 export type DiagSubject = 'biology' | 'chemistry' | 'logic' | 'ap-chem-ru' | 'ap-chem-en' | 'eng-placement' | 'kor-placement' | 'eng-restore'
 
 export interface DiagQuestion {
+  task?: TaskPayload
+  type?: 'mc' | 'screening' | 'task'
+  screeningDomain?: string
+  screeningCount?: number
+
   id: string
   section: string
   text: string
@@ -32,6 +38,28 @@ export interface DiagQuestion {
   source?: string
 }
 
+
+export function diagTaskEnvelope(answer: DiagAnswer | undefined): { display?: string; value?: TaskAnswer; _server?: { correct: boolean; automatic: boolean; prompt: string; type: string; section?: string } } | null {
+  if (typeof answer !== 'string') return null
+  try { const parsed = JSON.parse(answer); return ['task-1','screening-1'].includes(parsed?.v) ? parsed : null } catch { return null }
+}
+/** Submitted prompts survive teacher edits and deletion of a source question. */
+export function diagResultQuestions(current: DiagQuestion[], answers: Record<string, DiagAnswer> = {}): DiagQuestion[] {
+  const result = current.map(question => {
+    const snapshot = diagTaskEnvelope(answers[question.id])?._server
+    return snapshot ? { ...question, text: snapshot.prompt, section: snapshot.section ?? question.section } : question
+  })
+  for (const [id, answer] of Object.entries(answers)) {
+    if (result.some(question => question.id === id)) continue
+    const snapshot = diagTaskEnvelope(answer)?._server
+    if (snapshot) result.push({ id, section: snapshot.section ?? '', text: snapshot.prompt, options: [], correct: -1,
+      type: snapshot.type === 'screening' ? 'screening' : 'task' })
+  }
+  return result
+}
+export function diagAnswerPending(answer: DiagAnswer | undefined): boolean {
+  return diagTaskEnvelope(answer)?._server?.automatic === false
+}
 /** Ответ ученика: номер варианта у выбора, введённая строка у 'term'. */
 export type DiagAnswer = number | string
 
@@ -41,6 +69,8 @@ export function normalizeTerm(s: string): string {
 }
 
 export function isDiagAnswerCorrect(q: DiagQuestion, a: DiagAnswer | undefined): boolean {
+  const verified = diagTaskEnvelope(a)?._server
+  if (verified) return verified.automatic && verified.correct
   if (a === undefined) return false
   if (q.kind === 'term') {
     const given = normalizeTerm(String(a))
@@ -61,6 +91,7 @@ export function diagCorrectLabel(q: DiagQuestion): string {
  * различить — поэтому показываем остальные ячейки строки с пропуском: «Цитология».
  */
 export function diagListLabel(q: DiagQuestion): string {
+  if(q.task) return q.text
   if (q.kind !== 'term' || !q.table) return q.text
   const blank = Object.keys(q.table.emptyCells ?? {})[0]
   const r = blank ? Number(blank.split(',')[0]) : -1
@@ -70,6 +101,8 @@ export function diagListLabel(q: DiagQuestion): string {
 
 /** Ответ ученика строкой. */
 export function diagAnswerLabel(q: DiagQuestion, a: DiagAnswer): string {
+  const envelope = diagTaskEnvelope(a)
+  if (envelope) return envelope.display ?? String(envelope.value ?? '')
   return q.kind === 'term' ? String(a) : (q.options[a as number] ?? '')
 }
 
@@ -108,6 +141,7 @@ function withTermBlank(q: DiagQuestion): DiagQuestion {
 // запрос на время полёта, свежий кэш не ходит в сеть вовсе, а совпавший с кэшем
 // ответ отдаёт прежний массив — setState с тем же массивом ничего не рисует.
 const QUESTIONS_FRESH_MS = 30_000
+const questionVersions = new Map<string, string>()
 const questionsFetchedAt = new Map<DiagSubject, number>()
 const questionsInFlight = new Map<DiagSubject, Promise<DiagQuestion[]>>()
 
@@ -122,12 +156,10 @@ export function fetchDiagQuestions(subject: DiagSubject): Promise<DiagQuestion[]
 }
 
 async function fetchDiagQuestionsNow(subject: DiagSubject): Promise<DiagQuestion[]> {
-  const { data, error } = await supabase
-    .from('diag_questions')
-    .select('id, section, text, options, correct, payload')
-    .eq('subject', subject)
-    .order('position')
-  if (error) { console.error('fetchDiagQuestions:', error); return loadDiagQuestions(subject) }
+  const { data: loaded, error } = await supabase.rpc('load_diag_authoring', { p_subject: subject })
+  if (error || !loaded) { console.error('fetchDiagQuestions:', error); return loadDiagQuestions(subject) }
+  const data = loaded.questions as Record<string, unknown>[]
+  questionVersions.set(subject, loaded.version as string)
   const qs: DiagQuestion[] = (data ?? []).map(r => withTermBlank({
     id: r.id as string,
     section: r.section as string,
@@ -149,10 +181,19 @@ async function fetchDiagQuestionsNow(subject: DiagSubject): Promise<DiagQuestion
  * staff-вопросов не трогаем — учитель, открывший тест во вкладке, иначе
  * потерял бы ключи в редакторе.
  */
+const canonicalDiagSubjects = new Set<string>()
+
 export async function fetchPublicDiagQuestions(subject: string): Promise<DiagQuestion[]> {
   const { data, error } = await supabase.rpc('get_diag_questions', { p_subject: subject })
   if (error) { console.error('fetchPublicDiagQuestions:', error); return [] }
-  return ((data ?? []) as Record<string, unknown>[]).map(r => withTermBlank({
+  let rows = (data ?? []) as Record<string, unknown>[]
+  if (rows.some(row => (row.payload as { task?: unknown } | null)?.task)) {
+    const projected = await supabase.functions.invoke('diagnostic-tasks', { body: { action: 'questions', subject } })
+    if (projected.error || !Array.isArray(projected.data?.questions)) { console.error('fetchPublicTaskQuestions:', projected.error); return [] }
+    canonicalDiagSubjects.add(subject)
+    rows = projected.data.questions
+  }
+  return rows.map(r => withTermBlank({
     id: r.id as string,
     section: r.section as string,
     text: r.text as string,
@@ -170,35 +211,14 @@ export async function fetchDiagDefaults(subject: DiagSubject): Promise<DiagQuest
 }
 
 // Async save — updates cache + upserts all rows to Supabase.
-export async function saveDiagQuestions(subject: DiagSubject, qs: DiagQuestion[]): Promise<void> {
+export async function saveDiagQuestions(subject: DiagSubject, qs: DiagQuestion[], metadata?: Record<string, unknown>): Promise<void> {
+  const { data, error } = await supabase.rpc('save_diag_authoring', {
+    p_subject: subject, p_questions: qs, p_version: questionVersions.get(subject) ?? null, p_metadata: metadata ?? null,
+  })
+  if (error || !data) { console.error('saveDiagQuestions:', error); throw error ?? new Error('No saved test returned') }
+  questionVersions.set(subject, data.version as string)
+  questionsFetchedAt.set(subject, Date.now())
   questionsCache.set(subject, qs)
-  // Пустой список — тоже правка: удалили последний вопрос. Раньше здесь был
-  // выход, и в базе вопрос оставался.
-  if (!qs.length) {
-    const { error } = await supabase.from('diag_questions').delete().eq('subject', subject)
-    if (error) { console.error('saveDiagQuestions:', error); throw new Error(error.message) }
-    return
-  }
-  const rows = qs.map((q, pos) => ({
-    id: q.id, subject, section: q.section, text: q.text,
-    options: q.options, correct: q.correct, position: pos,
-    payload: q.kind || q.image ? { kind: q.kind, table: q.table, image: q.image, accepts: q.kind ? q.accepts ?? [] : undefined, source: q.source } : null,
-  }))
-  const { error } = await supabase
-    .from('diag_questions')
-    .upsert(rows, { onConflict: 'id' })
-  if (error) {
-    console.error('saveDiagQuestions:', error)
-    throw new Error(error.message)
-  }
-  // Remove deleted questions from DB
-  const ids = qs.map(q => q.id)
-  const { error: delError } = await supabase
-    .from('diag_questions')
-    .delete()
-    .eq('subject', subject)
-    .not('id', 'in', `(${ids.join(',')})`)
-  if (delError) { console.error('saveDiagQuestions delete:', delError); throw new Error(delError.message) }
 }
 
 // ── Custom test metadata (cross-device, Supabase-backed) ──────────────────────
@@ -324,10 +344,12 @@ export interface AnonDiagResult {
   ownerToken?: string
   assignmentId?: string
   studentId?: string
+  scorePct?: number | null
 }
 
-function rowToResult(row: Record<string, unknown>): AnonDiagResult {
+export function rowToResult(row: Record<string, unknown>): AnonDiagResult {
   return {
+    scorePct: typeof row.score_pct === 'number' ? row.score_pct : null,
     id: row.id as string,
     name: row.name as string,
     subject: row.subject as DiagSubject,
@@ -413,7 +435,7 @@ export interface DiagSaveResult {
   results: DiagResults | null
   scorePct: number | null
   /** Верно/неверно по ответам — только у прогона по назначению. */
-  feedback: Record<string, { correct: boolean; label: string }> | null
+  feedback: Record<string, { correct: boolean | null; label: string; review?: boolean }> | null
 }
 
 /**
@@ -431,12 +453,18 @@ export async function saveDiagProgress(p: {
   studentId?: string
   assignmentId?: string
 }): Promise<DiagSaveResult | null> {
+  let checkedAnswers = p.answers
+  if (canonicalDiagSubjects.has(p.subject)) {
+    const prepared = await supabase.functions.invoke('diagnostic-tasks', { body: { action: 'grade', subject: p.subject, answers: p.answers } })
+    if (prepared.error || !prepared.data?.ready) { console.error('prepareDiagAnswers:', prepared.error); return null }
+    checkedAnswers = prepared.data.answers
+  }
   const { data, error } = await supabase.rpc('save_diag_progress', {
     p_token: p.token,
     p_name: p.name,
     p_subject: p.subject,
     p_results: null,
-    p_answers: p.answers,
+    p_answers: checkedAnswers,
     p_student_id: p.studentId ?? null,
     p_assignment_id: p.assignmentId ?? null,
     p_score_pct: null,
@@ -657,4 +685,12 @@ export async function deleteAnonResult(id: string): Promise<void> {
     .delete()
     .eq('id', id)
   if (error) console.error('deleteAnonResult:', error)
+}
+
+export async function reviewDiagTaskAnswer(resultId: string, questionId: string, correct: boolean): Promise<AnonDiagResult> {
+  const { data, error } = await supabase.rpc('review_diag_task_answer', { p_result: resultId, p_question: questionId, p_correct: correct })
+  if (error || !data) throw error ?? new Error('Review was not saved')
+  const result = rowToResult(data as Record<string, unknown>)
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('iskra:diag-reviewed', { detail: result }))
+  return result
 }
