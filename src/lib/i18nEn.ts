@@ -10,6 +10,15 @@
 // поправить надо и там.
 
 export const EN: Record<string, string> = {
+  "Есть долг": "Balance due",
+  "Просмотрена": "Watched",
+  "К оплатам": "View payments",
+  "Срок оплаты": "Payment due",
+  "Оплата не настроена": "Billing is not set up",
+  "Тестовый пример": "Test example",
+  "Открыть отметки": "Open marks",
+  "Сейчас эту отметку сохранить нельзя.": "This mark cannot be saved right now.",
+  "Посещение и оценка": "Attendance and grade",
   'В журнале и группах набор помечен «[Тест]».': 'Look for the [Test] label in the gradebook and groups.',
   'Открыть тестовый набор': 'Open test dataset',
   'Следующее автообновление': 'Next automatic refresh',
@@ -7351,7 +7360,7 @@ export const EN: Record<string, string> = {
   "Напомнить об обновлении": "Remind me to refresh",
   "Занятия в календаре": "Calendar lessons",
   "Раз в неделю в календаре появится задача «Обновить тестовый календарь». Она открывает этот раздел. Запуск добавляет недостающие занятия и учебные состояния, сохраняя ваши изменения.": "The calendar will show a “Refresh test calendar” task once a week. It opens this section. Running it adds missing lessons and learning states while preserving your changes.",
-  "У всех учеников, групп и курсов есть пометка «Тест». Повторный запуск не создаёт дублей. Настоящие ученики и их данные не изменяются. У тестовых учеников нет контактов и оплат; уведомления и автоматическая проверка ИИ выключены.": "All students, groups and courses are marked “Test”. Running it again creates no duplicates. Real students and their data remain unchanged. Test students have no contacts or payments; notifications and automatic AI grading are disabled.",
+  "У всех учеников, групп и курсов есть пометка «Тест». Повторный запуск не создаёт дублей. Настоящие ученики и их данные не изменяются. В журнале у тестовых учеников показаны примеры оплаты. Они не учитываются в финансах. Уведомления и автоматическая проверка ИИ выключены.": "All students, groups and courses are marked “Test”. Running it again creates no duplicates. Real students and their data remain unchanged. Test payments are shown in the gradebook and excluded from finances. Notifications and automatic AI grading are disabled.",
 
   "Нет данных об оплате": "No payment data",
   "Есть долг по оплате": "Payment due",

@@ -299,20 +299,19 @@
 .js-empty { padding: 18px; color: var(--color-text-3); }
 .js-scroll-fade { opacity: 0; position: absolute; z-index: 3; pointer-events: none; transition: opacity .18s ease; }
 .js-fade-right { top: 0; bottom: var(--bar-x); width: 26px; }
-/* The left fade is painted by the sticky column itself: it stays flush with the column's edge,
-   spans the header and every row (incl. the row borders) and appears without a fade-in blink. */
+/* Overlap the sticky edge to cover fractional pixel seams during horizontal scroll. */
 .js-matrix-viewport[data-edges~='left'] th:first-child::before {
   content: '';
   position: absolute;
   pointer-events: none;
   top: 0;
   bottom: -1px;
-  left: calc(100% + 1px);
-  width: 26px;
-  background: linear-gradient(to right, var(--color-bg-card), transparent);
+  left: calc(100% - 1px);
+  width: 28px;
+  background: linear-gradient(to right, var(--js-left-fade-surface, var(--color-bg-card)) 2px, transparent);
 }
 .js-matrix-viewport[data-edges~='left'] thead th:first-child::before {
-  background: linear-gradient(to right, var(--color-bg-2), transparent);
+  background: linear-gradient(to right, var(--js-left-fade-surface, var(--color-bg-2)) 2px, transparent);
 }
 .js-fade-right { right: var(--bar-y); background: linear-gradient(to left, var(--color-bg-card), transparent); }
 .js-fade-bottom { left: 0; right: var(--bar-y); height: 18px; }

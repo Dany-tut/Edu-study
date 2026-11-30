@@ -1,6 +1,6 @@
 .jl-status-card {
   position: fixed;
-  width: min(370px, calc(100vw - 16px));
+  width: min(392px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   display: flex;
   flex-direction: column;
@@ -23,7 +23,7 @@
 }
 .jl-status-card header strong { font-size: 16px; }
 .jl-status-card header div div, .jl-status-tile small { color: var(--color-text-2); }
-.jl-status-close, .jl-status-tile button {
+.jl-status-close, .jl-status-tile button:not(.cj-button), .jl-status-action {
   color: inherit;
   font: inherit;
   border: 0;
@@ -42,8 +42,8 @@
   --jl-material: #ae96f2;
   min-width: 0;
   display: grid;
-  align-content: start;
-  gap: 4px;
+  grid-template-rows: auto auto 1fr;
+  gap: 6px;
   padding: 9px;
   border: 1px solid var(--color-border);
   border-radius: 12px;
@@ -69,12 +69,29 @@
   box-shadow: 1px 2px color-mix(in srgb, var(--jl-material), #39213e 45%);
   transform: rotate(-7deg);
 }
-.jl-status-tile button {
+.jl-status-tile button:not(.cj-button), .jl-status-action {
   justify-self: start;
+  align-self: end;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  font-weight: 600;
   padding: 4px 6px;
   min-height: 32px;
   text-align: left;
   background: var(--color-bg-2);
 }
-.jl-status-payment { margin-top: 7px; padding: 9px; background: var(--color-bg-3); border-radius: 10px; font-size: 13px; }
-.jl-status-payment a { color: inherit; }
+.jl-status-payment-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.jl-status-score { margin-inline-start: 6px; font-variant-numeric: tabular-nums; }
+.jl-status-aside { margin-inline-start: auto; font-weight: 600; }
+.jl-status-grid .jl-inline-marks { display: grid; gap: 8px; }
+.jl-inline-marks .ja-row { margin: 0; padding: 0; border: 0; background: transparent; }
+.jl-inline-marks .ja-options { gap: 4px; }
+.jl-inline-marks .ja-options .cj-button { min-height: 34px; min-width: 36px; padding: 3px 8px; }
+.jl-inline-marks .jl-save-marks { justify-self: end; }

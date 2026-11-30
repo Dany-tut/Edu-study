@@ -30,6 +30,7 @@ export type Group = {
 
 export type Student = {
   id: string
+  testDataSetId?: string
   authUserId?: string
   /** First-class person identity — same human shares one person_id across all their cards/groups. */
   personId?: string

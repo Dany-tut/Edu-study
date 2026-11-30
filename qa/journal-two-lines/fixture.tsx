@@ -6,9 +6,11 @@ import {Matrix, initial} from '../../src/components/teacher/journalStand/Journal
 import {journalDemo} from '../../src/data/courseJournalDemo'
 import {buildStandIndex,scopeSlots,studentWorks,workStats} from '../../src/components/teacher/journalStand/studentWorks'
 import {startTextFades} from '../../src/lib/textFades'
+import AttendanceEditor from '../../src/components/teacher/journalStand/AttendanceEditor'
 import NativeTitleTooltips from '../../src/components/NativeTitleTooltips'
 import {useTheme} from '../../src/store/themeStore'
 import {useIpadRailActions} from '../../src/store/ipadRailActionsStore'
+const cardMode=new URLSearchParams(location.search).has('card')
 const theme=new URLSearchParams(location.search).get('theme')==='dark'?'dark':'light'
 useTheme.setState({theme});document.documentElement.dataset.theme=theme;startTextFades()
 const data=journalDemo(),today='2026-11-29',course=data.courses[0],template=data.lessons.find(l=>l.course_id===course.id)!
@@ -22,6 +24,10 @@ function Fixture(){
  const [selected,setSelected]=useState({...initial,course:course.id,tab:'Работы' as const}),[opened,setOpened]=useState('')
  const position=useRef({top:0,left:0}),index=useMemo(()=>buildStandIndex(data),[]),slots=useMemo(()=>scopeSlots(index,{course:course.id,module:''}),[index])
  const entries=useMemo(()=>data.students.map(student=>{const works=studentWorks(data,index,student,slots,today);return{student,works,stats:workStats(works,today)}}),[index,slots])
- return <><NativeTitleTooltips/><main style={{height:'100dvh',display:'flex',padding:'12px',boxSizing:'border-box'}}><Matrix entries={entries} slots={slots} selected={selected} set={value=>setSelected(previous=>({...previous,...value}))} position={position} groups={data.groups} picker={<span>Все модули</span>} groupLabel="Тест" scopeLabel="Корейский" today={today} pendingAttendance={pending} onOpenAttendance={cells=>setOpened('attendance:'+cells.length)} onOpenAssignment={ref=>setOpened(ref)} onOpenWork={(_,ref)=>setOpened(ref)} renderReport={(_,works)=>works}/></main><output id="opened" hidden>{opened}</output><Rail/></>
+ return <><NativeTitleTooltips/><main style={{height:'100dvh',display:'flex',padding:'12px',boxSizing:'border-box'}}><Matrix entries={entries} slots={slots} selected={selected} set={value=>setSelected(previous=>({...previous,...value}))} position={position} groups={data.groups} picker={<span>Все модули</span>} groupLabel="Тест" scopeLabel="Корейский" today={today} pendingAttendance={pending} lessonPayment={cardMode ? () => null : undefined}
+  canOpenFinances={cardMode}
+  testLessonPayment={student => (['paid','due','debt'] as const)[data.students.indexOf(student) % 3]}
+  renderInlineMarks={cell => cell.event && <AttendanceEditor cells={[cell]} inline onClose={()=>{}} onSaved={()=>setOpened('marks-saved')}/>}
+  onOpenAttendance={cells=>setOpened('attendance:'+cells.length)} onOpenAssignment={ref=>setOpened(ref)} onOpenWork={(_,ref)=>setOpened(ref)} renderReport={(_,works)=>works}/></main><output id="opened" hidden>{opened}</output><Rail/></>
 }
 createRoot(document.getElementById('root')!).render(<Fixture/>)

@@ -1179,27 +1179,29 @@ const allStudentsQuery = createSharedQuery<Student[]>(withLoadFixture(fixtureStu
   // Ученики площадки (source='purchase', купили курс в каталоге) — не
   // ученики репетитора: в списке их нет, работа с ними — в «Витрине».
   let hideBuyers = true
-  const read = (withSubject: boolean, withSchoolClass = false, withSubjects = false) => {
+  const read = (withSubject: boolean, withSchoolClass = false, withSubjects = false, withTestData = true) => {
     const q = supabase
       .from('students')
-      .select(`${columns}${withSubject ? ', subject' : ''}${withSchoolClass ? ', school_class' : ''}${withSubjects ? ', subjects' : ''}`)
+      .select(`${columns}${withSubject ? ', subject' : ''}${withSchoolClass ? ', school_class' : ''}${withSubjects ? ', subjects' : ''}${withTestData ? ', test_data_set_id' : ''}`)
       .eq('created_by', uid)
     return (hideBuyers ? q.neq('source', 'purchase') : q).order('name')
   }
   let { data, error, status } = await read(true, true, true)
   // База без колонки students.source (миграция площадки ещё не применена).
   if (error?.code === '42703') { hideBuyers = false; ({ data, error, status } = await read(true, true, true)) }
-  if (error?.code === '42703') ({ data, error, status } = await read(true, false, true))
-  if (error?.code === '42703') ({ data, error, status } = await read(true, false, false))
+  if (error?.code === '42703') ({ data, error, status } = await read(true, true, true, false))
+  if (error?.code === '42703') ({ data, error, status } = await read(true, false, true, false))
+  if (error?.code === '42703') ({ data, error, status } = await read(true, false, false, false))
   // База без колонки students.subject (миграция 20261108130000 ещё не
   // применена) — 42703. Список учеников важнее предмета: читаем без неё.
-  if (error?.code === '42703') ({ data, error, status } = await read(false))
+  if (error?.code === '42703') ({ data, error, status } = await read(false, false, false, false))
   if (error) {
     if (status === 0) throw new NetworkReadError('Не удалось получить список учеников по сети')
     throw error
   }
   return (data ?? []).map((s: any) => ({
     id: s.id,
+    testDataSetId: s.test_data_set_id ?? undefined,
     groupId: s.group_id ?? '',
     subject: resolveStudentSubject({ groupSubject: s.groups?.subject, ownSubject: s.subject, ownSubjects: s.subjects }) ?? '',
     subjects: resolveStudentSubjects({ groupSubject: s.groups?.subject, ownSubject: s.subject, ownSubjects: s.subjects }),

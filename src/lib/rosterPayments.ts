@@ -1,6 +1,6 @@
 import type { Student } from '../data/teacherMockData'
 
-export type RosterPaymentInfo = Pick<Student, 'lastPayment' | 'debt'>
+export type RosterPaymentInfo = Pick<Student, 'lastPayment' | 'debt' | 'paymentAmount' | 'paymentDue'>
 
 /** Zero debt is compatible with active billing; lesson credits alone are not billing. */
 export function hasStudentPaymentTracking(student: Student): boolean {

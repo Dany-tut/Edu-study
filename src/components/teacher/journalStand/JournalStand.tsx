@@ -347,6 +347,8 @@ export function ProfileWorks({
 interface MatrixProps {
   lessonPayment?: (student: Student, course: string) => RosterPaymentInfo | null
   canOpenFinances?: boolean
+  testLessonPayment?: (student: Student) => 'paid' | 'due' | 'debt' | undefined
+  renderInlineMarks?: (cell: JournalCell) => ReactNode
   personByRow?: Map<string, StudentPerson>
   allSubjects?: boolean
   profileId?: (student: Student) => string
@@ -582,7 +584,7 @@ export function Matrix(props: MatrixProps) {
   </section>
 }
 
-function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate, personByRow, allSubjects, lessonPayment, canOpenFinances = false }: MatrixProps & {attention: boolean}) {
+function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate, personByRow, allSubjects, lessonPayment, testLessonPayment, renderInlineMarks, canOpenFinances = false }: MatrixProps & {attention: boolean}) {
   const { viewport, scroller: frame } = useScrollEdges()
   const [cellMenu, setCellMenu] = useState<{ studentId: string; ref: string; anchor: HTMLButtonElement } | null>(null)
   const contextEnabled = PLATFORM === 'pc' && !!lessonPayment
@@ -864,7 +866,9 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
         {contextEnabled && cellMenu && menuStudent && menuWork && <LessonStatusCard
           key={cellMenu.studentId + ':' + cellMenu.ref}
           anchor={cellMenu.anchor} name={menuStudent.name} work={menuWork}
-          payment={lessonPayment?.(menuStudent, menuWork.slot.course) ?? null} canOpenFinances={canOpenFinances}
+          payment={lessonPayment?.(menuStudent, menuWork.slot.course) ?? null}
+          testPayment={testLessonPayment?.(menuStudent)} canOpenFinances={canOpenFinances}
+          renderInlineMarks={!transfer ? renderInlineMarks : undefined}
           onClose={restore => { setCellMenu(null); if (restore) cellMenu.anchor.focus({ preventScroll: true }) }}
           onAttendance={onOpenAttendance && menuWork.attendanceCell ? () => {
             setCellMenu(null)
@@ -1150,6 +1154,16 @@ export default function JournalStand({ owner, user, production = false }: { owne
                       onOpenWork={homework.openStudent}
                       lessonPayment={(student, courseId) => canOpenFinances && !error && index ? coursePaymentStudent(data, index, courseId, student) : null}
                       canOpenFinances={canOpenFinances}
+                      testLessonPayment={student => {
+                        if (!student.testDataSetId) return undefined
+                        const cohort = data.students.filter(s => s.testDataSetId === student.testDataSetId && s.groupId === student.groupId)
+                        const position = cohort.map(s => s.id).sort().indexOf(student.id)
+                        return position < 0 ? undefined : (['paid', 'due', 'debt'] as const)[position % 3]
+                      }}
+                      renderInlineMarks={cell => cell.event && !cell.cancelled && !data.demo && !stale && !error
+                        ? <AttendanceEditor key={cell.event.id + ':' + cell.student.id} cells={[cell]} inline
+                            onCommitted={commitAttendance} onSaved={reload} onClose={() => {}} />
+                        : null}
                       onOpenAssignment={ref => homework.openAssignment(ref, unique.map(e => e.student.id))}
                       groups={data.groups}
                       scopeLabel={scopeLabel}

@@ -22,5 +22,6 @@
 .teacher-roster-scroll thead, .teacher-table thead th:not([data-upcoming]), .cj-table thead th { background: var(--teacher-table-surface); }
 .teacher-roster-card-wrap, .js-matrix.teacher-table, .cj-table-wrap { color: var(--color-text); }
 .teacher-roster-scroll :is(th, td) { border-bottom-color: var(--teacher-table-divider) !important; }
+.js-matrix.teacher-table { --js-left-fade-surface: var(--teacher-table-surface); }
 .teacher-table .js-fade-right { background: linear-gradient(to left, var(--teacher-table-surface), transparent); }
 .teacher-table .js-fade-bottom { background: linear-gradient(to top, var(--teacher-table-surface), transparent); }

@@ -1,25 +1,29 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import ScrollFade from '../../ScrollFade'
-import { CalendarCheck, ClipboardList, Clock, Pencil, Play, Wallet, X } from '../../icons/appIcons'
-import { t } from '../../../lib/i18n'
+import { CalendarCheck, ClipboardList, Clock, Play, Wallet, X } from '../../icons/appIcons'
+import { useLang, useT } from '../../../lib/i18n'
 import { Z } from '../../../lib/layers'
 import type { RosterPaymentInfo } from '../../../lib/rosterPayments'
+import type { JournalCell } from '../../../lib/courseJournal'
 import type { StudentWork } from './studentWorks'
 import './lessonStatusCard.css'
 
-export function LessonStatusCard({ anchor, name, work, payment, canOpenFinances, onAttendance, onHomework, onClose }: {
+export function LessonStatusCard({ anchor, name, work, payment, testPayment, canOpenFinances, renderInlineMarks, onAttendance, onHomework, onClose }: {
   anchor: HTMLButtonElement
   name: string
   work: StudentWork
   payment: RosterPaymentInfo | null
+  testPayment?: 'paid' | 'due' | 'debt'
   canOpenFinances: boolean
+  renderInlineMarks?: (cell: JournalCell) => ReactNode
   onAttendance?: () => void
   onHomework?: () => void
   onClose: (restoreFocus?: boolean) => void
 }) {
+  const t = useT()
+  const locale = useLang(s => s.lang) === 'ru' ? 'ru-RU' : 'en-GB'
   const panel = useRef<HTMLElement>(null)
-  const [showPayment, setShowPayment] = useState(false)
   const closeRef = useRef(onClose)
   useLayoutEffect(() => { closeRef.current = onClose }, [onClose])
   useLayoutEffect(() => {
@@ -63,50 +67,59 @@ export function LessonStatusCard({ anchor, name, work, payment, canOpenFinances,
 
   const debt = ['Просрочено', 'Ниже порога', 'На доработке', 'Пересдача'].includes(work.status)
   const hasHomework = work.slot.required || work.submitted || work.status !== 'Без ДЗ'
-  const paymentDebt = payment?.debt
-  const paymentStatus = typeof paymentDebt !== 'number' ? t('Нет данных об оплате')
-    : paymentDebt > 0 ? t('Есть долг по оплате') : t('Долга по оплате нет')
-  const cash = typeof paymentDebt === 'number' && paymentDebt > 0 ? paymentDebt.toLocaleString() + ' ₽' : null
+  const paymentStatus = testPayment === 'paid' ? 'Оплачено'
+    : testPayment === 'due' ? 'К оплате'
+    : testPayment === 'debt' || (payment?.debt ?? 0) > 0 ? 'Есть долг'
+    : payment?.paymentDue && payment.paymentAmount ? 'К оплате'
+    : typeof payment?.debt === 'number' ? 'Без долга' : 'Оплата не настроена'
+  const amount = testPayment ? (testPayment === 'due' ? 1800 : 3600) : paymentStatus === 'К оплате' ? payment?.paymentAmount : payment?.debt
+  const rubles = typeof amount === 'number' && amount > 0 ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(amount) : null
+  const date = work.attendanceCell?.event?.date ?? work.slot.date
+  const day = date ? new Date(date + 'T12:00:00') : null
+  const dateLabel = day && Number.isFinite(day.getTime())
+    ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(day) : null
+  const marks = work.attendanceCell && renderInlineMarks?.(work.attendanceCell)
 
   return createPortal(<section className="jl-status-card" ref={panel} style={{ zIndex: Z.dropdown }}
     role="dialog" aria-label={t('Карточка занятия')}>
     <header>
-      <div><strong>{name}</strong><div>{work.slot.title}</div></div>
+      <div><strong>{name}</strong><div>{[work.slot.title, dateLabel].filter(Boolean).join(' · ')}</div></div>
       <button type="button" className="jl-status-close" data-hover="layer" aria-label={t('Закрыть')} onClick={() => onClose(true)}><X size={16}/></button>
     </header>
     <ScrollFade maxHeight="min(455px, calc(100dvh - 110px))" fadeHeight={12}>
     <div className="jl-status-grid">
-      <StatusTile icon={CalendarCheck} tone={work.present === false ? 'rose' : 'violet'} label={t('Посещение')}
-        value={t(work.present === true ? 'Был' : work.present === false ? 'Пропуск' : 'Нет отметки')}
-        note={work.transferred ? t('Перенесено, без списания') : work.attendanceReason}
-        action={onAttendance && { label: t('Отметить посещение'), run: onAttendance }}/>
-      <StatusTile icon={Play} tone="violet" label={t('Запись урока')}
-        value={t(work.watched ? 'Запись просмотрена' : work.attendanceCell?.watchStarted ? 'Просмотр начат' : 'Нет отметки о просмотре')}/>
-      <StatusTile wide icon={debt ? Clock : ClipboardList} tone={debt ? 'amber' : 'violet'} label={t('Домашняя работа')}
-        value={t(work.status)} note={hasHomework ? t(debt ? 'Долг по ДЗ' : 'Долга по ДЗ нет') : undefined}
-        action={hasHomework && onHomework ? { label: t('Открыть домашку'), run: onHomework } : undefined}/>
-      <StatusTile icon={Wallet} tone={cash ? 'rose' : 'mint'} label={t('Оплата')} value={paymentStatus} note={cash ?? undefined}
-        action={(payment || canOpenFinances) ? { label: t('Открыть оплату'), run: () => setShowPayment(v => !v), expanded: showPayment } : undefined}/>
-      <StatusTile icon={Pencil} tone="violet" label={t('Оценка за занятие')} value={work.grade ?? t('Без оценки')}
-        action={onAttendance && { label: t('Изменить оценку'), run: onAttendance }}/>
+      <StatusTile wide icon={CalendarCheck} tone={work.present === false ? 'rose' : 'violet'} label={t('Посещение и оценка')}>
+        {marks || <>
+          <strong>{t(work.present === true ? 'Был' : work.present === false ? 'Пропуск' : 'Нет отметки')} · {work.grade ?? t('Без оценки')}</strong>
+          {onAttendance && <button type="button" data-hover="layer" onClick={onAttendance}>{t('Открыть отметки')}</button>}
+        </>}
+        {(work.transferred || work.attendanceReason) && <small>{work.transferred ? t('Перенесено, без списания') : work.attendanceReason}</small>}
+      </StatusTile>
+      <StatusTile icon={debt ? Clock : ClipboardList} tone={debt ? 'amber' : 'violet'} label={t('Домашняя работа')}>
+        <strong>{t(work.status)}{work.score !== null && work.submitted && <span className="jl-status-score"> · {work.score}%</span>}</strong>
+        {hasHomework && onHomework && <button className="jl-status-action" type="button" data-hover="layer" onClick={onHomework}>{t('Открыть домашку')}</button>}
+      </StatusTile>
+      <StatusTile icon={Play} tone="violet" label={t('Запись урока')}>
+        <strong>{t(work.watched ? 'Просмотрена' : work.attendanceCell?.watchStarted ? 'Просмотр начат' : 'Нет отметки о просмотре')}</strong>
+      </StatusTile>
+      {canOpenFinances && <StatusTile wide icon={Wallet} tone={paymentStatus === 'Есть долг' ? 'rose' : paymentStatus === 'К оплате' ? 'amber' : 'mint'} label={t('Оплата')} aside={testPayment && t('Тестовый пример')}>
+        <div className="jl-status-payment-line">
+          <strong>{t(paymentStatus)}{rubles && <span className="jl-status-score">{rubles}</span>}</strong>
+          {!testPayment && <a className="jl-status-action" href="#/teacher/finances" onClick={() => onClose()}>{t('К оплатам')}</a>}
+        </div>
+        {!testPayment && payment?.paymentDue && <small>{t('Срок оплаты')} · {payment.paymentDue}</small>}
+        {!testPayment && payment?.lastPayment && <small>{t('Последняя оплата')} · {payment.lastPayment}</small>}
+      </StatusTile>}
     </div>
-    {showPayment && <div className="jl-status-payment">
-      <strong>{paymentStatus}{cash && ' · ' + cash}</strong>
-      {payment?.lastPayment && <div>{t('Последняя оплата')} · {payment.lastPayment}</div>}
-      {canOpenFinances && <a href="#/teacher/finances" onClick={() => onClose()}>{t('Перейти в финансы')}</a>}
-    </div>}
     </ScrollFade>
   </section>, document.body)
 }
 
-function StatusTile({ icon: Icon, tone, label, value, note, wide, action }: {
-  icon: typeof Play; tone: string; label: string; value: string | number; note?: string; wide?: boolean
-  action?: { label: string; run: () => void; expanded?: boolean }
+function StatusTile({ icon: Icon, tone, label, wide, aside, children }: {
+  icon: typeof Play; tone: string; label: string; wide?: boolean; aside?: string; children: ReactNode
 }) {
   return <article className="jl-status-tile" data-tone={tone} data-wide={wide || undefined}>
-    <div className="jl-status-label"><span aria-hidden="true"><Icon size={16}/></span>{label}</div>
-    <strong>{value}</strong>
-    {note && <small>{note}</small>}
-    {action && <button type="button" data-hover="layer" aria-expanded={action.expanded} onClick={action.run}>{action.label}</button>}
+    <div className="jl-status-label"><span aria-hidden="true"><Icon size={16}/></span>{label}{aside && <small className="jl-status-aside">{aside}</small>}</div>
+    {children}
   </article>
 }

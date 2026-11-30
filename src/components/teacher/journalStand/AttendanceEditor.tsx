@@ -44,12 +44,13 @@ function applyPreset(mark: Mark, preset: AttendancePreset | undefined, blocked: 
  * сюда же добавлено ДЗ «сдано» без работы ученика. Отметки переноса и записи
  * не списывают занятие с баланса (lesson_attendance.source).
  */
-export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted, transfer = false, preset, data, mobile = false }: {
+export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted, transfer = false, preset, data, mobile = false, inline = false }: {
   cells: JournalCell[]; onClose: () => void; onSaved: () => void
   onCommitted?: (edits: ConfirmedAttendance[]) => void
   transfer?: boolean; preset?: AttendancePreset; data?: CourseJournalData
   /** Телефон и айпад в портрете: лист снизу вместо окна. */
   mobile?: boolean
+  inline?: boolean
 }) {
   const t = useT()
   const { saveLesson } = useAttendance(null)
@@ -72,7 +73,7 @@ export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted,
   const recordings = cells.map(c => isRecordingColumn(c.column))
   const anyRecording = recordings.some(Boolean)
   // До миграции сервер списал бы занятие за перенос и за «был» на записи.
-  const waitsForServer = (i: number) => ready === false && draft[i].present === true
+  const waitsForServer = (i: number) => ready !== true && draft[i].present === true
     && baseline.current[i].present !== true && (transfer || recordings[i])
   const blocked = draft.some((_, i) => waitsForServer(i))
   const dirty = draft.some((m, i) => !sameMark(m, baseline.current[i]))
@@ -140,14 +141,15 @@ export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted,
         const m = draft[i]
         return <fieldset key={`${cell.event!.id}:${cell.student.id}`} disabled={busy} className="ja-row">
           {cells.length > 1 && <legend>{new Set(cells.map(c => c.student.id)).size === 1 ? cell.column.title : cell.student.name}</legend>}
-          <small>{cell.event!.date} · {cell.event!.time_start?.slice(0, 5)}{recording ? ' · урок в записи' : ''}</small>
+          {!inline && <small>{cell.event!.date} · {cell.event!.time_start?.slice(0, 5)}{recording ? ' · урок в записи' : ''}</small>}
           <div className="ja-options" role="group" aria-label={`Посещаемость · ${cell.student.name}`}>
             {([{ value: true, label: 'Был' }, { value: false, label: recording ? 'Не был' : 'Пропуск' }, { value: null, label: 'Нет отметки' }] as const).map(o =>
               <button type="button" key={o.label} className="cj-button" data-status-tone={o.value === null ? 'neutral' : o.value ? 'present' : 'absent'} aria-pressed={m.present === o.value}
                 onClick={() => update(i, { ...m, present: o.value, grade: o.value ? m.grade : null })}><OpticalText as="iskra-button-label">{o.label}</OpticalText></button>)}
           </div>
+          {inline && <small>{t('Оценка за занятие')}</small>}
           <div className="ja-options" role="group" aria-label={`Оценка · ${cell.student.name}`}>
-            {[1, 2, 3, 4, 5, null].map(g => <button type="button" key={g ?? 'none'} disabled={m.present !== true} className="cj-button" data-status-tone={g === null ? 'neutral' : 'grade-' + g} aria-pressed={m.grade === g} onClick={() => update(i, { ...m, grade: g })}><OpticalText as="iskra-button-label">{g ?? 'Без оценки'}</OpticalText></button>)}
+            {[1, 2, 3, 4, 5, null].map(g => <button type="button" key={g ?? 'none'} disabled={m.present !== true} className="cj-button" data-status-tone={g === null ? 'neutral' : 'grade-' + g} aria-pressed={m.grade === g} aria-label={g === null ? t('Без оценки') : undefined} onClick={() => update(i, { ...m, grade: g })}><OpticalText as="iskra-button-label">{g ?? (inline ? '—' : 'Без оценки')}</OpticalText></button>)}
           </div>
           {transfer && (blockedBy[i] ? <p className="cj-note">{blockedBy[i]}</p> : <>
             <div className="ja-options" role="group" aria-label={`Домашнее задание · ${cell.student.name}`}>
@@ -179,6 +181,14 @@ export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted,
       {invalidPercent && <Alert tone="danger" text="Результат ДЗ — число от 0 до 100." />}
       {error && <Alert tone="danger" text={error} />}
     </div>
+  if (inline) return <div className="course-journal ja-editor jl-inline-marks">
+    {cells.map(renderMark)}
+    {blocked && <Alert tone="warning" text={t('Сейчас эту отметку сохранить нельзя.')} />}
+    {error && <Alert tone="danger" text={error} />}
+    {dirty && <button type="button" data-hover="layer" className="cj-button cj-primary jl-save-marks" disabled={busy || blocked} onClick={save}>
+      <OpticalText as="iskra-button-label">{t(busy ? 'Сохранение…' : 'Сохранить отметки')}</OpticalText>
+    </button>}
+  </div>
   return mobile
     ? <MobileSheet open onClose={close} title={title} footer={<div className="ja-sheet-footer">{footer}</div>}>{body}</MobileSheet>
     : <Modal title={title} subtitle={subtitle} width={640} onClose={close} footer={footer}>{body}</Modal>
