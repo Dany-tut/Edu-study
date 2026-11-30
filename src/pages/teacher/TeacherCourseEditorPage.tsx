@@ -19,6 +19,7 @@ import { saveLessonChapters } from '../../lib/saveLessonChapters'
 import { makeExamTaskDraft, needsExamCondition } from '../../lib/examTaskDraft'
 import { importBankTask } from '../../lib/bankTaskImport'
 import './lessonRow.css'
+import './teacherCourseEditorLayout.css'
 import { writingFocusLayout } from '../../components/teacher/konspektRich/writingFocusLayout'
 import { LessonRecordingCloud, ModuleRecordingsButton } from '../../components/teacher/ModuleRecordings'
 import { useCourseRecordings, useLessonDriveCopy, type RecordingItem } from '../../lib/recordingImports'
@@ -1234,7 +1235,7 @@ function CenterCourseAccess({
   const assignedStudents = students.filter(s => course.studentIds.includes(s.id))
 
   return (
-    <OverlayScrollArea style={{ flex: 1 }} padding="32px 48px">
+    <OverlayScrollArea style={{ flex: 1 }} padding="32px var(--ce-content-gutter, 48px)">
       <div style={{ maxWidth: PAGE_WIDTH.form, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
 
         {/* Who gets the course */}
@@ -2403,7 +2404,7 @@ export function CenterRecording({
         <div style={{ fontSize: 12, color: 'var(--color-text-3)' }}>{t('Или перетащите файл записи сюда')}</div>
       </div>
     </div>
-    <div className="rmc-card" style={{ width: 320, flexShrink: 0, alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+    <div className="rmc-card" style={{ width: 320, maxWidth: '100%', flexShrink: 0, alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
       <ListVideo size={20} style={{ color: 'var(--color-text-3)' }} />
       <strong style={{ fontSize: 14, color: 'var(--color-text)' }}>{t('Глав пока нет')}</strong>
       <p className="rmc-card-note">{t('Появятся после разбора записи. Или ставьте их сами кнопкой «Таймкод».')}</p>
@@ -3001,7 +3002,7 @@ export function CenterLesson({
           />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, alignItems: 'start' }}>
+        <div className="ce-lesson-files" style={{ display: 'grid', gap: 12, alignItems: 'start' }}>
           {FILE_CARDS.map(({ slot, Icon, label, multiple }) => {
             const files = slotFiles(lesson.files, slot)
             const has = files.length > 0
@@ -5138,7 +5139,7 @@ function CenterTestView({
       </div>
 
       {/* Task list — centred, same shape as the homework editor */}
-      <OverlayScrollArea style={{ flex: 1 }} padding="20px 24px">
+      <OverlayScrollArea style={{ flex: 1 }} padding="20px var(--ce-content-gutter, 24px)">
         {tasks.length === 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 280, gap: 10 }}>
             <TimedTest size={36} style={{ opacity: 0.15, color: 'var(--color-muted)' }} />
@@ -5413,8 +5414,8 @@ function CenterLessonStudents({
   const reachVerb = n === 1 ? t('видит этот урок') : t('видят этот урок')
 
   return (
-    <OverlayScrollArea style={{ flex: 1 }} padding="24px 36px">
-      <div style={{ maxWidth: 560, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
+    <OverlayScrollArea style={{ flex: 1 }} padding="24px var(--ce-content-gutter, 36px)">
+      <div style={{ maxWidth: 'var(--ce-reading-width, 560px)', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
 
         {/* Total reach headline */}
         <div style={{
@@ -8921,8 +8922,12 @@ export default function TeacherCourseEditorPage() {
               React-ключом на самих панелях ниже. */}
           <motion.div
             key={selectedLesson ? 'lesson' : 'course-meta'}
+            className="ce-content-column"
+            style={{
+              '--ce-reading-limit': `${PAGE_WIDTH.reading}px`,
+              flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden',
+            } as React.CSSProperties}
             initial={railFx.current ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}
-            style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
           >
             {!selectedLesson ? (
               /* ── Course meta view ── */
@@ -9017,7 +9022,7 @@ export default function TeacherCourseEditorPage() {
 
                 {/* Убранное только в редакторе: у учеников ещё прежнее (lib/lessonHeldFiles). */}
                 {(heldParts.get(selectedLesson.id)?.length ?? 0) > 0 && (
-                  <div style={{ padding: '0 36px 12px' }}>
+                  <div style={{ padding: '0 var(--ce-content-gutter, 36px) 12px' }}>
                     <AlertStack items={heldParts.get(selectedLesson.id)!.map(part => (part === 'content.transcript' && !transcriptMatchesVideo(confirmedRowOf(selectedLesson).row, selectedLesson.videoUrl) ? {
                       // Видео сменилось: прежняя расшифровка от другой записи, возвращать её некуда.
                       id: part, tone: 'info' as const,

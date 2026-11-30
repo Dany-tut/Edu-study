@@ -1,0 +1,23 @@
+.ce-lesson-files {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (min-width: 1024px) {
+  .ce-content-column {
+    --ce-content-gutter: 16px;
+    --ce-reading-width: var(--ce-reading-limit);
+    width: 100%;
+    max-width: calc(var(--ce-reading-limit) + 2 * var(--ce-content-gutter));
+    margin-inline: auto;
+  }
+
+  .ce-content-column .ce-lesson-fields {
+    container-type: inline-size;
+  }
+}
+
+@container (max-width: 450px) {
+  .ce-lesson-files {
+    grid-template-columns: 1fr;
+  }
+}
