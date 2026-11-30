@@ -1,3 +1,19 @@
+import { useIsDesktop } from '../../lib/useIsDesktop'
+import { GLASS, useGlassBar } from '../../lib/nativeGlass'
+import TaskAnswerControl from '../../components/TaskAnswerControl'
+import DiagManualReview, { useReviewedDiagResult } from '../../components/teacher/DiagManualReview'
+import { diagAnswerPending, diagTaskEnvelope, diagResultQuestions } from '../../data/diagnosticData'
+import { TaskTypeRow } from '../../components/teacher/TaskTypeRow'
+import { useIpadScreenActions } from '../../store/ipadRailActionsStore'
+import { useScrollFades } from '../../lib/useScrollFades'
+import { ArrowLeft as TaskBackIcon, Settings as TaskSettingsIcon } from '../../components/icons/appIcons'
+import { diagnosticTask } from '../../lib/diagnosticTaskPayload'
+import TaskAuthoringPanel from '../../components/teacher/TaskAuthoringPanel'
+import { taskWidgetItem, widgetTask, saveWidgetEditor } from '../../lib/widgetTasks'
+import { CourseTaskEditor } from './TeacherCourseEditorPage'
+import { importBankTask, exportBankTask, restoreBankTaskDraft } from '../../lib/bankTaskImport'
+import { makeTask as makeCanonicalTask, normalizeTaskType, type TaskPayload } from '../../data/taskTypes'
+import { isMissingAnswer } from '../../lib/answerCheck'
 import OpticalText from '../../components/OpticalText'
 import { PLATFORM } from '../../lib/platform'
 import HScrollFade from '../../components/HScrollFade'
@@ -162,8 +178,6 @@ const LETTERS = 'АБВГДЕЖЗИКЛМНОП'
 // палитре не нужны, а языковику без них банк бесполезен.
 function answerTypesFor(subjectIsLanguage: boolean): { type: AnswerType; label: string; hint: string; Icon: React.ElementType }[] {
   return taskTypesFor({ language: subjectIsLanguage })
-    // Доска рисуется на холсте и в банк заданий не кладётся.
-    .filter(d => d.id !== 'whiteboard')
     .map(d => ({ type: d.id as AnswerType, label: t(d.label), hint: t(d.hint), Icon: d.Icon }))
 }
 
@@ -377,6 +391,7 @@ export interface Trainer {
 }
 
 export interface WidgetItem {
+  task?: TaskPayload
   id: string
   // quiz / qod
   question?: string; options?: string[]; correct?: number
@@ -952,276 +967,6 @@ function TrainerEditor({
 }
 
 // ─── Widget Editor ────────────────────────────────────────────────────────────
-function WidgetEditor({
-  widget, trainers, onSave, onClose,
-}: { widget: Widget; trainers: Trainer[]; onSave: (w: Widget) => void; onClose: () => void }) {
-  const t = useT()
-  const [title, setTitle] = useState(widget.title)
-  const [type, setType] = useState<WidgetType>(widget.type)
-  const [linkedId, setLinkedId] = useState<string>(widget.linkedTrainerId ?? '')
-  const [items, setItems] = useState<WidgetItem[]>(widget.items)
-  const [saved, setSaved] = useState(false)
-
-  // Shared text inputs reused across types
-  const [fcTerm, setFcTerm] = useState('')
-  const [fcDef, setFcDef] = useState('')
-  const [dLabel, setDLabel] = useState('')
-  // Quiz / qod
-  const [qText, setQText] = useState('')
-  const [qOpts, setQOpts] = useState(['', '', '', ''])
-  const [qCorr, setQCorr] = useState(0)
-  // Pomodoro settings
-  const existingPomo = widget.items[0]
-  const [pomoFocus, setPomoFocus] = useState(existingPomo?.focusMin ?? 25)
-  const [pomoBreak, setPomoBreak] = useState(existingPomo?.breakMin ?? 5)
-
-  function autoPopulate() {
-    const trainer = trainers.find(t => t.id === linkedId)
-    if (!trainer) return
-    if (type === 'quiz' || type === 'qod') {
-      setItems(trainer.questions.map(q => ({
-        id: uid(), question: q.text,
-        options: [q.answer, t('Неверный ответ A'), t('Неверный ответ B'), t('Неверный ответ C')],
-        correct: 0,
-      })))
-    } else if (type === 'facts') {
-      setItems(trainer.questions.map(q => ({ id: uid(), factTitle: q.text.slice(0, 40), factText: q.answer })))
-    }
-  }
-
-  function addFlashcard() {
-    if (!fcTerm.trim() || !fcDef.trim()) return
-    setItems(prev => [...prev, { id: uid(), factTitle: fcTerm.trim(), factText: fcDef.trim() }])
-    setFcTerm(''); setFcDef('')
-  }
-
-  function addQuiz() {
-    if (!qText.trim()) return
-    setItems(prev => [...prev, { id: uid(), question: qText.trim(), options: [...qOpts], correct: qCorr }])
-    setQText(''); setQOpts(['', '', '', '']); setQCorr(0)
-  }
-
-  function removeItem(id: string) { setItems(prev => prev.filter(i => i.id !== id)) }
-
-  function handleSave() {
-    const finalItems = type === 'pomodoro'
-      ? [{ id: 'pomo', focusMin: pomoFocus, breakMin: pomoBreak }]
-      : items
-    onSave({ ...widget, title, type, linkedTrainerId: linkedId || null, items: finalItems, lastEdited: new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) })
-    setSaved(true); setTimeout(() => setSaved(false), 1400)
-  }
-
-  const TypeIcon = WTYPE_ICON[type]
-
-  return (
-    <motion.div
-      initial={{ x: 380, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 380, opacity: 0 }}
-      transition={{ type: 'spring', stiffness: 280, damping: 30, mass: 0.9 }}
-      style={{ position: 'absolute', top: 108, right: 24, bottom: 28, width: 360, zIndex: 10, borderRadius: 20, background: 'rgba(var(--glass-rgb), 0.97)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-4)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-    >
-      <PanelHeader title={t("Редактор виджета")} accent="#1a7a3f" accentBg="var(--color-green-soft)" Icon={Layers} onClose={onClose} />
-
-      <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', overflowX: 'hidden', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div><Label>{t('Название')}</Label><input value={title} onChange={e => setTitle(e.target.value)} style={inputSt} /></div>
-
-        {/* Type selector */}
-        <div>
-          <Label>{t('Тип виджета')}</Label>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-            {(['quiz', 'facts', 'reactions', 'pomodoro', 'memes', 'qod'] as WidgetType[]).map(wt => {
-              const WIcon = WTYPE_ICON[wt]
-              const isActive = type === wt
-              return (
-                <button data-hover="layer" key={wt} onClick={() => setType(wt)} style={{
-                  padding: '8px 10px', borderRadius: 11,
-                  border: 'none',
-                  background: isActive ? WTYPE_BG[wt] : 'var(--color-bg)', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600,
-                  color: isActive ? WTYPE_COLOR[wt] : 'var(--color-muted)', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s',
-                }}>
-                  <WIcon size={13} strokeWidth={2} />
-                  {t(WTYPE_LABEL[wt])}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Auto-populate from trainer (only for quiz/facts) */}
-        {(type === 'quiz' || type === 'facts') && (
-          <div style={{ background: 'var(--color-green-soft)', borderRadius: 12, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <SectionHead>{t('Автонаполнение из тренажёра')}</SectionHead>
-            <TeacherSelect value={linkedId} onChange={setLinkedId} placeholder={t("Тренажёр")}
-              accent="#1a7a3f" accentBg="var(--color-green-soft)"
-              options={trainers.map(tr => ({ value: tr.id, label: (tr.title) + ' (' + (tr.questions.length) + t(' вопр.)') }))} />
-            <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
-              onClick={autoPopulate} disabled={!linkedId}
-              style={{
-                padding: '10px 0', borderRadius: 12, border: 'none', cursor: linkedId ? 'pointer' : 'not-allowed',
-                background: linkedId ? 'var(--color-green-soft)' : 'var(--color-bg)', color: linkedId ? 'var(--color-green-text)' : 'var(--color-text-3)',
-                fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-              }}>
-              <Sparkles size={14} strokeWidth={2} />
-              <OpticalText as="iskra-button-label">{t('Наполнить автоматически')}</OpticalText>
-            </motion.button>
-          </div>
-        )}
-
-        {/* Manual content builder */}
-        <div style={{ background: 'var(--color-bg-2)', borderRadius: 12, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <SectionHead>
-            {type === 'pomodoro' ? t('Настройки таймера') : t('Добавить вручную')}
-          </SectionHead>
-
-          {(type === 'quiz' || type === 'qod') && (
-            <>
-              <input
-                value={qText}
-                onChange={e => setQText(e.target.value)}
-                placeholder={t("Вопрос…")}
-                style={inputSt}
-                onPaste={e => {
-                  const text = e.clipboardData.getData('text/plain')
-                  const parsed = parseSmartPaste(text)
-                  if (parsed) {
-                    e.preventDefault()
-                    setQText(parsed.question)
-                    setQOpts(parsed.options.length >= 4 ? parsed.options : [...parsed.options, ...Array(Math.max(0, 4 - parsed.options.length)).fill('')])
-                    setQCorr(0)
-                  }
-                }}
-              />
-              {qOpts.map((opt, oi) => (
-                <div key={oi} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button data-hover="layer" onClick={() => setQCorr(oi)} style={{
-                    width: 20, height: 20, borderRadius: '50%', border: '2px solid', flexShrink: 0,
-                    borderColor: qCorr === oi ? WTYPE_COLOR[type] : 'var(--color-text-4)',
-                    background: qCorr === oi ? WTYPE_COLOR[type] : 'transparent', cursor: 'pointer',
-                  }} />
-                  <input value={opt} onChange={e => { const o = [...qOpts]; o[oi] = e.target.value; setQOpts(o) }}
-                    placeholder={t('Вариант ') + (oi + 1) + '…'} style={{ ...inputSt, flex: 1 }} />
-                </div>
-              ))}
-              <div style={{ fontSize: 10, color: 'var(--color-text-3)' }}>{t('● — правильный ответ')}</div>
-              <motion.button data-hover="layer" whileTap={{ scale: 0.97 }} onClick={addQuiz}
-                style={{ padding: '8px 0', borderRadius: 11, border: 'none', cursor: 'pointer', background: WTYPE_BG[type], color: WTYPE_COLOR[type], fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить вопрос')}</OpticalText>
-              </motion.button>
-            </>
-          )}
-
-          {type === 'facts' && (
-            <>
-              <input value={fcTerm} onChange={e => setFcTerm(e.target.value)} placeholder={t("Заголовок факта…")} style={inputSt} />
-              <textarea value={fcDef} onChange={e => setFcDef(e.target.value)} placeholder={t("Текст факта…")} rows={3}
-                style={{ ...inputSt, resize: 'vertical' }} />
-              <motion.button data-hover="layer" whileTap={{ scale: 0.97 }} onClick={addFlashcard}
-                style={{ padding: '8px 0', borderRadius: 11, border: 'none', cursor: 'pointer', background: WTYPE_BG.facts, color: WTYPE_COLOR.facts, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить факт')}</OpticalText>
-              </motion.button>
-            </>
-          )}
-
-          {type === 'reactions' && (
-            <>
-              <input value={fcTerm} onChange={e => setFcTerm(e.target.value)} placeholder={t("Эмодзи (напр. 🔥)…")} style={inputSt} />
-              <input value={fcDef} onChange={e => setFcDef(e.target.value)} placeholder={t("Цитата / реплика…")} style={inputSt} />
-              <input value={dLabel} onChange={e => setDLabel(e.target.value)} placeholder={t("Название урока / темы…")} style={inputSt} />
-              <motion.button data-hover="layer" whileTap={{ scale: 0.97 }} onClick={() => {
-                if (!fcTerm.trim()) return
-                setItems(prev => [...prev, { id: uid(), emoji: fcTerm.trim(), quote: fcDef.trim(), lesson: dLabel.trim() }])
-                setFcTerm(''); setFcDef(''); setDLabel('')
-              }}
-                style={{ padding: '8px 0', borderRadius: 11, border: 'none', cursor: 'pointer', background: WTYPE_BG.reactions, color: WTYPE_COLOR.reactions, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить реакцию')}</OpticalText>
-              </motion.button>
-            </>
-          )}
-
-          {type === 'pomodoro' && (
-            <>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <div>
-                  <Label>{t('Фокус (мин)')}</Label>
-                  <input type="number" min={5} max={60} value={pomoFocus}
-                    onChange={e => setPomoFocus(Number(e.target.value))} style={inputSt} />
-                </div>
-                <div>
-                  <Label>{t('Перерыв (мин)')}</Label>
-                  <input type="number" min={1} max={30} value={pomoBreak}
-                    onChange={e => setPomoBreak(Number(e.target.value))} style={inputSt} />
-                </div>
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--color-text-3)' }}>
-                {t('Эти настройки будут применены к таймеру Фокус у студентов')}
-              </div>
-            </>
-          )}
-
-          {type === 'memes' && (
-            <>
-              <input value={fcTerm} onChange={e => setFcTerm(e.target.value)} placeholder={t("Эмодзи (напр. 😅)…")} style={inputSt} />
-              <input value={fcDef} onChange={e => setFcDef(e.target.value)} placeholder={t("Название мема…")} style={inputSt} />
-              <input value={dLabel} onChange={e => setDLabel(e.target.value)} placeholder={t("Подпись / шутка…")} style={inputSt} />
-              <motion.button data-hover="layer" whileTap={{ scale: 0.97 }} onClick={() => {
-                if (!fcDef.trim()) return
-                setItems(prev => [...prev, { id: uid(), memeEmoji: fcTerm.trim() || '😄', memeTitle: fcDef.trim(), memeCaption: dLabel.trim() }])
-                setFcTerm(''); setFcDef(''); setDLabel('')
-              }}
-                style={{ padding: '8px 0', borderRadius: 11, border: 'none', cursor: 'pointer', background: WTYPE_BG.memes, color: WTYPE_COLOR.memes, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить мем')}</OpticalText>
-              </motion.button>
-            </>
-          )}
-        </div>
-
-        {/* Items preview */}
-        {type !== 'pomodoro' && (
-          <div>
-            <SectionHead>{t(WTYPE_LABEL[type])}: {items.length} {t('элементов')}</SectionHead>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {items.slice(0, 6).map((item, i) => (
-                <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: 'var(--color-bg-2)', borderRadius: 9 }}>
-                  <div style={{ width: 18, height: 18, borderRadius: 5, background: WTYPE_BG[type], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, color: WTYPE_COLOR[type], flexShrink: 0 }}>{i + 1}</div>
-                  <div style={{ flex: 1, fontSize: 11, color: 'var(--color-text)', overflow: 'hidden', ...textFadeStyle, whiteSpace: 'nowrap' }}>
-                    {item.question ?? item.factTitle ?? item.emoji ?? item.memeEmoji ?? '—'}
-                    {(item.factTitle || item.emoji || item.memeTitle) && (
-                      <span style={{ color: 'var(--color-text-3)' }}> · {item.factText?.slice(0, 30) ?? item.quote?.slice(0, 30) ?? item.memeTitle?.slice(0, 30)}</span>
-                    )}
-                  </div>
-                  <button data-hover="layer" onClick={() => removeItem(item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: 'none', cursor: 'pointer', background: 'var(--color-red-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-red-text)', flexShrink: 0 }}>
-                    <X size={12} />
-                  </button>
-                </div>
-              ))}
-              {items.length > 6 && (
-                <div style={{ fontSize: 11, color: 'var(--color-text-3)', textAlign: 'center', padding: '4px 0' }}>
-                  +{items.length - 6} {t('ещё')}
-                </div>
-              )}
-              {items.length === 0 && (
-                <div style={{ fontSize: 12, color: 'var(--color-text-3)', textAlign: 'center', padding: '10px 0' }}>
-                  {t('Нет элементов — добавьте вручную или из тренажёра')}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        <AnimatePresence>
-          {saved && (
-            <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
-              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--color-green-soft)', borderRadius: 12, fontSize: 13, fontWeight: 600, color: 'var(--color-green-text)' }}>
-              <Check size={14} strokeWidth={2.5} /> {t('Сохранено')}
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <SaveBtn accent="#1a7a3f" accentBg="var(--color-green-soft)" onClick={handleSave} />
-      </div>
-    </motion.div>
-  )
-}
-
 // ─── Card components ──────────────────────────────────────────────────────────
 
 // Каркас плитки живёт в components/teacher/ContentCard: им пользуются и вкладки,
@@ -2333,11 +2078,15 @@ export function CreatorView({
   widgets: Widget[]
   onSaveTrainer: (t: Trainer) => void
   onSaveCourse: (c: Course) => void
-  onSaveWidget: (w: Widget) => void
+  onSaveWidget: (w: Widget) => Promise<void> | void
   onCancel: () => void
 }) {
   const t = useT()
+  const desktopLayout = useIsDesktop()
   const [mode, setMode] = useState<Exclude<Tab, 'testing' | 'decks'>>(initialMode)
+  const [creatorSettingsOpen, setCreatorSettingsOpen] = useState(false)
+  const creatorContentRef = useRef<HTMLDivElement>(null)
+  useScrollFades(creatorContentRef, mode !== 'course')
   const addTask = useTaskBank(s => s.addTask)
   const replaceTask = useTaskBank(s => s.replaceTask)
   // Строки банка ФИПИ общие: прямо их правит только админ (RLS task_bank_update).
@@ -2391,6 +2140,17 @@ export function CreatorView({
 
   // Ответ — which block + its config
   const [tkAnswerType, setTkAnswerType] = usePersistentState<AnswerType>(tkDraft + 'answerType', editingTask?.answerType ?? 'single')
+  const initialBankTask = editingTask ? importBankTask(editingTask, (editingTask.payload?.task as Partial<TaskPayload> | undefined)?.id ?? `bank-${editingTask.id}`) : makeCanonicalTask('single', false, 'bank-new')
+  const [tkTaskDrafts, setTkTaskDrafts] = usePersistentState<Record<string, TaskPayload>>(tkDraft + 'canonicalTasks', () => ({ [tkAnswerType]: restoreBankTaskDraft(initialBankTask, tkAnswerType, key => readDraft(tkDraft + key)) }))
+  const canonicalTask = tkTaskDrafts[tkAnswerType] ?? makeCanonicalTask(tkAnswerType, false, `bank-${editingTask?.id ?? 'new'}`)
+  const canonicalTaskRef = useRef(canonicalTask)
+  canonicalTaskRef.current = canonicalTask
+  function updateCanonicalTask(task: TaskPayload) {
+    setTkTaskDrafts(previous => ({ ...previous, [task.type]: task }))
+    setTkQuestion(task.question ?? '')
+    setTkAnswerType(normalizeTaskType(task.type))
+  }
+
   // single / multi
   const [tkChoices, setTkChoices] = usePersistentState<string[]>(tkDraft + 'choices',
     editingTask?.choices?.length ? editingTask.choices.map((c: TaskChoice) => c.text) : ['', '', '', '']
@@ -2552,10 +2312,26 @@ export function CreatorView({
   }
 
   // ── Widget state ──
+  const [wId] = useState(() => editWidget?.id ?? crypto.randomUUID())
+  const [widgetSaving, setWidgetSaving] = useState(false)
+  const widgetSavingRef = useRef(false)
   const [wTitle, setWTitle] = useState(editWidget?.title ?? t('Новый виджет'))
   const [wType, setWType] = useState<WidgetType>(editWidget?.type ?? 'quiz')
   const [wLinkedId, setWLinkedId] = useState(editWidget?.linkedTrainerId ?? '')
   const [wItems, setWItems] = useState<WidgetItem[]>(editWidget?.items ?? [])
+  const [wTask, setWTask] = useState<TaskPayload>(() => makeCanonicalTask('single'))
+  const [wEditingId, setWEditingId] = useState<string | null>(null)
+  const widgetDraftRef=useRef({id:wEditingId,task:wTask})
+  widgetDraftRef.current={id:wEditingId,task:wTask}
+  function updateWidgetTask(originId: string | null, next: TaskPayload) {
+    if(originId!==null)setWItems(previous=>previous.map(item=>item.id===originId?{...item,...taskWidgetItem(next,originId)}:item))
+    if(widgetDraftRef.current.id===originId && widgetDraftRef.current.task.id===next.id)setWTask(next)
+  }
+  function updateWidgetPhoto(originId: string | null, source: TaskPayload, image: string | undefined) {
+    setWItems(previous=>previous.map(item=>(originId!==null?item.id===originId:item.task?.id===source.id)
+      ?{...item,...taskWidgetItem({...widgetTask(item),image},item.id)}:item))
+  }
+
   const [wQText, setWQText] = useState('')
   const [wQOpts, setWQOpts] = useState(['', '', '', ''])
   const [wQCorr, setWQCorr] = useState(0)
@@ -2640,6 +2416,7 @@ export function CreatorView({
   }
 
   function resetTaskForm() {
+    setTkTaskDrafts({}); setTkAnswerType('single')
     setTkQuestion(''); setTkImage(''); setTkHasTable(false)
     setTkTableHeaders(['', '']); setTkTableRows([['', ''], ['', '']])
     setTkChoices(['', '', '', '']); setTkCorrect([0]); setTkChoicePts([1, 0, 0, 0])
@@ -2654,9 +2431,9 @@ export function CreatorView({
   const critTotal = criteria.reduce((s, c) => s + c.points, 0)
   // Max points the task awards, depending on the chosen scoring mode.
   // perOption sums the points of the options marked correct.
-  const correctOptPts = tkCorrect.reduce((s, i) => s + (tkChoicePts[i] || 0), 0)
+  const correctOptPts = (canonicalTask.correctChoices ?? []).reduce((sum, index) => sum + (tkChoicePts[index] ?? 1), 0)
   const computedMax =
-    scoreMode === 'perOption' ? correctOptPts
+    scoreMode === 'perOption' ? (isChoiceType ? correctOptPts : answerKeys.reduce((sum, key) => sum + key.points, 0))
     : scoreMode === 'criteria' ? critTotal
     : trMaxPoints
 
@@ -2671,9 +2448,11 @@ export function CreatorView({
 
   function addWidgetItem() {
     if (wType === 'quiz' || wType === 'qod') {
-      if (!wQText.trim()) return
-      setWItems(prev => [...prev, { id: uid(), question: wQText.trim(), options: [...wQOpts], correct: wQCorr }])
-      setWQText(''); setWQOpts(['', '', '', '']); setWQCorr(0)
+      if (isMissingAnswer(wTask)) { alertMissingAnswers(null); return }
+      const item = taskWidgetItem(wTask, wEditingId ?? uid())
+      setWItems(previous => wEditingId ? previous.map(old => old.id === wEditingId ? { ...old, ...item } : old) : [...previous, item])
+      setWEditingId(null)
+      setWTask(makeCanonicalTask('single'))
     } else if (wType === 'facts') {
       if (!wFcTerm.trim()) return
       setWItems(prev => [...prev, { id: uid(), factTitle: wFcTerm.trim(), factText: wFcDef.trim() }])
@@ -2693,100 +2472,25 @@ export function CreatorView({
 
   // Assemble the authored task into a bank-ready record, or null if incomplete.
   function buildTask(): NewBankTask | null {
-    if (!stripHtml(tkQuestion)) return null  // validate with stripped, save raw HTML
-    const table = tkHasTable
-      ? { headers: tkTableHeaders, rows: tkTableRows, emptyCells: Object.keys(tkEmptyCells).length ? tkEmptyCells : undefined, blankCells: Object.keys(tkBlankCells).length ? tkBlankCells : undefined, cellImages: Object.keys(tkTableCellImages).length ? tkTableCellImages : undefined, cellImageSizes: Object.keys(tkTableCellImageSizes).length ? tkTableCellImageSizes : undefined }
-      : undefined
-    const base = {
-      // Слаг предмета из реестра: языковое задание должно сохраниться как
-      // 'korean'/'english', а не свалиться в биологию, как было раньше.
+    if (isMissingAnswer(canonicalTask)) return null
+    const { id: _id, ...original } = editingTask ?? {} as BankTask
+    const authored = tkSolution !== (editingTask?.solution ?? '') ? { ...canonicalTask, afterNote: tkSolution || undefined } : canonicalTask
+    const exported = exportBankTask(authored, editingTask ?? undefined)
+    const originalPoints = editingTask?.choices?.length ? editingTask.choices.map(choice => choice.points ?? 0) : [1, 0, 0, 0]
+    if (JSON.stringify(tkChoicePts) !== JSON.stringify(originalPoints)) exported.choices = exported.choices?.map((choice,index) => ({ ...choice, points: tkChoicePts[index] ?? choice.points }))
+    return {
+      ...original,
       subject: tkSubjKey as Subject,
-      // У языкового задания разметки ЕГЭ нет — в базе эти поля с миграции 0050
-      // необязательны, и подставлять туда чужие значения незачем.
       section: langTax ? '' : (tkSection || tkSectionList[0]),
       topic: langTax ? tkTopic : (tkTopic || tkTopicList[0] || '—'),
       part: tkPart, line: tkLine, source: tkSource,
-      // Языковая разметка: уровень / навык / тема / формат экзамена.
-      // Едет в payload, поэтому новый тип разметки не требует миграции.
-      //
-      // Прежний payload правки сохраняется целиком: в нём могут лежать поля,
-      // которых эта форма не знает. Данные «Числа» и «Найди на экране»
-      // кладутся только для своего типа, при смене типа — убираются.
-      payload: (() => {
-        const { numTolerance: _t, unit: _u, decimals: _d, decimal: _c, numpad: _n, hotspot: _h, ...keep } = editPayload
-        return {
-          ...keep,
-          ...(langTax ? {
-            level: tkLevel || undefined,
-            skill: tkSkill || undefined,
-            topic: tkTopic || undefined,
-            examTask: tkExamTask || undefined,
-          } : {}),
-          ...(tkAnswerType === 'numeric' ? {
-            numTolerance: tkNumTol, unit: tkNumUnit.trim() || undefined,
-            decimals: tkNumDecimals, decimal: tkNumDecimal, numpad: tkNumpad,
-          } : {}),
-          ...(tkAnswerType === 'screenHotspot' ? { hotspot: tkHotspot } : {}),
-        }
-      })(),
-      question: tkQuestion, solution: tkSolution.trim(),  // preserve HTML formatting
-      difficulty: tkDifficulty,
-      answerType: tkAnswerType,
-      questionImage: tkImage || undefined,
-      questionImageSize: tkImage ? tkImageSize : undefined,
-      questionTable: table,
-      blockOrder: (tkImage && tkHasTable) ? tkBlockOrder : undefined,
-      scoreMode,
-      criteria: scoreMode === 'criteria' && criteria.length ? criteria : undefined,
-      criteriaVisibleOnCheck: scoreMode === 'criteria' ? criteriaVisible : undefined,
-      maxPoints: computedMax || 1,
-    }
-
-    if (tkAnswerType === 'single' || tkAnswerType === 'multi') {
-      const choices = tkChoices
-        .map((text, i) => ({ id: uid(), text: text.trim(), correct: tkCorrect.includes(i), points: scoreMode === 'perOption' ? tkChoicePts[i] : undefined }))
-        .filter(c => c.text)
-      const correctCount = tkChoices.filter((t, i) => tkCorrect.includes(i) && t.trim()).length
-      if (choices.length < 2 || correctCount === 0) return null
-      const answer = tkChoices.map((t, i) => ({ t, i })).filter(({ t, i }) => tkCorrect.includes(i) && t.trim()).map(({ i }) => LETTERS[i]).join('')
-      return { ...base, questionType: 'choice', choices, answer }
-    }
-    if (tkAnswerType === 'matching') {
-      const left = tkMatchLeft.map(s => s.trim())
-      const right = tkMatchRight.map(s => s.trim())
-      if (left.length < 2 || left.some(s => !s) || right.some(s => !s)) return null
-      const answer = left.map((_, i) => `${LETTERS[i]}${tkMatchMap[i] + 1}`).join(' ')
-      return { ...base, questionType: 'free', matchLeft: left, matchRight: right, answer }
-    }
-    if (tkAnswerType === 'sequence') {
-      const items = tkSeq.map(s => s.trim())
-      if (items.length < 2 || items.some(s => !s)) return null
-      const answer = items.map((_, i) => i + 1).join('')
-      return { ...base, questionType: 'free', sequenceItems: items, answer }
-    }
-    if (tkAnswerType === 'tableFill') {
-      if (!table) return null
-      const ans = tkShortAnswer.trim()
-      if (!ans) return null
-      return { ...base, questionType: 'free', answer: ans }
-    }
-    if (tkAnswerType === 'numeric') {
-      const ans = tkNumAnswer.trim()
-      if (parseNumeric(ans) === null) return null
-      return { ...base, questionType: 'free', answer: ans }
-    }
-    if (tkAnswerType === 'screenHotspot') {
-      // Ответ — нажатия по областям; строки-эталона у задания нет.
-      if (!hotspotGradable(tkHotspot) || hotspotIssues(tkHotspot).length) return null
-      return { ...base, questionType: 'free', answer: '' }
-    }
-    // fill / extended
-    const ans = tkShortAnswer.trim()
-    if (tkAnswerType === 'fill' && !ans) return null
-    return {
-      ...base, questionType: 'free', answer: ans,
-      answerKeys: scoreMode === 'perOption' && answerKeys.length ? answerKeys : undefined,
-      allowPhoto: tkAnswerType === 'extended' ? tkAllowPhoto : undefined,
+      question: canonicalTask.question ?? '', answer: canonicalTask.answer ?? '',
+      solution: tkSolution, difficulty: tkDifficulty,
+      scoreMode, criteria: criteria.length ? criteria : undefined,
+      criteriaVisibleOnCheck: criteriaVisible, maxPoints: computedMax || 1,
+      answerKeys: answerKeys.length ? answerKeys : undefined,
+      ...exported,
+      ...(langTax ? { payload: { ...exported.payload, level: tkLevel || undefined, skill: tkSkill || undefined, topic: tkTopic || undefined, examTask: tkExamTask || undefined } } : {}),
     }
   }
   const builtTask = mode === 'trainer' ? buildTask() : null
@@ -2794,7 +2498,7 @@ export function CreatorView({
   // Что именно не дало собрать задание — подпись к алерту «не проставлен ответ».
   function taskFormAnswerHint(): string {
     if (tkAnswerType === 'single' || tkAnswerType === 'multi') {
-      const filled = tkChoices.filter(c => c.trim()).length
+      const filled = (canonicalTask.choices ?? []).filter(choice => choice.trim()).length
       if (filled < 2) return t('Нужно минимум два варианта ответа.')
       return t('Отметьте правильный вариант и сохраните ещё раз.')
     }
@@ -2902,15 +2606,25 @@ export function CreatorView({
       if (!editCourse) trackEvent('course_create', { course_id: c.id })
       onSaveCourse(c)
     } else {
-      const finalWItems = wType === 'pomodoro'
+      let finalWItems = wType === 'pomodoro'
         ? [{ id: 'pomo', focusMin: wPomoFocus, breakMin: wPomoBreak }]
         : wItems
+      if ((wType === 'quiz' || wType === 'qod') && (wEditingId || wTask.question?.trim())) {
+        if (isMissingAnswer(wTask)) { alertMissingAnswers(null); return }
+        const pending = taskWidgetItem(wTask, wEditingId ?? uid())
+        finalWItems = wEditingId ? finalWItems.map(item => item.id === wEditingId ? { ...item, ...pending } : item) : [...finalWItems, pending]
+      }
       const w: Widget = {
-        id: editWidget?.id ?? uid(), title: wTitle, type: wType,
+        id: wId, title: wTitle, type: wType,
         linkedTrainerId: wLinkedId || null, items: finalWItems,
         color: WTYPE_COLOR[wType], bg: WTYPE_BG[wType], lastEdited: dateStr,
       }
-      onSaveWidget(w)
+      if ((wType === 'quiz' || wType === 'qod') && w.items.some(item => isMissingAnswer(widgetTask(item)))) {
+        alertMissingAnswers(null); return
+      }
+      if (widgetSavingRef.current) return
+      widgetSavingRef.current = true; setWidgetSaving(true)
+      try { await onSaveWidget(w) } catch { return } finally { widgetSavingRef.current = false; setWidgetSaving(false) }
     }
   }
 
@@ -2922,7 +2636,7 @@ export function CreatorView({
 
   const canSave = mode === 'trainer' ? (editingTask?.fipiId ? !!stripHtml(tkQuestion) : builtTask !== null)
     : mode === 'course' ? cTitle.trim().length > 0
-    : wTitle.trim().length > 0
+    : wTitle.trim().length > 0 && !widgetSaving
 
   const docked = useTeacher(s => s.headerDocked)
   const setDocked = useTeacher(s => s.setHeaderDocked)
@@ -2935,6 +2649,17 @@ export function CreatorView({
 
   const savePillStyle: React.CSSProperties = teacherSaveStyle({ disabled: !canSave })
 
+  useGlassBar(GLASS && PLATFORM === 'iphone' && mode !== 'course' ? {bottom:[
+    {id:'task-back',kind:'circle',symbol:'chevron.left',label:t('Назад')},
+    {id:'task-settings',kind:'circle',symbol:'slider.horizontal.3',label:t('Параметры'),active:creatorSettingsOpen},
+    {id:'task-save',kind:'pill',symbol:'checkmark',title:saveLabel,passive:widgetSaving},
+  ]} : null,{onTap:id=>{if(id==='task-back')handleCancel();if(id==='task-settings')setCreatorSettingsOpen(value=>!value);if(id==='task-save')void handleSave()}})
+
+  useIpadScreenActions(PLATFORM === 'ipad' && mode !== 'course' ? [
+    { id: 'task-back', icon: TaskBackIcon, label: t('Назад'), onClick: handleCancel },
+    { id: 'task-settings', icon: TaskSettingsIcon, label: t('Настройки'), pressed: creatorSettingsOpen, onClick: () => setCreatorSettingsOpen(previous => !previous) },
+    { id: 'task-save', icon: Check, label: t('Сохранить'), disabled: !canSave, onClick: () => { void handleSave() } },
+  ] : null)
   return (
     // Single scroll container — same pattern as TeacherHomeworkCreatePage.
     // The page root is already lifted by -100, so paddingTop:100 alone lets
@@ -2942,9 +2667,10 @@ export function CreatorView({
     // Без проявления из нуля: список уже убран, и затухший экран на тёмном
     // фоне читался как мерцание — так же, как у редактора теста.
     <motion.div
+      className={mode === 'course' ? undefined : 'task-creator'} data-native-actions={GLASS && PLATFORM === 'iphone' ? true : undefined}
       initial={false}
       onScroll={e => setDocked((e.currentTarget as HTMLElement).scrollTop > 64)}
-      style={{ flex: 1, height: '100vh', overflowY: 'auto', scrollbarGutter: 'stable', paddingTop: 100 }}
+      style={{ flex: 1, height: '100vh', overflowY: mode === 'course' ? 'auto' : 'hidden', scrollbarGutter: 'stable', paddingTop: 100 }}
     >
       {/* ── Docked twin — fixed on the topbar line ── */}
       <div className="docked-pills-row" style={{ position: 'fixed', top: 30, left: 32, right: 32, zIndex: 80, pointerEvents: 'none' }}>
@@ -2987,11 +2713,11 @@ export function CreatorView({
       </div>
 
       {/* ── All page content in the scroll flow ── */}
-      <div style={{ display: 'flex', flexDirection: 'column', padding: '4px 0 48px' }}>
+      <div ref={creatorContentRef} className="task-creator-content" onScroll={event => setDocked(event.currentTarget.scrollTop > 64)} style={{ display: 'flex', flexDirection: 'column', padding: '4px 0 48px' }}>
 
         {/* Rest-state header — in scroll flow, fades out when docked */}
         <motion.div
-          style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 24px 14px' }}
+          className="task-creator-header" style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 24px 14px' }}
           animate={{ opacity: docked ? 0 : 1 }}
           transition={{ duration: 0.22, ease: 'easeOut' }}
         >
@@ -3019,10 +2745,10 @@ export function CreatorView({
         </motion.div>
 
         {/* ── Body: left sticky panel + center ── */}
-        <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+        <div className="task-creator-body" style={{ display: 'flex', alignItems: 'flex-start' }}>
 
         {/* LEFT: settings panel — sticky glass card */}
-        <div ref={leftRef} style={{ ...leftLift, padding: '0 0 20px 24px', flexShrink: 0, position: 'sticky', top: 20 }}>
+        <div className="task-creator-left" data-open={creatorSettingsOpen} ref={leftRef} style={{ ...leftLift, padding: '0 0 20px 24px', flexShrink: 0, position: 'sticky', top: 20 }}>
           <GlassCard style={{ width: 260, boxSizing: 'border-box', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text)' }}>
             {paramsLabel}
@@ -3222,7 +2948,7 @@ export function CreatorView({
         </div>
 
         {/* CENTER: type pills + content form */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', padding: '0 24px 20px 20px' }}>
+        <div className="task-creator-center" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', padding: '0 24px 20px 20px' }}>
 
           <GlassCard style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
 
@@ -3256,288 +2982,20 @@ export function CreatorView({
               )}
             </AnimatePresence>
 
-            {/* 1 ─ Условие */}
-            <div>
-              <SectionHead>{t('Условие задания')}</SectionHead>
-              <RichConditionEditor
-                value={tkQuestion}
-                onChange={setTkQuestion}
-                inputSt={{ ...inputSt, borderRadius: 16 }}
-                // Растёт по тексту вместо внутреннего скролла; minHeight — три
-                // строки плюс место, зарезервированное под панель инструментов.
-                autoGrow
-                minHeight={growMinHeight(3, 16, 6) + 54}
-                onSmartPaste={(_q, opts) => {
-                  if (!isChoiceType) return
-                  setTkChoices(opts.length >= 2 ? opts : [...opts, ...Array(2 - opts.length).fill('')])
-                  setTkCorrect([0])
-                  setTkChoicePts(opts.map((_, i) => i === 0 ? 1 : 0))
-                }}
-              />
-            </div>
-
-            {/* image / table blocks — rendered in configurable order, each collapsible */}
-            {tkBlockOrder.map(blockKey => {
-              if (blockKey === 'image' && !tkImage) return null
-              if (blockKey === 'table' && !tkHasTable) return null
-              const isImage = blockKey === 'image'
-              const collapsed = isImage ? tkImageCollapsed : tkTableCollapsed
-              const setCollapsed = isImage ? setTkImageCollapsed : setTkTableCollapsed
-              const bothExist = !!tkImage && tkHasTable
-              const labelText = isImage
-                ? t('Изображение')
-                : t('Таблица условия') + (tkAnswerType === 'tableFill' ? t(' — впишите «?» в проверяемую ячейку') : t(''))
-              return (
-                <div key={blockKey}>
-                  {/* block header row */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: collapsed ? 0 : 6 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', letterSpacing: 0.4, flex: 1 }}>{labelText}</span>
-                    {bothExist && (
-                      <button data-hover="layer"
-                        onClick={() => setTkBlockOrder(prev => [...prev].reverse() as Array<'image' | 'table'>)}
-                        title={t("Поменять местами с другим блоком")}
-                        style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 7, border: '1px solid var(--color-border-medium)', background: 'var(--color-bg-3)', color: 'var(--color-text-3)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
-                      >
-                        <ArrowUpDown size={12} /><OpticalText as="iskra-button-label">{t('поменять')}</OpticalText>
-                      </button>
-                    )}
-                    <button data-hover="layer"
-                      onClick={() => setCollapsed((v: boolean) => !v)}
-                      title={collapsed ? t('Развернуть') : t('Свернуть')}
-                      style={{ width: 22, height: 22, borderRadius: 6, border: '1px solid var(--color-border-medium)', background: 'var(--color-bg-3)', color: 'var(--color-text-3)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                    >{collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
-                    {!isImage && (
-                      <button data-hover="layer" onClick={() => setTkHasTable(false)} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 7, border: '1px solid var(--color-border-medium)', background: 'var(--color-bg-3)', color: 'var(--color-red-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}><X size={12} /><OpticalText as="iskra-button-label">{t('Убрать')}</OpticalText></button>
-                    )}
-                  </div>
-                  {!collapsed && isImage && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {/* size presets */}
-                      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                        {([30, 50, 70, 100] as const).map(sz => {
-                          const labels = { 30: 'S', 50: 'M', 70: 'L', 100: '↔' }
-                          const titles = { 30: t('Маленькое (30%)'), 50: t('Среднее (50%)'), 70: t('Большое (70%)'), 100: t('Полная ширина') }
-                          const active = tkImageSize === sz
-                          return (
-                            <button data-hover="layer" key={sz} title={titles[sz]} onClick={() => setTkImageSize(sz)}
-                              style={{ padding: '4px 10px', borderRadius: 8, border: `1px solid ${active ? 'var(--color-accent)' : 'var(--color-border-medium)'}`, background: active ? 'var(--color-purple-soft)' : 'var(--color-bg-2)', color: active ? 'var(--color-accent)' : 'var(--color-text-2)', fontSize: 11, fontWeight: 700, cursor: 'pointer', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s' }}>
-                              <OpticalText as="iskra-button-label">{labels[sz]}</OpticalText>
-                            </button>
-                          )
-                        })}
-                        <span style={{ fontSize: 11, color: 'var(--color-muted)', marginLeft: 4 }}>{tkImageSize}%</span>
-                      </div>
-                      {/* image + resize handle */}
-                      <div style={{ position: 'relative', alignSelf: 'flex-start', width: `${tkImageSize}%` }}>
-                        <div style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--color-border-medium)' }}>
-                          <img src={tkImage} alt="" style={{ display: 'block', width: '100%' }} />
-                          <button data-hover="layer" onClick={() => setTkImage('')} style={{ position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: '50%', border: 'none', cursor: 'pointer', background: 'rgba(0,0,0,0.55)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <X size={14} />
-                          </button>
-                        </div>
-                        {/* drag-resize grip */}
-                        <div
-                          onMouseDown={e => {
-                            e.preventDefault()
-                            const parentW = (e.currentTarget.parentElement?.parentElement as HTMLElement)?.getBoundingClientRect().width
-                            if (!parentW) return
-                            const startX = e.clientX
-                            const startPct = tkImageSize
-                            const onMove = (me: MouseEvent) => setTkImageSize(Math.min(100, Math.max(10, Math.round(startPct + (me.clientX - startX) / parentW * 100))))
-                            const onUp = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp) }
-                            document.addEventListener('mousemove', onMove)
-                            document.addEventListener('mouseup', onUp)
-                          }}
-                          style={{ position: 'absolute', right: -12, top: 0, bottom: 0, width: 24, cursor: 'ew-resize', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}
-                        >
-                          <div style={{ width: 4, height: 40, borderRadius: 2, background: 'var(--color-border-medium)' }} />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  {!collapsed && !isImage && (
-                    <TableEditor
-                      value={{ headers: tkTableHeaders, rows: tkTableRows, emptyCells: tkEmptyCells, blankCells: tkBlankCells, cellImages: tkTableCellImages, cellImageSizes: tkTableCellImageSizes }}
-                      onChange={v => { setTkTableHeaders(v.headers); setTkTableRows(v.rows); setTkEmptyCells(v.emptyCells ?? {}); setTkBlankCells(v.blankCells ?? {}); setTkTableCellImages(v.cellImages ?? {}); setTkTableCellImageSizes(v.cellImageSizes ?? {}) }}
-                      accent={cfg.color}
-                      accentBg={cfg.bg}
-                      allowCellImages
-                    />
-                  )}
-                </div>
-              )
-            })}
-
-            {/* 2 ─ Блок ответа */}
-            <div style={{ borderTop: '1px solid var(--color-border-soft)', paddingTop: 16 }}>
-              <SectionHead>{t('Блок ответа ·')} {ANSWER_TYPES.find(a => a.type === tkAnswerType)?.label}</SectionHead>
-
-              {/* single / multi */}
-              {isChoiceType && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {tkChoices.map((ans, i) => {
-                    const isCorrect = tkCorrect.includes(i)
-                    return (
-                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <button data-hover="layer" onClick={() => toggleCorrect(i)} style={{
-                          width: 24, height: 24, borderRadius: tkAnswerType === 'single' ? '50%' : 7, flexShrink: 0,
-                          // Заливка — приглушённый cfg.fill, а не cfg.color: тот подобран как
-                          // цвет текста и рамок, под белой галочкой давал 1.7:1. Галочка белая
-                          // жёстко: getContrastColor не разбирает var(), то есть всё равно
-                          // возвращал бы белую — но уже поверх светлой заливки.
-                          border: `2px solid ${isCorrect ? cfg.fill : 'var(--color-border-medium)'}`,
-                          background: isCorrect ? cfg.fill : 'transparent',
-                          cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          position: 'relative', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s',
-                        }}>
-                          {isCorrect && <Check size={14} strokeWidth={2.5} style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', color: '#fff' }} />}
-                        </button>
-                        <div style={{ flex: 1, display: 'flex', alignItems: 'center', borderRadius: 12, border: `2px solid ${isCorrect ? cfg.color : 'var(--color-border-medium)'}`, background: 'var(--color-bg-input)', overflow: 'hidden', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s' }}>
-                          <div style={{ width: 32, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: isCorrect ? cfg.color : 'var(--color-text-2)', flexShrink: 0 }}>{LETTERS[i]}</div>
-                          <GrowTextarea value={ans} onChange={v => setChoice(i, v)} placeholder={t('Вариант ') + (LETTERS[i]) + '…'}
-                            style={{ flex: 1, padding: '10px 12px 10px 0', border: 'none', borderRadius: 0, background: 'transparent', color: 'var(--color-text)', fontSize: 14, lineHeight: 1.4, fontFamily: 'inherit', outline: 'none' }} />
-                        </div>
-                        {scoreMode === 'perOption' && (
-                          <input type="number" min={0} max={20} value={tkChoicePts[i] ?? 0}
-                            onChange={e => setTkChoicePts(prev => prev.map((p, j) => j === i ? Number(e.target.value) : p))}
-                            onFocus={e => e.target.select()}
-                            style={{ ...inputSt, width: 52, textAlign: 'center', padding: '10px 6px', flexShrink: 0, border: '1.5px solid var(--color-border-medium)', borderRadius: 10 }} />
-                        )}
-                        {tkChoices.length > 2 && (
-                          <button data-hover="layer" onClick={() => removeChoice(i)} style={{ width: 28, height: 28, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'var(--color-red-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-red-text)', flexShrink: 0 }}><X size={14} /></button>
-                        )}
-                      </div>
-                    )
-                  })}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 2 }}>
-                    <button data-hover="layer" onClick={addChoice} style={{ padding: '6px 12px', borderRadius: 9, border: 'none', cursor: 'pointer', background: cfg.bg, color: cfg.color, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}><Plus size={14} /> <OpticalText as="iskra-button-label">{t('Вариант')}</OpticalText></button>
-                    <span style={{ fontSize: 11, color: 'var(--color-text-3)' }}>{tkAnswerType === 'single' ? t('Отметьте один верный вариант') : t('Отметьте все верные варианты')}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* fill */}
-              {tkAnswerType === 'fill' && (
-                <div>
-                  <GrowTextarea value={tkShortAnswer} onChange={setTkShortAnswer}
-                    placeholder={t("Правильный ответ — слово, число или формула")}
-                    minHeight={growMinHeight(3, 13, 9, 0)} style={inputSt} />
-                  <div style={{ fontSize: 11, color: 'var(--color-text-3)', marginTop: 6 }}>{t('Ответ ученика сверяется без учёта регистра.')}</div>
-                </div>
-              )}
-
-              {/* numeric — эталон, допуск ±, единицы; подписи внутри полей, как в редакторе курса */}
-              {tkAnswerType === 'numeric' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <input style={inputSt} inputMode="decimal" value={tkNumAnswer}
-                      onChange={e => setTkNumAnswer(e.target.value)}
-                      placeholder={t('Правильный ответ, число')} aria-label={t('Правильный ответ, число')} />
-                    <input style={inputSt} inputMode="decimal" value={tkNumTol ?? ''}
-                      onChange={e => { const v = e.target.value.replace(',', '.').trim(); setTkNumTol(v && !Number.isNaN(Number(v)) ? Number(v) : undefined) }}
-                      placeholder={t('Допуск ±')} aria-label={t('Допуск ±')} />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <input style={inputSt} value={tkNumUnit} onChange={e => setTkNumUnit(e.target.value)}
-                      placeholder={t('Единицы — покажем ученику')} aria-label={t('Единицы измерения')} />
-                    <input style={inputSt} inputMode="numeric" value={tkNumDecimals ?? ''}
-                      onChange={e => { const v = e.target.value.replace(/\D/g, ''); setTkNumDecimals(v ? Number(v) : undefined) }}
-                      placeholder={t('Знаков после запятой')} aria-label={t('Знаков после запятой')} />
-                  </div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                    <Switch checked={tkNumDecimal} onChange={setTkNumDecimal} label={t('Десятичное число')} />
-                    <span style={{ fontSize: 13, color: 'var(--color-text)' }}>{t('Десятичное число')} <span style={{ fontSize: 12, color: 'var(--color-text-3)' }}>{t('принимать 69,94 и 69.94')}</span></span>
-                  </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                    <Switch checked={tkNumpad} onChange={setTkNumpad} label={t('Нампад на телефоне')} />
-                    <span style={{ fontSize: 13, color: 'var(--color-text)' }}>{t('Нампад на телефоне')} <span style={{ fontSize: 12, color: 'var(--color-text-3)' }}>{t('цифровая клавиатура у ученика')}</span></span>
-                  </label>
-                </div>
-              )}
-
-              {/* screenHotspot — картинка и области-ответы, тот же редактор, что в курсе */}
-              {tkAnswerType === 'screenHotspot' && (
-                <Suspense fallback={null}>
-                  <ScreenHotspotEditor value={tkHotspot} onChange={setTkHotspot} accent={cfg} />
-                </Suspense>
-              )}
-
-              {/* tableFill */}
-              {tkAnswerType === 'tableFill' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>{t('Таблица условия — выше. Впишите «?» в проверяемую ячейку, а сюда — правильный термин.')}</div>
-                  <Label>{t('Правильный термин для ячейки «?»')}</Label>
-                  <GrowTextarea value={tkShortAnswer} onChange={setTkShortAnswer} placeholder={t("Напр. Палеонтология")}
-                    minHeight={growMinHeight(3, 13, 9, 0)} style={inputSt} />
-                </div>
-              )}
-
-              {/* matching */}
-              {tkAnswerType === 'matching' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>{t('Левый столбец (А, Б, В…) сопоставляется с правым (1, 2, 3…). Выберите верный номер для каждой строки.')}</div>
-                  {tkMatchLeft.map((l, i) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <span style={{ width: 24, height: 24, borderRadius: 8, flexShrink: 0, background: cfg.bg, color: cfg.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700 }}>{LETTERS[i]}</span>
-                      <GrowTextarea value={l} onChange={v => setTkMatchLeft(prev => prev.map((x, j) => j === i ? v : x))} placeholder={t("Левый элемент…")} style={{ ...inputSt, flex: 1 }} />
-                      <span data-loop-content style={{ flexShrink: 0, color: 'var(--color-text-3)', fontWeight: 700 }}>→</span>
-                      <GrowTextarea value={tkMatchRight[i]} onChange={v => setTkMatchRight(prev => prev.map((x, j) => j === i ? v : x))} placeholder={(i + 1) + t('. Правый элемент…')} style={{ ...inputSt, flex: 1 }} />
-                      <div style={{ width: 64, flexShrink: 0 }}>
-                        <TeacherSelect small value={String(tkMatchMap[i] + 1)} onChange={v => setTkMatchMap(prev => prev.map((x, j) => j === i ? Number(v) - 1 : x))}
-                          options={tkMatchRight.map((_, j) => ({ value: String(j + 1), label: `= ${j + 1}` }))} />
-                      </div>
-                      {tkMatchLeft.length > 2 && (
-                        <button data-hover="layer" onClick={() => removeMatchRow(i)} style={{ width: 28, height: 28, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'var(--color-red-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-red-text)', flexShrink: 0 }}><X size={14} /></button>
-                      )}
-                    </div>
-                  ))}
-                  <button data-hover="layer" onClick={addMatchRow} style={{ alignSelf: 'flex-start', padding: '6px 12px', borderRadius: 9, border: 'none', cursor: 'pointer', background: cfg.bg, color: cfg.color, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}><Plus size={14} /> <OpticalText as="iskra-button-label">{t('Пара')}</OpticalText></button>
-                </div>
-              )}
-
-              {/* sequence */}
-              {tkAnswerType === 'sequence' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>{t('Введите элементы в правильном порядке — ученику они покажутся перемешанными.')}</div>
-                  {tkSeq.map((s, i) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <span style={{ width: 24, height: 24, borderRadius: 8, flexShrink: 0, background: cfg.bg, color: cfg.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700 }}>{i + 1}</span>
-                      <GrowTextarea value={s} onChange={v => setTkSeq(prev => prev.map((x, j) => j === i ? v : x))} placeholder={t('Шаг ') + (i + 1) + '…'} style={{ ...inputSt, flex: 1 }} />
-                      <button data-hover="layer" onClick={() => moveSeq(i, -1)} disabled={i === 0} style={{ width: 28, height: 28, borderRadius: 8, border: 'none', cursor: i === 0 ? 'default' : 'pointer', background: 'var(--color-bg-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-muted)', opacity: i === 0 ? 0.3 : 1, flexShrink: 0 }}><ArrowUp size={14} /></button>
-                      <button data-hover="layer" onClick={() => moveSeq(i, 1)} disabled={i === tkSeq.length - 1} style={{ width: 28, height: 28, borderRadius: 8, border: 'none', cursor: i === tkSeq.length - 1 ? 'default' : 'pointer', background: 'var(--color-bg-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-muted)', opacity: i === tkSeq.length - 1 ? 0.3 : 1, flexShrink: 0 }}><ArrowDown size={14} /></button>
-                      {tkSeq.length > 2 && (
-                        <button data-hover="layer" onClick={() => removeSeqRow(i)} style={{ width: 28, height: 28, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'var(--color-red-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-red-text)', flexShrink: 0 }}><X size={14} /></button>
-                      )}
-                    </div>
-                  ))}
-                  <button data-hover="layer" onClick={addSeqRow} style={{ alignSelf: 'flex-start', padding: '6px 12px', borderRadius: 9, border: 'none', cursor: 'pointer', background: cfg.bg, color: cfg.color, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}><Plus size={14} /> <OpticalText as="iskra-button-label">{t('Шаг')}</OpticalText></button>
-                </div>
-              )}
-
-              {/* extended */}
-              {tkAnswerType === 'extended' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div>
-                    <Label>{t('Правильный ответ (для проверяющего)')}</Label>
-                    <GrowTextarea value={tkShortAnswer} onChange={setTkShortAnswer}
-                      minHeight={growMinHeight(3, 13, 9, 0)}
-                      placeholder={t("Развёрнутый правильный ответ…")} style={inputSt} />
-                  </div>
-                  <button data-hover="layer" onClick={() => setTkAllowPhoto(v => !v)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, cursor: 'pointer', border: `1.5px solid ${tkAllowPhoto ? cfg.color + '55' : 'var(--color-border-medium)'}`, background: tkAllowPhoto ? `${cfg.bg}88` : 'var(--color-bg-2)', textAlign: 'left', width: '100%' }}>
-                    <span style={{ width: 32, height: 20, borderRadius: 10, flexShrink: 0, position: 'relative', boxSizing: 'border-box', background: tkAllowPhoto ? cfg.color : 'var(--color-bg-5)', border: `1px solid ${tkAllowPhoto ? 'transparent' : 'var(--color-border-medium)'}`, transition: 'background 0.15s' }}>
-                      <span style={{ position: 'absolute', top: 1, left: tkAllowPhoto ? 13 : 1, width: 16, height: 16, borderRadius: '50%', background: '#fff', boxShadow: 'var(--shadow-1)', transition: 'left 0.15s' }} />
-                    </span>
-                    <ImageIcon size={16} strokeWidth={2} style={{ color: tkAllowPhoto ? cfg.color : 'var(--color-text-3)' }} />
-                    <div style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>{t('Разрешить прикрепить фото решения')}</div>
-                  </button>
-                </div>
-              )}
-            </div>
+            {PLATFORM !== 'pc' || !desktopLayout ? <TaskAuthoringPanel task={canonicalTask} language={isLanguageSubject(tkSubject)} onChange={updateCanonicalTask}/> : <CourseTaskEditor
+              key={canonicalTask.type}
+              task={{ ...canonicalTask, type: normalizeTaskType(canonicalTask.type) }}
+              onUpdate={updateCanonicalTask}
+              onPhotoChange={image=>{
+                if(canonicalTaskRef.current.id!==canonicalTask.id || canonicalTaskRef.current.bankId!==canonicalTask.bankId)return
+                setTkTaskDrafts(previous=>({...previous,[canonicalTask.type]:{...(previous[canonicalTask.type]??canonicalTask),image}}))
+              }}
+            />}
 
             {/* 3 ─ Оценивание */}
             <div style={{ borderTop: '1px solid var(--color-border-soft)', paddingTop: 16 }}>
               <Label>{t('Как оценивать')}</Label>
-              <div style={{ display: 'flex', gap: 6, marginTop: 2, marginBottom: 12 }}>
+              <div className="task-creator-score-modes" style={{ display: 'flex', gap: 6, marginTop: 2, marginBottom: 12 }}>
                 {([['perOption', t('За ответы')], ['criteria', t('По критериям')], ['whole', t('За всё задание')]] as [ScoreMode, string][]).map(([m, label]) => (
                   <button data-hover="layer" key={m} onClick={() => setScoreMode(m)} style={{
                     padding: '10px 16px', borderRadius: 12, border: 'none', cursor: 'pointer',
@@ -3586,7 +3044,7 @@ export function CreatorView({
                 </div>
               )}
               {scoreMode === 'perOption' && isChoiceType && (
-                <div style={{ fontSize: 12, color: 'var(--color-text-3)' }}>{t('Баллы за каждый вариант задаются в блоке ответа выше.')}</div>
+                <div style={{display:'flex',flexDirection:'column',gap:8}}>{(canonicalTask.choices ?? []).map((choice,index)=><label key={index} style={{display:'flex',alignItems:'center',gap:12,padding:'0 14px'}}><span style={{flex:1,minWidth:0,overflowWrap:'anywhere'}}>{choice || String.fromCharCode(65+index)}</span><input aria-label={t('Баллы')+' '+(index+1)} type="number" min={0} value={tkChoicePts[index] ?? 0} onChange={event=>setTkChoicePts(previous=>{const next=[...previous];next[index]=Number(event.target.value);return next})} style={{...inputSt,width:72}}/></label>)}</div>
               )}
 
               {/* criteria */}
@@ -3745,30 +3203,9 @@ export function CreatorView({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '20px 22px' }}>
               <SectionHead>{t('Содержимое —')} {t(WTYPE_LABEL[wType])}</SectionHead>
 
-              {(wType === 'quiz' || wType === 'qod') && <>
-                <div><Label>{t('Вопрос')}</Label><input value={wQText} onChange={e => setWQText(e.target.value)} placeholder={t("Текст вопроса…")} style={inputSt}
-                  onPaste={e => {
-                    const text = e.clipboardData.getData('text/plain')
-                    const parsed = parseSmartPaste(text)
-                    if (parsed) {
-                      e.preventDefault()
-                      setWQText(parsed.question)
-                      setWQOpts(parsed.options.length >= 4 ? parsed.options : [...parsed.options, ...Array(Math.max(0, 4 - parsed.options.length)).fill('')])
-                      setWQCorr(0)
-                    }
-                  }}
-                /></div>
-                {wQOpts.map((opt, oi) => (
-                  <div key={oi} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <button data-hover="layer" onClick={() => setWQCorr(oi)} style={{ width: 22, height: 22, borderRadius: '50%', border: wQCorr === oi ? 'none' : '2px solid var(--color-text-4)', flexShrink: 0, background: wQCorr === oi ? WTYPE_COLOR[wType] : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      {wQCorr === oi && <Check size={12} strokeWidth={2.5} style={{ color: '#fff' }} />}
-                    </button>
-                    <input value={opt} onChange={e => { const o = [...wQOpts]; o[oi] = e.target.value; setWQOpts(o) }} placeholder={t('Вариант ') + (oi + 1) + '…'}
-                      style={{ ...inputSt, flex: 1, border: wQCorr === oi ? `1.5px solid ${WTYPE_COLOR[wType]}55` : '1.5px solid var(--color-border-medium)', background: wQCorr === oi ? `${WTYPE_BG[wType]}88` : 'var(--color-bg-input)' }} />
-                  </div>
-                ))}
-                <div style={{ fontSize: 10, color: 'var(--color-text-3)' }}>{t('● — правильный ответ')}</div>
-              </>}
+              {(wType === 'quiz' || wType === 'qod') && (
+                <TaskAuthoringPanel key={wEditingId ?? 'new'} task={wTask} onChange={next=>updateWidgetTask(wEditingId,next)} onPhotoForTask={(source,image)=>updateWidgetPhoto(wEditingId,source,image)}/>
+              )}
 
               {wType === 'facts' && <>
                 <div><Label>{t('Заголовок факта')}</Label><input value={wFcTerm} onChange={e => setWFcTerm(e.target.value)} style={inputSt} /></div>
@@ -3804,7 +3241,7 @@ export function CreatorView({
               {wType !== 'pomodoro' && (
                 <motion.button data-hover="layer" whileTap={{ scale: 0.97 }} onClick={addWidgetItem}
                   style={{ padding: '10px 0', borderRadius: 12, border: 'none', cursor: 'pointer', background: WTYPE_BG[wType], color: WTYPE_COLOR[wType], fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                  <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить элемент')}</OpticalText>
+                  <Plus size={14} /> <OpticalText as="iskra-button-label">{t((wType === 'quiz' || wType === 'qod') ? wEditingId ? 'Сохранить вопрос' : 'Добавить вопрос' : 'Добавить элемент')}</OpticalText>
                 </motion.button>
               )}
 
@@ -3824,7 +3261,8 @@ export function CreatorView({
               {wItems.length > 0 && wType !== 'pomodoro' && (
                 <div>
                   <SectionHead>{t('Добавлено:')} {wItems.length}</SectionHead>
-                  {wItems.slice(0, 6).map((item, i) => (
+                  <ScrollFade maxHeight={320}>
+                  {wItems.map((item, i) => (
                     <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: 'var(--color-bg-2)', borderRadius: 9, marginBottom: 4 }}>
                       <div style={{ width: 18, height: 18, borderRadius: 5, background: WTYPE_BG[wType], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, color: WTYPE_COLOR[wType] }}>{i + 1}</div>
                       <div style={{ flex: 1, fontSize: 11, color: 'var(--color-text)', overflow: 'hidden', ...textFadeStyle, whiteSpace: 'nowrap' }}>
@@ -3833,12 +3271,11 @@ export function CreatorView({
                           <span style={{ color: 'var(--color-text-3)' }}> · {(item.factText ?? item.quote ?? item.memeCaption ?? '').slice(0, 30)}</span>
                         )}
                       </div>
-                      <button data-hover="layer" onClick={() => setWItems(prev => prev.filter(x => x.id !== item.id))} style={{ width: 18, height: 18, borderRadius: 5, border: 'none', cursor: 'pointer', background: 'var(--color-red-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-red-text)' }}><X size={12} /></button>
+                      {(wType === 'quiz' || wType === 'qod') && <button data-hover="layer" aria-label={t('Редактировать задание')} aria-pressed={wEditingId===item.id} onClick={() => { setWTask(widgetTask(item)); setWEditingId(item.id);setCreatorSettingsOpen(false);requestAnimationFrame(()=>creatorContentRef.current?.scrollTo({top:0})) }} style={{ minWidth: 44, minHeight: 44, background: 'var(--color-bg-2)', color: 'var(--color-text)', border: '1px solid var(--color-border)', borderRadius: 12 }}><Pencil size={14}/></button>}
+                      <button data-hover="layer" aria-label={t('Удалить вопрос') + ' ' + (i + 1)} onClick={() => { setWItems(prev => prev.filter(x => x.id !== item.id)); if (wEditingId === item.id) { setWEditingId(null); setWTask(makeCanonicalTask('single')) } }} style={{ width: 18, height: 18, borderRadius: 5, border: 'none', cursor: 'pointer', background: 'var(--color-red-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-red-text)' }}><X size={12} /></button>
                     </div>
                   ))}
-                  {wItems.length > 6 && (
-                    <div style={{ fontSize: 11, color: 'var(--color-text-3)', textAlign: 'center', padding: '4px 0' }}>+{wItems.length - 6} {t('ещё')}</div>
-                  )}
+                  </ScrollFade>
                 </div>
               )}
             </div>
@@ -3849,94 +3286,29 @@ export function CreatorView({
 
         {/* RIGHT: block palette (trainer mode) */}
         {mode === 'trainer' && (
-          <div ref={paletteRef} style={{ ...paletteLift, padding: '0 24px 20px 0', flexShrink: 0, position: 'sticky', top: 20 }}>
+          <div className="task-creator-palette" ref={paletteRef} style={{ ...paletteLift, padding: '0 24px 20px 0', flexShrink: 0, position: 'sticky', top: 20 }}>
             <GlassCard style={{ width: 248, boxSizing: 'border-box', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div>
                 <SectionHead>{t('Тип ответа')}</SectionHead>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {ANSWER_TYPES.map(({ type, label, hint, Icon }) => {
-                    const active = tkAnswerType === type
-                    const v = typeVisual(type)
-                    return (
-                      <button data-hover="layer" key={type} onClick={() => {
-                        setTkAnswerType(type)
-                        if (type === 'tableFill') setTkHasTable(true)
-                        if (type === 'multi' && tkCorrect.length === 0) setTkCorrect([0])
-                        if (type === 'single' && tkCorrect.length > 1) setTkCorrect([tkCorrect[0]])
-                      }} style={{
-                        display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px', borderRadius: 13,
-                        border: active ? `1.5px solid ${v.color}` : '1.5px solid transparent',
-                        background: active ? v.bg : 'var(--color-bg-2)', cursor: 'pointer', textAlign: 'left', width: '100%',
-                        transition: 'background 0.15s, border-color 0.15s',
-                      }}>
-                        <div style={{ width: 32, height: 32, borderRadius: 9, background: v.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          <Icon size={15} strokeWidth={2} style={{ color: v.color }} />
-                        </div>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: active ? v.color : 'var(--color-text)' }}>{label}</div>
-                          <div style={{ fontSize: 11, color: 'var(--color-text-3)', whiteSpace: 'nowrap', overflow: 'hidden', ...textFadeStyle }}>{hint}</div>
-                        </div>
-                      </button>
-                    )
-                  })}
+                  {ANSWER_TYPES.map(({ type }) => <TaskTypeRow key={type} type={type} active={tkAnswerType === type}
+                    onClick={() => {
+                      setTkTaskDrafts(previous => ({ ...previous, [type]: previous[type] ?? { ...makeCanonicalTask(type, false, canonicalTask.id), question: canonicalTask.question, image: canonicalTask.image } }))
+                      setTkAnswerType(type)
+                    }}/>) }
                 </div>
               </div>
 
-              <div style={{ borderTop: '1px solid var(--color-border-soft)', paddingTop: 14 }}>
-                <SectionHead>{t('Блоки условия')}</SectionHead>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div>
-                    <button data-hover="layer"
-                      onClick={() => {
-                        setCondImgPickerOpen(v => !v)
-                        setTimeout(() => condImgPasteZoneRef.current?.focus(), 50)
-                      }}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px', borderRadius: 11, background: 'var(--color-bg-2)', cursor: 'pointer', border: '1.5px solid var(--color-border)', width: '100%', textAlign: 'left' }}
-                    >
-                      <ImageIcon size={16} strokeWidth={2} style={{ color: 'var(--color-text-3)', flexShrink: 0 }} />
-                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text)' }}>{tkImage ? t('Заменить фото') : t('Добавить фото')}</div>
-                    </button>
-                    {condImgPickerOpen && (
-                      <div style={{ margin: '4px 0 6px', borderRadius: 10, border: '1.5px solid transparent', background: 'var(--color-bg-3)', overflow: 'hidden' }}>
-                        <div
-                          ref={condImgPasteZoneRef}
-                          tabIndex={0}
-                          onPaste={e => {
-                            const items = Array.from(e.clipboardData?.items ?? [])
-                            const imgItem = items.find(it => it.type.startsWith('image/'))
-                            if (!imgItem) return
-                            e.preventDefault()
-                            const file = imgItem.getAsFile()
-                            if (!file) return
-                            optimizePhoto(file).then(src => { if (src) setTkImage(src); setCondImgPickerOpen(false) }).catch(e => { if (e instanceof ImageTooLargeError) void alertDialog({ title: e.message, tone: 'danger' }) })
-                          }}
-                          style={{ padding: '12px 10px', textAlign: 'center', fontSize: 12, color: 'var(--color-text-3)', outline: 'none', cursor: 'default', background: 'var(--color-bg-2)' }}
-                        >
-                          {t('Нажмите')} <kbd style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border-medium)', borderRadius: 4, padding: '1px 6px', fontFamily: 'inherit', fontSize: 11 }}>Ctrl+V</kbd> {t('чтобы вставить фото')}
-                        </div>
-                        <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 10px', borderTop: '1px solid var(--color-border-soft)', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--color-text-2)', background: 'var(--color-bg-2)' }}>
-                          <ImageIcon size={14} />
-                          {t('Выбрать файл')}
-                          <input ref={condImgFileRef} type="file" accept="image/*" onChange={e => { onPickImage(e); setCondImgPickerOpen(false) }} style={{ display: 'none' }} />
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                  <button data-hover="layer" onClick={() => setTkHasTable(v => !v)} style={{
-                    display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px', borderRadius: 11,
-                    border: tkHasTable ? `1.5px solid ${cfg.color}` : '1.5px solid var(--color-border)',
-                    background: tkHasTable ? cfg.bg : 'var(--color-bg-2)', cursor: 'pointer', textAlign: 'left', width: '100%',
-                  }}>
-                    <TableIcon size={16} strokeWidth={2} style={{ color: tkHasTable ? cfg.color : 'var(--color-text-3)', flexShrink: 0 }} />
-                    <div style={{ fontSize: 13, fontWeight: 700, color: tkHasTable ? cfg.color : 'var(--color-text)' }}>{tkHasTable ? t('Таблица добавлена') : t('Добавить таблицу')}</div>
-                  </button>
-                </div>
-              </div>
             </GlassCard>
           </div>
         )}
         </div>{/* end body row */}
     </div>{/* end page content */}
+      {mode !== 'course' && PLATFORM !== 'pc' && PLATFORM !== 'ipad' && <div className="task-creator-actions">
+        <button data-hover="layer" aria-label={t('Назад')} onClick={handleCancel}><TaskBackIcon size={20}/></button>
+        <button data-hover="layer" aria-pressed={creatorSettingsOpen} onClick={() => setCreatorSettingsOpen(previous => !previous)}>{t('Параметры')}</button>
+        <button data-hover="layer" disabled={!canSave} onClick={() => { void handleSave() }}>{t('Сохранить')}</button>
+      </div>}
     </motion.div>
   )
 }
@@ -4503,11 +3875,12 @@ function ColorPickerPopup({ value, onChange, onClose, anchor }: {
 /** Вопросы теста — в базу; сбой виден. Раньше запись уходила «в фоне», и
  *  отказ базы оставался в консоли: учитель правил тест, а ученики получали
  *  старые вопросы. */
-function persistDiagQuestions(subject: DiagSubject, qs: DiagQuestion[]): void {
-  saveDiagQuestions(subject, qs).catch(e => {
+async function persistDiagQuestions(subject: DiagSubject, qs: DiagQuestion[]): Promise<boolean> {
+  try { await saveDiagQuestions(subject, qs); return true } catch (e) {
     console.error('[diag] saveDiagQuestions', e)
     void alertDialog({ title: t('Вопросы теста не сохранились — проверьте связь и попробуйте ещё раз.'), tone: 'danger' })
-  })
+    return false
+  }
 }
 
 function DiagnosticSubjectPanel({ subject }: { subject: DiagSubject }) {
@@ -4773,7 +4146,7 @@ function StudentPickerModal({ onPick, onClose }: { onPick: (studentId: string, n
 }
 
 function DiagnosticStudentCard({
-  result, allStudents, onLink, onUnlink, onDelete,
+  result: inputResult, allStudents, onLink, onUnlink, onDelete,
 }: {
   result: AnonDiagResult
   allStudents: { id: string; name: string }[]
@@ -4782,9 +4155,12 @@ function DiagnosticStudentCard({
   onDelete: () => void
 }) {
   const t = useT()
+  const result = useReviewedDiagResult(inputResult)
+  const pending = Object.values(result.answers ?? {}).some(diagAnswerPending)
   const [expanded, setExpanded] = useState(false)
-  const [questions, setQuestions] = useState(() => loadDiagQuestions(result.subject))
+  const [loadedQuestions, setQuestions] = useState(() => loadDiagQuestions(result.subject))
   useEffect(() => { fetchDiagQuestions(result.subject).then(setQuestions) }, [result.subject])
+  const questions = diagResultQuestions(loadedQuestions, result.answers)
 
   const sections = Object.entries(result.results)
   const totalCorrect = sections.reduce((s, [, v]) => s + v.correct, 0)
@@ -4846,7 +4222,7 @@ function DiagnosticStudentCard({
           background: `color-mix(in srgb, ${pctColor} 8%, transparent)`, border: `2px solid color-mix(in srgb, ${pctColor} 20%, transparent)`,
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         }}>
-          <div style={{ fontSize: 18, fontWeight: 800, color: pctColor, lineHeight: 1 }}>{pct}%</div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: pctColor, lineHeight: 1 }}>{pending ? t('На проверке') : `${pct}%`}</div>
           <div style={{ fontSize: 10, color: 'var(--color-muted)', marginTop: 1 }}>{totalCorrect}/{totalQ}</div>
         </div>
 
@@ -4945,20 +4321,21 @@ function DiagnosticStudentCard({
                   {questions.map((q, i) => {
                     const chosen = result.answers?.[q.id]
                     const isCorrect = isDiagAnswerCorrect(q, chosen)
+                    const awaiting = diagAnswerPending(chosen)
                     const hasAnswer = chosen !== undefined
                     return (
                       <div key={q.id} style={{
                         borderRadius: 11,
-                        border: `1px solid ${hasAnswer ? (isCorrect ? '#22c55e33' : '#ef444433') : 'var(--color-border-soft)'}`,
-                        background: hasAnswer ? (isCorrect ? 'rgba(34,197,94,0.05)' : 'rgba(239,68,68,0.05)') : 'var(--color-bg-2)',
+                        border: `1px solid ${!awaiting && hasAnswer ? (isCorrect ? '#22c55e33' : '#ef444433') : 'var(--color-border-soft)'}`,
+                        background: !awaiting && hasAnswer ? (isCorrect ? 'rgba(34,197,94,0.05)' : 'rgba(239,68,68,0.05)') : 'var(--color-bg-2)',
                         padding: '10px 12px',
                       }}>
                         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                           <div style={{
                             width: 20, height: 20, borderRadius: 6, flexShrink: 0, marginTop: 1,
-                            background: hasAnswer ? (isCorrect ? '#22c55e22' : '#ef444422') : 'var(--color-bg-5)',
+                            background: !awaiting && hasAnswer ? (isCorrect ? '#22c55e22' : '#ef444422') : 'var(--color-bg-5)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: 10, fontWeight: 800, color: hasAnswer ? (isCorrect ? 'var(--color-green-text)' : 'var(--color-red-text)') : 'var(--color-text-3)',
+                            fontSize: 10, fontWeight: 800, color: !awaiting && hasAnswer ? (isCorrect ? 'var(--color-green-text)' : 'var(--color-red-text)') : 'var(--color-text-3)',
                           }}>{i + 1}</div>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text)', lineHeight: 1.4, marginBottom: 4 }}>{q.text}</div>
@@ -4968,11 +4345,12 @@ function DiagnosticStudentCard({
                                   {isCorrect
                                     ? <CheckCircle size={12} style={{ color: 'var(--color-green-text)', flexShrink: 0 }} />
                                     : <Circle size={12} style={{ color: 'var(--color-red-text)', flexShrink: 0 }} />}
-                                  <span style={{ color: isCorrect ? 'var(--color-green-text)' : 'var(--color-red-text)', fontWeight: 600 }}>
-                                    {diagAnswerLabel(q, chosen)}
+                                  <span style={{ color: awaiting ? 'var(--color-text-3)' : isCorrect ? 'var(--color-green-text)' : 'var(--color-red-text)', fontWeight: 600 }}>
+                                    {awaiting ? t('На проверке') + ' · ' : ''}{diagAnswerLabel(q, chosen)}
                                   </span>
                                 </div>
-                                {!isCorrect && (
+                                {awaiting && result.completed && <DiagManualReview resultId={result.id} questionId={q.id}/>}
+                                {!isCorrect && !awaiting && !diagTaskEnvelope(chosen) && (
                                   <div style={{ fontSize: 11, color: 'var(--color-green-text)', display: 'flex', alignItems: 'center', gap: 6 }}>
                                     <CheckCircle size={12} style={{ color: 'var(--color-green-text)', flexShrink: 0 }} />
                                     <span style={{ color: 'var(--color-muted)' }}>{t('Верно:')}</span>
@@ -5170,6 +4548,7 @@ function DiagnosticManagement({ onBack }: { onBack: () => void }) {
 // пересчитываем по сохранённым ответам и текущему ключу; всего по разделу —
 // из снимка: сколько вопросов было в прогоне, знает только он.
 function regradeDiagResults(result: AnonDiagResult, questions: DiagQuestion[]): AnonDiagResult['results'] {
+  if (Object.values(result.answers ?? {}).some(answer => diagTaskEnvelope(answer)?._server)) return result.results
   if (!result.answers || !questions.length) return result.results ?? {}
   const correct: Record<string, number> = {}
   for (const q of questions) {
@@ -5328,8 +4707,8 @@ function DiagResultsTable({
 }
 
 // ─── DiagResultStudentPanel — right-side panel for selected result ─────────────
-function DiagResultStudentPanel({
-  result, allStudents, onClose, onRefresh,
+export function DiagResultStudentPanel({
+  result: inputResult, allStudents, onClose, onRefresh,
 }: {
   result: AnonDiagResult
   allStudents: { id: string; name: string }[]
@@ -5337,11 +4716,14 @@ function DiagResultStudentPanel({
   onRefresh: () => void
 }) {
   const t = useT()
+  const result = useReviewedDiagResult(inputResult)
+  const pending = Object.values(result.answers ?? {}).some(diagAnswerPending)
   const { accent, soft } = getSubjectMeta(result.subject)
   const Icon = getSubjectIcon(result.subject)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [questions, setQuestions] = useState(() => loadDiagQuestions(result.subject))
+  const [loadedQuestions, setQuestions] = useState(() => loadDiagQuestions(result.subject))
   useEffect(() => { fetchDiagQuestions(result.subject).then(setQuestions) }, [result.subject])
+  const questions = diagResultQuestions(loadedQuestions, result.answers)
   const [showAll, setShowAll] = useState(false)
 
   const sections = Object.entries(regradeDiagResults(result, questions))
@@ -5394,7 +4776,7 @@ function DiagResultStudentPanel({
           {/* Score ring */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 16, background: `color-mix(in srgb, ${pctColor} 6%, transparent)`, border: `1px solid color-mix(in srgb, ${pctColor} 13%, transparent)` }}>
             <div style={{ width: 60, height: 60, borderRadius: 18, background: `color-mix(in srgb, ${pctColor} 13%, transparent)`, border: `3px solid color-mix(in srgb, ${pctColor} 27%, transparent)`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: pctColor, lineHeight: 1 }}>{pct}%</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: pctColor, lineHeight: 1 }}>{pending ? t('На проверке') : `${pct}%`}</div>
               <div style={{ fontSize: 10, color: 'var(--color-muted)', marginTop: 2 }}>{totalC}/{totalQ}</div>
             </div>
             <div>
@@ -5457,11 +4839,11 @@ function DiagResultStudentPanel({
           {(() => {
             const rows = questions.map((q, i) => {
               const chosen = result.answers?.[q.id]
-              return { q, i, chosen, hasAnswer: chosen !== undefined, ok: isDiagAnswerCorrect(q, chosen) }
+              return { q, i, chosen, hasAnswer: chosen !== undefined, ok: isDiagAnswerCorrect(q, chosen), awaiting: diagAnswerPending(chosen) }
             })
-            const wrong = rows.filter(r => !r.ok && (r.hasAnswer || result.completed))
+            const wrong = rows.filter(r => !r.ok && !r.awaiting && (r.hasAnswer || result.completed))
             const skipped = result.completed ? 0 : rows.filter(r => !r.hasAnswer).length
-            const shown = showAll ? rows : wrong
+            const shown = showAll ? rows : rows.filter(row => row.awaiting || wrong.includes(row))
             if (!rows.length) return null
             return (
               <div>
@@ -5474,24 +4856,24 @@ function DiagResultStudentPanel({
                     <OpticalText as="iskra-button-label">{showAll ? t('Только ошибки') : t('Все вопросы')}</OpticalText>
                   </button>
                 </div>
-                {!showAll && wrong.length === 0 ? (
+                {!showAll && wrong.length === 0 && !rows.some(row => row.awaiting) ? (
                   <div style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--color-green-soft)', color: 'var(--color-green-text)', fontSize: 12, fontWeight: 600 }}>
                     {t('Ошибок нет')}
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {shown.map(({ q, i, chosen, hasAnswer, ok }) => {
-                      const col = ok ? 'var(--color-green-text)' : hasAnswer ? 'var(--color-red-text)' : 'var(--color-text-3)'
+                    {shown.map(({ q, i, chosen, hasAnswer, ok, awaiting }) => {
+                      const col = awaiting ? 'var(--color-text-3)' : ok ? 'var(--color-green-text)' : hasAnswer ? 'var(--color-red-text)' : 'var(--color-text-3)'
                       return (
                         <div key={q.id} style={{
                           borderRadius: 11, padding: '10px 12px',
-                          border: `1px solid ${ok ? '#22c55e33' : hasAnswer ? '#ef444433' : 'var(--color-border-soft)'}`,
-                          background: ok ? 'rgba(34,197,94,0.05)' : hasAnswer ? 'rgba(239,68,68,0.05)' : 'var(--color-bg-2)',
+                          border: `1px solid ${awaiting ? 'var(--color-border-soft)' : ok ? '#22c55e33' : hasAnswer ? '#ef444433' : 'var(--color-border-soft)'}`,
+                          background: awaiting ? 'var(--color-bg-2)' : ok ? 'rgba(34,197,94,0.05)' : hasAnswer ? 'rgba(239,68,68,0.05)' : 'var(--color-bg-2)',
                           display: 'flex', alignItems: 'flex-start', gap: 8,
                         }}>
                           <div style={{
                             minWidth: 22, height: 20, padding: '0 4px', borderRadius: 6, flexShrink: 0, marginTop: 1,
-                            background: ok ? '#22c55e22' : hasAnswer ? '#ef444422' : 'var(--color-bg-5)',
+                            background: awaiting ? 'var(--color-bg-2)' : ok ? '#22c55e22' : hasAnswer ? '#ef444422' : 'var(--color-bg-5)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             fontSize: 10, fontWeight: 800, color: col,
                           }}>{i + 1}</div>
@@ -5500,9 +4882,10 @@ function DiagResultStudentPanel({
                             {hasAnswer ? (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, lineHeight: 1.3 }}>
                                 <div style={{ color: col, fontWeight: 600 }}>
-                                  <LoopTextIcon icon={ok ? LoopMarkCheck : LoopMarkX}>{ok ? '✓ ' : '✗ '}</LoopTextIcon>{diagAnswerLabel(q, chosen!) || t('— нет ответа')}
+                                  {!awaiting && <LoopTextIcon icon={ok ? LoopMarkCheck : LoopMarkX}>{ok ? '✓ ' : '✗ '}</LoopTextIcon>}{awaiting ? t('На проверке') + ' · ' : ''}{diagAnswerLabel(q, chosen!) || t('— нет ответа')}
                                 </div>
-                                {!ok && (
+                                {awaiting && result.completed && <DiagManualReview resultId={result.id} questionId={q.id} onReviewed={onRefresh}/>}
+                                {!ok && !awaiting && !diagTaskEnvelope(chosen) && (
                                   <div>
                                     <span style={{ color: 'var(--color-muted)' }}>{t('Верно:')} </span>
                                     <span style={{ fontWeight: 600, color: 'var(--color-green-text)' }}>{diagCorrectLabel(q) || t('ответ не задан')}</span>
@@ -5766,7 +5149,7 @@ const DiagPreviewQuestion = memo(function DiagPreviewQuestion({ q, idx, accent, 
         <div style={{ width: 28, height: 28, borderRadius: 8, background: `${accent}22`, color: accent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{idx + 1}</div>
         <div style={{ flex: 1, fontSize: 15, fontWeight: 600, color: 'var(--color-text)', lineHeight: 1.5, paddingTop: 4 }}>{q.text || t('Без текста')}</div>
       </div>
-      {q.kind === 'term' ? (
+      {q.task ? <TaskAnswerControl task={q.task} value={undefined} onChange={() => {}} disabled /> : q.type === 'screening' ? <p>{t('Скрининг-блок')}: {q.screeningDomain} · {q.screeningCount}</p> : q.kind === 'term' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingLeft: 40 }}>
           {q.table && <QuestionTable table={q.table} />}
           {q.image && <img src={q.image} alt="" style={{ display: 'block', maxWidth: '100%', maxHeight: 260, objectFit: 'contain', alignSelf: 'flex-start', background: '#fff', borderRadius: 10, padding: 6 }} />}
@@ -5795,8 +5178,8 @@ const DiagPreviewQuestion = memo(function DiagPreviewQuestion({ q, idx, accent, 
 })
 
 // ─── DiagnosticEditorFullPage — 2-column: left=assignment, right=questions ────
-type DiagEditorHandle = { saveDraft: () => void }
-const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
+type DiagEditorHandle = { saveDraft: () => Promise<boolean> }
+export const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
   subject: DiagSubject; onClose: () => void
   groups: import('../../data/teacherMockData').Group[]
   allStudents: import('../../data/teacherMockData').Student[]
@@ -5825,6 +5208,10 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
   const isCustomTest = CUSTOM_META.has(subject)
   // Прилипшие колонки не должны подниматься в конце прокрутки — lib/useStickyLift.
   // У левой своё нижнее поле (запас под тень), хвост прибавляется к нему.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [questionListOpen, setQuestionListOpen] = useState(false)
+  const diagScrollRef = useRef<HTMLDivElement>(null)
+  useScrollFades(diagScrollRef)
   const assignRef = useRef<HTMLDivElement>(null)
   const assignLift = useStickyLift(assignRef, true, -24)
   const listRef = useRef<HTMLDivElement>(null)
@@ -5919,12 +5306,8 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
 
   const [questions, setQuestions] = useState<DiagQuestion[]>(() => loadDiagQuestions(subject))
   const [editIdx, setEditIdx] = useState<number | null>(null)
-  const [editText, setEditText] = useState('')
-  const [editOpts, setEditOpts] = useState<string[]>([])
-  const [editCorrect, setEditCorrect] = useState(0)
-  // Принимаемые ответы вопроса-термина одной строкой, через «;» или перенос.
-  const [editAccepts, setEditAccepts] = useState('')
-  const [editTable, setEditTable] = useState<QTable | undefined>(undefined)
+  const [editTask, setEditTask] = useState<TaskPayload>(() => makeCanonicalTask('single', false))
+  const [questionSaving, setQuestionSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
   const docked = useTeacher(s => s.headerDocked)
   useLayoutEffect(() => {
@@ -5990,43 +5373,53 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
 
   useEffect(() => { fetchDiagQuestions(subject).then(setQuestions) }, [subject])
 
-  function save(qs: DiagQuestion[]) { setQuestions(qs); persistDiagQuestions(subject, qs); setDirty(false) }
-  function startEdit(idx: number) { const q = questions[idx]; setEditIdx(idx); setEditText(q.text); setEditOpts([...q.options]); setEditCorrect(q.correct); setEditAccepts((q.accepts ?? []).join('; ')); setEditTable(q.table); setDirty(false) }
+  async function save(qs: DiagQuestion[]): Promise<boolean> {
+    if (questionSaving) return false
+    setQuestionSaving(true)
+    try {
+      if (!await persistDiagQuestions(subject, qs)) return false
+      setQuestions(qs); setDirty(false); return true
+    } finally { setQuestionSaving(false) }
+  }
+  function startEdit(idx: number, source = questions[idx]) {
+    setEditIdx(idx); setEditTask(diagnosticTask(source)); setDirty(false)
+    setQuestionListOpen(false); setSettingsOpen(false)
+    requestAnimationFrame(() => diagScrollRef.current?.scrollTo({top:0}))
+  }
   function applyEdit(q: DiagQuestion): DiagQuestion {
-    if (q.kind === 'term') return { ...q, text: editText, table: editTable, accepts: editAccepts.split(/[;\n]/).map(x => x.trim()).filter(Boolean) }
-    return { ...q, text: editText, options: editOpts, correct: editCorrect }
+    if (q.type === 'screening') return q
+    return { ...q, type: 'task', task: editTask, text: editTask.question ?? editTask.label,
+      options: editTask.choices ?? [], correct: editTask.correctChoices?.[0] ?? 0 }
   }
-  function commitEdit() {
-    if (editIdx === null) return
-    // Проверяем только открытый вопрос: в перенесённых банках есть старые
-    // вопросы без ответа, и из-за них не должна вставать правка соседних.
+  async function commitEdit(): Promise<boolean> {
+    if (editIdx === null) return true
     const edited = applyEdit(questions[editIdx])
-    if (isDiagMissingAnswer(edited)) {
-      alertMissingAnswers(null, edited.kind === 'term'
-        ? t('Впишите принимаемые ответы через точку с запятой.')
-        : t('Впишите хотя бы два варианта и отметьте правильный.'))
-      return
-    }
-    save(questions.map((q, i) => i === editIdx ? edited : q))
-    setEditIdx(null)
+    if (isDiagMissingAnswer(edited)) { alertMissingAnswers(null); return false }
+    const ok = await save(questions.map((q, i) => i === editIdx ? edited : q))
+    if (ok) setEditIdx(null)
+    return ok
   }
-  useImperativeHandle(ref, () => ({
-    saveDraft() {
-      if (editIdx !== null && dirty) {
-        save(questions.map((q, i) => i === editIdx ? applyEdit(q) : q))
-        setEditIdx(null)
-      } else {
-        persistDiagQuestions(subject, questions)
-      }
-    },
-  }))
-  function removeQuestion(idx: number) { save(questions.filter((_, i) => i !== idx)); if (editIdx === idx) setEditIdx(null) }
-  async function resetToDefault() { const def = await fetchDiagDefaults(subject); if (def) save(def); setEditIdx(null) }
+  async function saveDraft(): Promise<boolean> {
+    return editIdx !== null && dirty ? commitEdit() : true
+  }
+  async function closeEditor() { if (await saveDraft()) onClose() }
+  async function openQuestion(idx: number) {
+    if (await saveDraft()) { if (editIdx === idx) setEditIdx(null); else startEdit(idx) }
+  }
+  useImperativeHandle(ref, () => ({ saveDraft }))
+  async function removeQuestion(idx: number) {
+    if (await save(questions.filter((_, i) => i !== idx)) && editIdx === idx) setEditIdx(null)
+  }
+  async function resetToDefault() {
+    const def = await fetchDiagDefaults(subject)
+    if (def && await save(def)) setEditIdx(null)
+  }
   function addQuestion() {
-    const newQ: DiagQuestion = { id: `q-${Date.now()}`, section: questions[questions.length - 1]?.section ?? 'Раздел 1', text: '', options: ['', '', '', ''], correct: 0 }
+    const id = crypto.randomUUID()
+    const newQ: DiagQuestion = { id, section: questions[questions.length - 1]?.section ?? 'Раздел 1', text: '', options: [], correct: 0,
+      type: 'task', task: makeCanonicalTask('single', false, id) }
     const next = [...questions, newQ]
-    save(next)
-    setEditIdx(next.length - 1); setEditText(''); setEditOpts(['', '', '', '']); setEditCorrect(0); setDirty(true)
+    setQuestions(next); startEdit(next.length - 1, newQ); setDirty(true)
   }
 
   const canAssign = !!assignGroupId || !!assignStudentId
@@ -6034,14 +5427,29 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
   useEffect(() => { previewFx.current = true }, [])
   const [distMode, setDistMode] = useState<'assign' | 'link'>('assign')
 
+  function toggleSettings() { setSettingsOpen(value => !value); setQuestionListOpen(false); diagScrollRef.current?.scrollTo({top:0}) }
+  function toggleQuestions() { setQuestionListOpen(value => !value); setSettingsOpen(false); diagScrollRef.current?.scrollTo({top:0}) }
+  function mainAction() { if (editIdx === null) addQuestion(); else void commitEdit() }
+  useGlassBar(GLASS && PLATFORM === 'iphone' ? {bottom:[
+    {id:'diag-back',kind:'circle',symbol:'chevron.left',label:t('Назад')},
+    {id:'diag-settings',kind:'circle',symbol:'slider.horizontal.3',label:t('Настройки'),active:settingsOpen},
+    {id:'diag-questions',kind:'circle',symbol:'list.bullet',label:t('Вопросы'),active:questionListOpen},
+    {id:'diag-save',kind:'pill',symbol:editIdx === null ? 'plus' : 'checkmark',title:t(editIdx === null ? 'Добавить' : 'Сохранить'),passive:questionSaving},
+  ]} : null,{onTap:id=>{if(id==='diag-back')void closeEditor();if(id==='diag-settings')toggleSettings();if(id==='diag-questions')toggleQuestions();if(id==='diag-save')mainAction()}})
+  useIpadScreenActions(PLATFORM === 'ipad' ? [
+    {id:'diag-context',icon:editIdx===null?TaskSettingsIcon:TaskBackIcon,label:t(editIdx===null?'Настройки':'Назад'),pressed:editIdx===null?settingsOpen:undefined,onClick:()=>{if(editIdx===null)toggleSettings();else void saveDraft().then(ok=>{if(ok)setEditIdx(null)})}},
+    {id:'diag-questions',icon:ListChecks,label:t('Вопросы'),pressed:questionListOpen,onClick:toggleQuestions},
+    {id:'diag-save',icon:editIdx === null ? Plus : Check,label:t(editIdx === null ? 'Вопрос' : 'Сохранить'),disabled:questionSaving,onClick:mainAction},
+  ] : null)
+
   return (
     <motion.div
+      className="diag-task-editor" data-native-actions={GLASS && PLATFORM === 'iphone' ? true : undefined}
       key={`diag-editor-${subject}`}
       // Без проявления: список уже убран, и затухший в ноль экран с тяжёлой
       // лентой вопросов читался как мерцание. Экран встаёт сразу.
       initial={false}
-      onScroll={e => setDocked((e.currentTarget as HTMLElement).scrollTop > 64)}
-      style={{ flex: 1, height: '100vh', overflowY: 'auto', scrollbarGutter: 'stable', paddingTop: 100 }}
+      style={{ flex: 1, height: '100dvh', overflow: 'hidden', paddingTop: 100, display:'flex',flexDirection:'column',boxSizing:'border-box' }}
     >
       {/* ── Docked top bar ── */}
       <div className="docked-pills-row" style={{ position: 'fixed', top: 30, left: 32, right: 32, zIndex: 80, pointerEvents: 'none' }}>
@@ -6055,7 +5463,7 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
               transition={{ duration: 0.38, ease: [0.34, 1.56, 0.64, 1] }}
               style={{ display: 'flex', alignItems: 'center', gap: 12, pointerEvents: 'none' }}
             >
-              <BackCircle onClick={onClose} label="Назад" />
+              <BackCircle onClick={closeEditor} label="Назад" />
               <div ref={dockTitleRef} style={{ padding: '10px 16px', borderRadius: 999, ...dockGlass, fontSize: 14, fontWeight: 700, color: 'var(--color-text)', pointerEvents: 'auto', minWidth: 0, maxWidth: dockTitleMax ?? 280, overflow: 'hidden',  whiteSpace: 'nowrap' }}>
               <span data-text-fade="1" style={{ display: 'block', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>{label}</span>
             </div>
@@ -6064,12 +5472,13 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
         </AnimatePresence>
       </div>
 
+      <div ref={diagScrollRef} className="diag-task-scroll" onScroll={e=>setDocked(e.currentTarget.scrollTop>64)} style={{flex:1,minHeight:0,overflowY:'auto',scrollbarGutter:'stable'}}>
       {/* ── In-flow header ── */}
-      <motion.div
+      <motion.div className="diag-task-header"
         animate={{ opacity: docked ? 0 : 1 }} transition={{ duration: 0.22 }}
         style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 24px 20px' }}
       >
-        <BackCircle onClick={onClose} label="Назад" />
+        <BackCircle onClick={closeEditor} label="Назад" />
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ width: 32, height: 32, borderRadius: 10, background: soft, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.22s' }}>
             <Icon size={16} style={{ color: accent }} />
@@ -6084,7 +5493,7 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
       </motion.div>
 
       {/* ── 2-column body ── */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20, padding: '0 24px 48px' }}>
+      <div className="diag-task-body" style={{ display: 'flex', alignItems: 'flex-start', gap: 20, padding: '0 24px 48px' }}>
 
         {/* ── LEFT: assignment panel ──
              Колонка со своим скроллом (overflow режет), а карточки внутри — с
@@ -6092,7 +5501,7 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
              колонку ровно на место: тень рисуется в запас и не срезается
              линейкой. Сверху запас меньше — тень уходит вверх всего на ~8px, а
              широкая полоса перехватывала бы клики по кнопкам шапки. */}
-        <div ref={assignRef} style={{
+        <div className="diag-task-settings" data-open={settingsOpen} ref={assignRef} style={{
           width: 300 + 48, flexShrink: 0, position: 'sticky', top: 20 - 12, alignSelf: 'flex-start',
           margin: '-12px -24px -24px', padding: '12px 24px 24px',
           ...assignLift,
@@ -6118,7 +5527,7 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
 
             {/* Color picker */}
             <div>
-              <div style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="diag-task-colors" style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between' }}>
                 {CREATOR_ACCENTS.map(a => (
                   <button data-hover="layer" key={a.hex} onClick={() => handleColorChange(a.hex)} title={a.hex}
                     style={{ width: 28, height: 28, borderRadius: '50%', border: 'none', background: a.hex, cursor: 'pointer', outline: 'none', transition: 'box-shadow 0.15s', flexShrink: 0, boxShadow: accent === a.hex ? `0 0 0 2.5px var(--color-bg-2), 0 0 0 4.5px ${a.hex}` : 'none' }} />
@@ -6338,10 +5747,10 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
         </div>
 
         {/* ── CENTER+RIGHT: editor + question list ── */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+        <div className="diag-task-content" style={{ flex: 1, minWidth: 0, display: 'flex', gap: 16, alignItems: 'flex-start' }}>
 
           {/* Question editor */}
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="diag-task-question" style={{ flex: 1, minWidth: 0 }}>
             {/* Ремоунт по key, без AnimatePresence: `mode="wait"` умеет навсегда
                 залипнуть (сигнал «выход завершён» теряется — см. onExit в
                 AnimatePresence/index.mjs), и редактор вопроса встал бы пустым
@@ -6364,77 +5773,12 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
                         <X size={14} /> <OpticalText as="iskra-button-label">{t('Удалить')}</OpticalText>
                       </button>
                     </div>
-                    <div>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('Текст вопроса')}</div>
-                      <textarea
-                        value={editText} onChange={e => { setEditText(e.target.value); setDirty(true) }} rows={4}
-                        style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: `1.5px solid ${accent}55`, background: 'var(--color-bg-input)', color: 'var(--color-text)', fontSize: 14, fontFamily: 'inherit', resize: 'vertical', outline: 'none', lineHeight: 1.5 }}
-                        onPaste={e => {
-                          const text = e.clipboardData.getData('text/plain')
-                          const parsed = parseSmartPaste(text)
-                          if (parsed) {
-                            e.preventDefault()
-                            setEditText(parsed.question)
-                            setEditOpts(parsed.options.length >= 4 ? parsed.options : [...parsed.options, ...Array(Math.max(0, 4 - parsed.options.length)).fill('')])
-                            setEditCorrect(0)
-                            setDirty(true)
-                          }
-                        }}
-                      />
-                    </div>
-                    {questions[editIdx]?.kind === 'term' ? (
-                      <>
-                        {questions[editIdx]?.image && (
-                          <img src={questions[editIdx].image} alt="" style={{ display: 'block', maxWidth: '100%', maxHeight: 260, objectFit: 'contain', alignSelf: 'flex-start', background: '#fff', borderRadius: 10, padding: 6 }} />
-                        )}
-                        {editTable && (
-                          <div>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('Таблица')} <span style={{ color: 'var(--color-muted)', fontWeight: 400, textTransform: 'none' }}>{t('— «Вписать» = ячейка «?», куда ученик пишет термин')}</span></div>
-                            <TableEditor value={editTable} onChange={tb => { setEditTable(tb); setDirty(true) }} accent={accent} accentBg={soft} allowCellImages hint={false} />
-                          </div>
-                        )}
-                        <div>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('Принимаемые ответы')} <span style={{ color: 'var(--color-muted)', fontWeight: 400, textTransform: 'none' }}>{t('— через «;», регистр и ё не важны')}</span></div>
-                          <input value={editAccepts} onChange={e => { setEditAccepts(e.target.value); setDirty(true) }}
-                            placeholder={t('Например: экология; синэкология')}
-                            style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: `1.5px solid ${accent}55`, background: 'var(--color-bg-input)', color: 'var(--color-text)', fontSize: 14, fontFamily: 'inherit', outline: 'none' }} />
-                        </div>
-                      </>
-                    ) : (
-                    <div>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('Варианты ответов')} <span style={{ color: 'var(--color-muted)', fontWeight: 400, textTransform: 'none' }}>{t('— нажми кружок чтобы отметить правильный')}</span></div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {editOpts.map((opt, oi) => (
-                          <div key={oi} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                            <button data-hover="layer" onClick={() => { setEditCorrect(oi); setDirty(true) }}
-                              style={{ width: 24, height: 24, borderRadius: '50%', flexShrink: 0, cursor: 'pointer', border: `2px solid ${editCorrect === oi ? accentFill : 'var(--color-border-medium)'}`, background: editCorrect === oi ? accentFill : 'transparent', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s', position: 'relative', boxShadow: editCorrect === oi ? accentCircleShadow(accentFill) : 'none' }}>
-                              {editCorrect === oi && <Check size={14} style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', color: '#fff', strokeWidth: 3 }} />}
-                            </button>
-                            <div style={{ flex: 1, display: 'flex', alignItems: 'center', borderRadius: 12, border: `1.5px solid ${editCorrect === oi ? accent + '66' : 'var(--color-border-medium)'}`, background: editCorrect === oi ? soft : 'var(--color-bg-input)', overflow: 'hidden', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s' }}>
-                              <div style={{ width: 32, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: editCorrect === oi ? accent : 'var(--color-muted)', flexShrink: 0 }}>{String.fromCharCode(65 + oi)}</div>
-                              <input value={opt} onChange={e => { const o = [...editOpts]; o[oi] = e.target.value; setEditOpts(o); setDirty(true) }}
-                                style={{ flex: 1, padding: '10px 12px 10px 0', border: 'none', background: 'transparent', color: 'var(--color-text)', fontSize: 14, fontFamily: 'inherit', outline: 'none' }} />
-                            </div>
-                            {editOpts.length > 2 && (
-                              <button data-hover="layer" onClick={() => { const o = editOpts.filter((_, i) => i !== oi); setEditOpts(o); if (editCorrect >= o.length) setEditCorrect(0); setDirty(true) }}
-                                style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, cursor: 'pointer', border: 'none', background: 'var(--color-red-soft)', color: 'var(--color-red-text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <X size={14} />
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                        {editOpts.length < 6 && (
-                          <button data-hover="layer" onClick={() => { setEditOpts([...editOpts, '']); setDirty(true) }}
-                            style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: '1px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 2 }}>
-                            <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить вариант')}</OpticalText>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    )}
-                    <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', paddingTop: 4 }}>
+                    {questions[editIdx]?.type === 'screening' ? (
+                      <p>{t('Скрининг-блок')}: {questions[editIdx].screeningDomain} · {questions[editIdx].screeningCount}</p>
+                    ) : <TaskAuthoringPanel task={editTask} onChange={next => { setEditTask(next); setDirty(true) }} />}
+                    <div className="diag-task-editor-actions" style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', paddingTop: 4 }}>
                       <button data-hover="layer" onClick={() => setEditIdx(null)} style={btn('M', 'secondary')}><OpticalText as="iskra-button-label">{t('Отмена')}</OpticalText></button>
-                      <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={commitEdit}
+                      <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} disabled={questionSaving} onClick={commitEdit}
                         style={{ ...btn('M', 'primary'), background: accent, color: getContrastColor(accent), gap: 8 }}>
                         <Check size={16} strokeWidth={2.5} /> <OpticalText as="iskra-button-label">{t('Сохранить вопрос')}</OpticalText>
                       </motion.button>
@@ -6471,7 +5815,7 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
           </div>
 
           {/* Question list — sticky on the right */}
-          <div ref={listRef} style={{ ...listLift, width: 260, flexShrink: 0, position: 'sticky', top: 20, alignSelf: 'flex-start', height: 'calc(100vh - 190px)' }}>
+          <div className="diag-task-list" data-open={questionListOpen} ref={listRef} style={{ ...listLift, width: 260, flexShrink: 0, position: 'sticky', top: 20, alignSelf: 'flex-start', height: 'calc(100vh - 190px)' }}>
             <GlassCard style={{ padding: 12, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', gap: 0 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', padding: '2px 4px 8px', textTransform: 'uppercase', letterSpacing: '0.05em', flexShrink: 0 }}>
                 {questions.length} {t('вопросов')}
@@ -6486,7 +5830,7 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
 
                 <div ref={qListRef} onScroll={updateQListFade} style={{ height: '100%', overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 2, paddingBottom: 2 }}>
                   {questions.map((q, idx) => (
-                    <button data-hover="layer" key={q.id} onClick={() => editIdx === idx ? setEditIdx(null) : startEdit(idx)}
+                    <button data-hover="layer" key={q.id} onClick={() => { void openQuestion(idx) }}
                       style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 8px', borderRadius: 10, border: 'none', cursor: 'pointer', background: editIdx === idx ? soft : 'transparent', color: editIdx === idx ? accent : 'var(--color-text)', textAlign: 'left', fontFamily: 'inherit', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s' }}>
                       <div style={{ width: 20, height: 20, borderRadius: 6, flexShrink: 0, background: editIdx === idx ? accent : `${accent}22`, color: editIdx === idx ? getContrastColor(accent) : accent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800 }}>{idx + 1}</div>
                       <div style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: editIdx === idx ? 600 : 400, overflow: 'hidden', ...textFadeStyle, whiteSpace: 'nowrap' }}>{diagListLabel(q) || t('Без текста')}</div>
@@ -6503,6 +5847,13 @@ const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
             </GlassCard>
           </div>
         </div>
+      </div>
+      </div>
+      <div className="task-creator-actions diag-task-actions">
+        <button data-hover="layer" aria-label={t('Назад')} onClick={()=>{void closeEditor()}}><TaskBackIcon size={20}/></button>
+        <button data-hover="layer" aria-label={t('Настройки')} aria-pressed={settingsOpen} onClick={toggleSettings}><TaskSettingsIcon size={20}/></button>
+        <button data-hover="layer" aria-label={t('Вопросы')} aria-pressed={questionListOpen} onClick={toggleQuestions}><ListChecks size={20}/></button>
+        <button data-hover="layer" disabled={questionSaving} onClick={mainAction}>{t(editIdx === null ? 'Добавить' : 'Сохранить')}</button>
       </div>
     </motion.div>
   )
@@ -7173,7 +6524,8 @@ function DiagnosticTestCreator({ onSave, onCancel, groups, allStudents, onAssign
   const [editOpts, setEditOpts] = useState<string[]>(['', '', '', ''])
   const [editCorrect, setEditCorrect] = useState(0)
   const [editSection, setEditSection] = useState('')
-  const [editType, setEditType] = useState<'mc' | 'screening'>('mc')
+  const [editType, setEditType] = useState<'mc' | 'screening' | 'task'>('task')
+  const [editTask, setEditTask] = useState<TaskPayload>(() => makeCanonicalTask('single'))
   const [editScrDomain, setEditScrDomain] = useState<DomainKey>('matrices')
   const [editScrCount, setEditScrCount] = useState(5)
   const [docked, setDocked] = useState(false)
@@ -7201,25 +6553,22 @@ function DiagnosticTestCreator({ onSave, onCancel, groups, allStudents, onAssign
 
   function startEdit(idx: number, q?: DiagQuestion) {
     const src = q ?? questions[idx]
-    setEditIdx(idx); setEditText(src.text); setEditOpts([...src.options]); setEditCorrect(src.correct); setEditSection(src.section ?? '')
+    setEditTask(diagnosticTask(src)); setEditIdx(idx); setEditText(src.text); setEditOpts([...src.options]); setEditCorrect(src.correct); setEditSection(src.section ?? '')
     const anyQ = src as DiagQuestion & { type?: string; screeningDomain?: string; screeningCount?: number }
-    setEditType((anyQ.type as 'mc' | 'screening') ?? 'mc')
+    setEditType(anyQ.type === 'screening' ? 'screening' : 'task')
     setEditScrDomain((anyQ.screeningDomain as DomainKey) ?? 'matrices')
     setEditScrCount(anyQ.screeningCount ?? 5)
   }
   function addQuestion(type: 'mc' | 'screening' = 'mc') {
     const base: DiagQuestion = { id: `q-${Date.now()}`, section: editSection || title || 'Раздел 1', text: '', options: ['', '', '', ''], correct: 0 }
     const newQ = type === 'screening'
-      ? { ...base, type: 'screening', screeningDomain: 'matrices', screeningCount: 5, text: t('Блок: ') + (SCR_DOMAIN_META.matrices.short) + t(' (5 заданий)') }
-      : { ...base, type: 'mc' }
+      ? { ...base, type: 'screening' as const, screeningDomain: 'matrices', screeningCount: 5, text: t('Блок: ') + (SCR_DOMAIN_META.matrices.short) + t(' (5 заданий)') }
+      : { ...base, type: 'task' as const, task: makeCanonicalTask('single', false, base.id) }
     setQuestions(prev => { const next = [...prev, newQ]; startEdit(next.length - 1, newQ); return next })
   }
   function commitEdit() {
     if (editIdx === null) return
-    if (editType !== 'screening' && isDiagMissingAnswer({ ...questions[editIdx], kind: undefined, options: editOpts, correct: editCorrect })) {
-      alertMissingAnswers(null, t('Впишите хотя бы два варианта и отметьте правильный.'))
-      return
-    }
+    if (editType !== 'screening' && isMissingAnswer(editTask)) { alertMissingAnswers(null); return }
     setQuestions(prev => prev.map((q, i) => {
       if (i !== editIdx) return q
       const base = { ...q, section: editSection || q.section }
@@ -7227,7 +6576,7 @@ function DiagnosticTestCreator({ onSave, onCancel, groups, allStudents, onAssign
         return { ...base, type: 'screening', screeningDomain: editScrDomain, screeningCount: editScrCount,
           text: t('Блок: ') + (SCR_DOMAIN_META[editScrDomain].short) + ' (' + (editScrCount) + t(' заданий)'), options: ['', '', '', ''] as string[], correct: 0 }
       }
-      return { ...base, type: 'mc', text: editText, options: editOpts, correct: editCorrect }
+      return { ...base, type: 'task', task: editTask, text: editTask.question ?? editTask.label, options: editTask.choices ?? [], correct: editTask.correctChoices?.[0] ?? 0 }
     }))
     setEditIdx(null)
   }
@@ -7239,15 +6588,14 @@ function DiagnosticTestCreator({ onSave, onCancel, groups, allStudents, onAssign
     setSaveError('')
     const id = 'custom-' + (title.toLowerCase().replace(/[^a-zа-яё0-9]+/gi, '-')) + '-' + (Date.now())
     const saved = editIdx !== null
-      ? questions.map((q, i) => i === editIdx ? { ...q, text: editText, options: editOpts, correct: editCorrect, section: editSection || q.section } : q)
+      ? questions.map((q, i) => i === editIdx ? editType === 'screening' ? { ...q, type: 'screening' as const, screeningDomain: editScrDomain, screeningCount: editScrCount, section: editSection || q.section } : { ...q, type: 'task' as const, task: editTask, text: editTask.question ?? editTask.label, options: editTask.choices ?? [], correct: editTask.correctChoices?.[0] ?? 0, section: editSection || q.section } : q)
       : questions
     if (alertMissingAnswers(saved.flatMap((q, i) => isDiagMissingAnswer(q) ? [`${t('Вопрос')} ${i + 1}`] : []), t('Впишите варианты и отметьте правильный.'))) {
       setSaving(false)
       return
     }
     try {
-      await saveDiagQuestions(id as DiagSubject, saved)
-      await saveCustomTestMeta(id, title.trim(), accent, iconKey, undefined, testSubject)
+      await saveDiagQuestions(id as DiagSubject, saved, { label: title.trim(), accent, icon_key: iconKey, subject: testSubject })
     } catch (e) {
       setSaving(false)
       setSaveError(t('Не удалось сохранить тест на сервер. Проверьте соединение и попробуйте снова.'))
@@ -7472,61 +6820,8 @@ function DiagnosticTestCreator({ onSave, onCancel, groups, allStudents, onAssign
                         </div>
                       </div>
                     ) : (
-                      <>
-                        <div>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('Раздел / тема')}</div>
-                          <input value={editSection} onChange={e => setEditSection(e.target.value)} placeholder={t("Например: Механика")}
-                            style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${accent}44`, background: 'var(--color-bg-input)', color: 'var(--color-text)', fontSize: 13, fontFamily: 'inherit', outline: 'none' }} />
-                        </div>
-                        <div>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('Текст вопроса')}</div>
-                          <textarea value={editText} onChange={e => setEditText(e.target.value)} rows={4} placeholder={t("Введите вопрос…")}
-                            style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: `1.5px solid ${accent}55`, background: 'var(--color-bg-input)', color: 'var(--color-text)', fontSize: 14, fontFamily: 'inherit', resize: 'vertical', outline: 'none', lineHeight: 1.5 }}
-                            onPaste={e => {
-                              const text = e.clipboardData.getData('text/plain')
-                              const parsed = parseSmartPaste(text)
-                              if (parsed) {
-                                e.preventDefault()
-                                setEditText(parsed.question)
-                                setEditOpts(parsed.options.length >= 4 ? parsed.options : [...parsed.options, ...Array(Math.max(0, 4 - parsed.options.length)).fill('')])
-                                setEditCorrect(0)
-                              }
-                            }}
-                          />
-                        </div>
-                        <div>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                            {t('Варианты ответов')} <span style={{ color: 'var(--color-muted)', fontWeight: 400, textTransform: 'none' }}>{t('— нажми кружок чтобы отметить правильный')}</span>
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                            {editOpts.map((opt, oi) => (
-                              <div key={oi} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                <button data-hover="layer" onClick={() => setEditCorrect(oi)}
-                                  style={{ width: 24, height: 24, borderRadius: '50%', flexShrink: 0, cursor: 'pointer', border: `2px solid ${editCorrect === oi ? accentFill : 'var(--color-border-medium)'}`, background: editCorrect === oi ? accentFill : 'transparent', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s', position: 'relative', boxShadow: editCorrect === oi ? accentCircleShadow(accentFill) : 'none' }}>
-                                  {editCorrect === oi && <Check size={14} style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', color: '#fff', strokeWidth: 3 }} />}
-                                </button>
-                                <div style={{ flex: 1, display: 'flex', alignItems: 'center', borderRadius: 12, border: `2px solid ${editCorrect === oi ? accent : 'var(--color-border-medium)'}`, background: 'var(--color-bg-input)', overflow: 'hidden', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s' }}>
-                                  <div style={{ width: 32, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: editCorrect === oi ? accent : 'var(--color-text-2)', flexShrink: 0 }}>{String.fromCharCode(65 + oi)}</div>
-                                  <input value={opt} onChange={e => { const o = [...editOpts]; o[oi] = e.target.value; setEditOpts(o) }}
-                                    style={{ flex: 1, padding: '10px 12px 10px 0', border: 'none', background: 'transparent', color: 'var(--color-text)', fontSize: 14, fontFamily: 'inherit', outline: 'none' }} />
-                                </div>
-                                {editOpts.length > 2 && (
-                                  <button data-hover="layer" onClick={() => { const o = editOpts.filter((_, i) => i !== oi); setEditOpts(o); if (editCorrect >= o.length) setEditCorrect(0) }}
-                                    style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, cursor: 'pointer', border: 'none', background: 'var(--color-red-soft)', color: 'var(--color-red-text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    <X size={14} />
-                                  </button>
-                                )}
-                              </div>
-                            ))}
-                            {editOpts.length < 6 && (
-                              <button data-hover="layer" onClick={() => setEditOpts([...editOpts, ''])}
-                                style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: '1px solid transparent', background: 'var(--color-bg-3)', color: accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 2 }}>
-                                <Plus size={14} /> <OpticalText as="iskra-button-label">{t('Добавить вариант')}</OpticalText>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </>
+                      <TaskAuthoringPanel key={editIdx ?? 'new'} task={editTask} onChange={setEditTask}/>
+
                     )}
                     <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', paddingTop: 4 }}>
                       <button data-hover="layer" onClick={() => setEditIdx(null)} style={btn('M', 'secondary')}><OpticalText as="iskra-button-label">{t('Отмена')}</OpticalText></button>
@@ -7553,7 +6848,7 @@ function DiagnosticTestCreator({ onSave, onCancel, groups, allStudents, onAssign
                       <button data-hover="layer" onClick={() => addQuestion('mc')}
                         style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '18px 14px', borderRadius: 16, border: `2px solid ${accent}55`, background: soft, color: 'var(--color-text)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s' }}>
                         <FileText size={24} style={{ color: accent }} />
-                        <span style={{ fontSize: 14, fontWeight: 700 }}>{t('Обычный вопрос')}</span>
+                        <span style={{ fontSize: 14, fontWeight: 700 }}>{t('Задание')}</span>
                         <span style={{ fontSize: 11, color: 'var(--color-muted)', lineHeight: 1.4 }}>{t('Текст + 4 варианта,')}<br />{t('один правильный')}</span>
                       </button>
                       <button data-hover="layer" onClick={() => addQuestion('screening')}
@@ -7590,10 +6885,10 @@ function DiagnosticTestCreator({ onSave, onCancel, groups, allStudents, onAssign
               </button>
               <div style={{ borderTop: '1px solid var(--color-border-soft)', marginTop: 2 }} />
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 2 }}>{t('Тип вопроса')}</div>
-              {(['mc', 'screening'] as const).map(ty => (
+              {(['task', 'screening'] as const).map(ty => (
                 <button data-hover="layer" key={ty} onClick={() => editIdx !== null && setEditType(ty)}
                   style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '10px 12px', borderRadius: 12, border: `2px solid ${editType === ty && editIdx !== null ? accent : 'var(--color-border-medium)'}`, background: editType === ty && editIdx !== null ? accent : 'var(--color-bg-2)', color: editType === ty && editIdx !== null ? '#fff' : editIdx !== null ? 'var(--color-text-2)' : 'var(--color-muted)', fontWeight: 600, fontSize: 13, cursor: editIdx !== null ? 'pointer' : 'default', fontFamily: 'inherit', transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s', textAlign: 'left' }}>
-                  {ty === 'mc' ? <><FileText size={14} style={{ flexShrink: 0 }} /> {t('Текст / выбор')}</> : <><Brain size={14} style={{ flexShrink: 0 }} /> {t('Скрининг-блок')}</>}
+                  {ty === 'task' ? <><FileText size={14} style={{ flexShrink: 0 }} /> {t('Типы заданий')}</> : <><Brain size={14} style={{ flexShrink: 0 }} /> {t('Скрининг-блок')}</>}
                 </button>
               ))}
               {editType === 'screening' && editIdx !== null && (
@@ -8266,6 +7561,9 @@ export default function TeacherConstructorPage() {
   const [editCourse, setEditCourse] = useState<Course | null>(null)
   const [editTrainer, setEditTrainer] = useState<Trainer | null>(null)
   const [editWidget, setEditWidget] = useState<Widget | null>(null)
+  const widgetEditorEpoch=useRef(0)
+  const widgetEditorScope=useRef({mode:creatorMode,widget:editWidget})
+  if(widgetEditorScope.current.mode!==creatorMode || widgetEditorScope.current.widget!==editWidget){widgetEditorEpoch.current++;widgetEditorScope.current={mode:creatorMode,widget:editWidget}}
   const [selectedTrainerId, setSelectedTrainerId] = useState<string | null>(null)
   const [courses, setCourses] = useState<Course[]>(_cachedCourses ?? [])
   const coursesRef = useRef(courses)
@@ -8877,13 +8175,13 @@ export default function TeacherConstructorPage() {
   useEffect(() => {
     if (constructorBackTick === 0) return
     if (diagEditing) {
-      diagEditorRef.current?.saveDraft()
       const id = diagEditing
-      setDiagEditing(null)
-      setActiveTab('testing')
-      setSelectedId(id)
-      setFlashId(id)
-      setTimeout(() => setFlashId(null), 1800)
+      void diagEditorRef.current?.saveDraft().then(ok => {
+        if (!ok) return
+        setDiagEditing(current => current === id ? null : current)
+        setActiveTab('testing'); setSelectedId(id); setFlashId(id)
+        setTimeout(() => setFlashId(null), 1800)
+      })
       return
     }
     if (diagCreating) {
@@ -9345,19 +8643,15 @@ export default function TeacherConstructorPage() {
     // учителя без админки виджеты не сохранялись вовсе. Автора ставим только
     // новому: правка чужого (админом) не должна переписывать владельца.
     if (isUUID(w.id)) row.id = w.id
-    else row.created_by = await getOwnerId()
+    if (!widgets.some(existing => existing.id === w.id)) row.created_by = await getOwnerId()
     const { data, error } = await supabase.from('widgets').upsert(row, { onConflict: 'id' }).select('id, created_at').single()
     if (error) {
       console.error('[syncWidgetToDb]', error)
       void alertDialog({ title: t('Виджет не сохранился — проверьте связь и попробуйте ещё раз.'), tone: 'danger' })
-      return
+      throw error
     }
-    if (data) {
-      // Время создания берём из БД — оно и задаёт порядок карточек.
-      setWidgets(prev => prev.map(x => x.id === w.id
-        ? { ...x, id: data.id, createdAt: (data as any).created_at ?? x.createdAt }
-        : x))
-    }
+    if (!data) throw new Error('Widget save returned no row')
+    return { ...w, id: data.id, createdAt: (data as { created_at?: string }).created_at ?? w.createdAt }
   }
 
   async function syncCourseToDb(c: Course) {
@@ -9422,22 +8716,16 @@ export default function TeacherConstructorPage() {
   }
 
   function handleOpenWidget(w: Widget) {
+    widgetEditorEpoch.current++
     setEditWidget(w)
     setCreatorMode('widget')
     setSelectedId(null)
   }
 
-  function handleSaveWidget(w: Widget) {
-    setWidgets(prev => {
-      const old = prev.find(x => x.id === w.id)
-      const next = withCreatedAt(w, old)
-      return old ? prev.map(x => x.id === w.id ? next : x) : [next, ...prev]
-    })
-    setCreatorMode(null)
-    setEditWidget(null)
-    setActiveTab('widget')
-    setSelectedId(w.id)
-    syncWidgetToDb(w)
+  async function handleSaveWidget(w: Widget) {
+    await saveWidgetEditor(widgetEditorEpoch,()=>syncWidgetToDb(w),saved=>{
+      setWidgets(previous=>previous.some(item=>item.id===w.id)?previous.map(item=>item.id===w.id?saved:item):[saved,...previous])
+    },()=>{setCreatorMode(null);setEditWidget(null);setActiveTab('widget');setSelectedId(w.id)})
   }
 
   const stamp = () => new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })
@@ -9573,7 +8861,7 @@ export default function TeacherConstructorPage() {
             onSaveTrainer={handleSaveTrainer}
             onSaveCourse={handleSaveCourse}
             onSaveWidget={handleSaveWidget}
-            onCancel={() => { setCreatorMode(null); setEditCourse(null); setEditTrainer(null); setEditingTaskId(null); setEditWidget(null) }}
+            onCancel={() => { widgetEditorEpoch.current++; setCreatorMode(null); setEditCourse(null); setEditTrainer(null); setEditingTaskId(null); setEditWidget(null) }}
           />
         ) : diagCreating ? (
           <DiagnosticTestCreator

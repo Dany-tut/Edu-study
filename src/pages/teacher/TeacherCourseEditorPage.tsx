@@ -1,5 +1,6 @@
 import CourseTaskSources from '../../components/teacher/CourseTaskSources'
 import { useIsDesktop } from '../../lib/useIsDesktop'
+import '../../components/taskControls.css'
 import CodeHomeworkPreview from '../../components/teacher/CodeHomeworkPreview'
 import OpticalText from '../../components/OpticalText'
 import '../../components/teacher/courseTitleOptical.css'
@@ -431,12 +432,15 @@ function NumberStartField({ value, onChange }: { value: number; onChange: (v: nu
   )
 }
 
-function GlassCard({ children, style, ...dragHandlers }: {
+function GlassCard({ children, style, className, ...dragHandlers }: {
   children: React.ReactNode
+  className?: string
+  'data-task-type'?: string
+  'data-task-id'?: string
   style?: React.CSSProperties
 } & Pick<React.HTMLAttributes<HTMLDivElement>, 'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'className'>) {
   return (
-    <div {...dragHandlers} style={{
+    <div className={className} {...dragHandlers} style={{
       background: 'rgba(var(--glass-rgb), 0.88)',
       backdropFilter: 'var(--blur-glass)',
       WebkitBackdropFilter: 'var(--blur-glass)',
@@ -3668,11 +3672,11 @@ function PairSideImage({ image, onPick }: { image?: string; onPick: (url: string
   )
 }
 
-function HWTaskCard({ task, index, onUpdate, onPhotoChange, onDelete, onGripDown }: {
-  task: HWTask; index: number
+export function CourseTaskEditor({ task, index = 0, onUpdate, onPhotoChange, onDelete, onGripDown }: {
+  task: HWTask; index?: number
   onUpdate: (t: HWTask) => void
   onPhotoChange: (image: string | undefined) => void
-  onDelete: () => void
+  onDelete?: () => void
   onGripDown?: () => void
 }) {
   const t = useT()
@@ -3711,7 +3715,7 @@ function HWTaskCard({ task, index, onUpdate, onPhotoChange, onDelete, onGripDown
   const pairs = task.pairs ?? [{ left: '', right: '' }, { left: '', right: '' }]
 
   return (
-    <GlassCard
+    <GlassCard className="course-task-editor" data-task-type={task.type} data-task-id={task.id}
       style={{ position: 'relative', overflow: 'hidden' }}
       onDragEnter={e => {
         if (!canDropPhoto(e.dataTransfer)) return
@@ -3756,12 +3760,12 @@ function HWTaskCard({ task, index, onUpdate, onPhotoChange, onDelete, onGripDown
           cursor: 'pointer',
         }}
       >
-        <GripVertical
+        {onGripDown && <GripVertical
           size={14}
           style={{ color: 'var(--color-text-2)', flexShrink: 0, cursor: 'grab' }}
           onClick={e => e.stopPropagation()}
           onMouseDown={() => onGripDown?.()}
-        />
+        />}
         {task.isHard && <Star size={12} style={{ color: '#F59E0B', fill: '#F59E0B', flexShrink: 0 }} />}
         <div style={{
           fontSize: 11, fontWeight: 700, color: cfg.color, background: cfg.bg,
@@ -3772,12 +3776,12 @@ function HWTaskCard({ task, index, onUpdate, onPhotoChange, onDelete, onGripDown
         <div style={{ flex: 1, fontSize: 12, color: 'var(--color-text-3)', overflow: 'hidden', ...textFadeStyle, whiteSpace: 'nowrap' }}>
           {task.question || <span style={{ fontStyle: 'italic' }}>{t('без текста')}</span>}
         </div>
-        <button data-hover="layer"
+        {onDelete && <button data-hover="layer"
           onClick={e => { e.stopPropagation(); onDelete() }}
           style={{ width: 26, height: 26, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'var(--color-bg-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-2)', flexShrink: 0 }}
         >
           <X size={12} />
-        </button>
+        </button>}
         <div style={{ color: 'var(--color-purple-text)', flexShrink: 0 }}>
           {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </div>
@@ -5084,7 +5088,7 @@ function CenterHomework({
                 style={{ opacity: dragId === task.id ? 0.4 : 1 }}
               >
                 {dragId != null && dropIdx === i && <DropLine />}
-                <HWTaskCard
+                <CourseTaskEditor
                   task={task}
                   index={i}
                   onUpdate={updateTask}
@@ -5143,7 +5147,7 @@ function CenterTestView({
         ) : (
           <div style={{ maxWidth: PAGE_WIDTH.form, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {tasks.map((task, i) => (
-              <HWTaskCard key={task.id} task={task} index={i} onUpdate={updateTask}
+              <CourseTaskEditor key={task.id} task={task} index={i} onUpdate={updateTask}
                 onPhotoChange={image => onTaskPhotoChange(lesson.id, null, task.id, image)} onDelete={() => removeTask(task.id)} />
             ))}
           </div>

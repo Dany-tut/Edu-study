@@ -1456,7 +1456,7 @@ function SequenceSolver({ items, value, disabled, showVerdict, onChange }: {
 // БЕЗ РАСПОЗНАВАЛКИ ЭКРАН ПРЕЖНИЙ. Firefox, приложение на айфоне, задание без
 // эталона — всё это прежняя ветка «записал и отправил», без единого нового
 // элемента: isAsrAvailable() спрашивается до отрисовки, а не после.
-function VoiceAnswer({ value, maxSeconds, disabled, onChange, target, lang }: {
+export function VoiceAnswer({ value, maxSeconds, disabled, onChange, target, lang }: {
   value: string | undefined
   maxSeconds: number
   disabled: boolean
@@ -1640,7 +1640,7 @@ function TableSolver({ table, value, disabled, showVerdict, onChange }: {
  * пять эталонов — отработке это конец. Открытая строка стоит балла за задание,
  * как и любая другая подсказка.
  */
-function DrillSolver({ pattern, gloss, items, value, disabled, showVerdict, revealed, accent, soft, onChange, onReveal }: {
+export function DrillSolver({ pattern, gloss, items, value, disabled, showVerdict, revealed, accent, soft, onChange, onReveal }: {
   pattern?: string
   gloss?: string
   items: PatternItem[]

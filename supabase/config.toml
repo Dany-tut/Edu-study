@@ -60,3 +60,6 @@ verify_jwt = false
 
 [functions.analytics-digest]
 verify_jwt = false
+
+[functions.diagnostic-tasks]
+verify_jwt = false

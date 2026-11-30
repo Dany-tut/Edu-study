@@ -214,4 +214,4 @@ export const courseReactionInterval = 14
 export const quizTimeLimit = 20
 
 export type QuizAnswer = { id: string; text: string; correct?: boolean }
-export type QuizQuestion = { id: string; title: string; subject: string; answers: QuizAnswer[] }
+export type QuizQuestion = { id: string; title: string; subject: string; answers: QuizAnswer[]; task?: TaskPayload; widgetKind?: 'quiz' | 'qod' }

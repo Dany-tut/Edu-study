@@ -89,7 +89,8 @@
     "check:stand-homework": "node scripts/runBundledFixture.mjs scripts/checkStandHomework.mjs",
     "check:stand-full-review": "node scripts/runBundledFixture.mjs scripts/checkStandFullReview.mjs",
     "check:ownerless-reads": "node --experimental-vm-modules scripts/checkOwnerlessReads.mjs",
-    "check:edge-mfa": "node scripts/checkMfaSecurity.mjs"
+    "check:edge-mfa": "node scripts/checkMfaSecurity.mjs",
+    "check:task-types": "node scripts/generateTaskGrader.mjs --check && esbuild scripts/checkTaskTypeParity.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkTaskTypeParity.mjs --log-level=error && node node_modules/.cache/checkTaskTypeParity.mjs && node scripts/checkTaskTypesSql.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.3",
@@ -129,6 +130,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^0.120.0",
+    "@electric-sql/pglite": "0.6.1",
     "@resvg/resvg-js": "2.6.2",
     "@sentry/vite-plugin": "^11.11.0",
     "@types/react": "^19.3.0",

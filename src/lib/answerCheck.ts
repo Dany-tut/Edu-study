@@ -41,6 +41,7 @@ export function isMissingAnswer(task: TaskPayload): boolean {
  * Блоки скрининга устроены иначе и сюда не попадают.
  */
 export function isDiagMissingAnswer(q: DiagQuestion): boolean {
+  if (q.task) return isMissingAnswer(q.task)
   if ((q as { type?: string }).type === 'screening') return false
   if (q.kind === 'term') return !(q.accepts ?? []).some(a => a.trim())
   return q.options.filter(o => o.trim()).length < 2 || !q.options[q.correct]?.trim()

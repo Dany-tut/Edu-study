@@ -1,3 +1,4 @@
+import CanonicalWidgetTask from './CanonicalWidgetTask'
 import OpticalText from './OpticalText'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useState } from 'react'
@@ -22,6 +23,10 @@ export default function QuestionOfDayWidget({ columns = 1 }: Props) {
     ?? quizQuestions[0]
     ?? { id: 'q1', title: '…', subject: 'Химия', answers: [] }
   const correct = q.answers.find(a => a.correct)
+
+  const authoredQuestions = quizQuestions.filter(question => question.task && question.widgetKind === 'qod')
+  const authored = authoredQuestions[day % Math.max(authoredQuestions.length, 1)]
+  if (authored) return <CanonicalWidgetTask key={authored.id} question={authored}/>
 
   const scale = columns >= 3 ? 0.82 : columns >= 2 ? 0.9 : 1
   const padX = 22 * scale
