@@ -7353,7 +7353,7 @@ export const EN: Record<string, string> = {
   "Ученики и журнал": "Students and journal",
   "Тестовый набор": "Test dataset",
   "Четыре недели истории: зачтённые работы, низкие оценки, сдачи на проверку, доработки, просрочки и пропуски.": "Four weeks of history: accepted work, low grades, submissions awaiting review, revisions, overdue work and absences.",
-  "Создадим четыре отдельных тестовых курса: биология, химия, английский и корейский. В каждой группе — шесть вымышленных учеников.": "We will create four separate test courses: biology, chemistry, English and Korean. Each group has six fictional students.",
+  "Создадим четыре отдельных тестовых курса: биология, химия, английский и корейский. В каждой группе — 30 вымышленных учеников.": "We will create four separate test courses: biology, chemistry, English and Korean. Each group has 30 fictional students.",
   "Календарь и продолжение": "Calendar and upcoming lessons",
   "После обновления занятия запланированы на 20 дней, включая сегодняшний. Следующие уроки остаются без даты и ещё не начинаются.": "After refresh, lessons are scheduled for 20 days, including today. Subsequent lessons remain undated and have not started.",
   "Заполнено до": "Filled through",

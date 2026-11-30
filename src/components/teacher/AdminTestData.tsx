@@ -62,13 +62,13 @@ export default function AdminTestData() {
       <article><h3>{t('Ученики и журнал')}</h3><span className="admin-test-data-badge">{t('Тестовый набор')}</span>
         {status && <p>{t('В журнале и группах набор помечен «[Тест]».')}</p>}
         {status && <dl className="admin-test-data-stats">{([
-          [status.students, 'ученика'], [status.groups, 'группы'], [status.courses, 'курса'],
+          [status.students, status.students % 10 === 1 && status.students % 100 !== 11 ? 'ученик' : status.students % 10 >= 2 && status.students % 10 <= 4 && (status.students % 100 < 12 || status.students % 100 > 14) ? 'ученика' : 'учеников'], [status.groups, 'группы'], [status.courses, 'курса'],
         ] as const).map(([count, label]) => <div key={label}><dd>{count}</dd><dt>{t(label)}</dt></div>)}</dl>}
         <p>{t('Четыре недели истории: зачтённые работы, низкие оценки, сдачи на проверку, доработки, просрочки и пропуски.')}</p>
         {status ? <dl className="admin-test-data-details">{([
           ['Домашние работы', status.homework], ['Ответы и оценки', status.progress], ['Отметки посещаемости', status.attendance],
         ] as const).map(([label, count]) => <div key={label}><dt>{t(label)}</dt><dd>{count}</dd></div>)}</dl>
-          : <p>{t('Создадим четыре отдельных тестовых курса: биология, химия, английский и корейский. В каждой группе — шесть вымышленных учеников.')}</p>}
+          : <p>{t('Создадим четыре отдельных тестовых курса: биология, химия, английский и корейский. В каждой группе — 30 вымышленных учеников.')}</p>}
       </article>
       <article><h3>{t('Календарь и продолжение')}</h3>
         <p>{t('После обновления занятия запланированы на 20 дней, включая сегодняшний. Следующие уроки остаются без даты и ещё не начинаются.')}</p>
