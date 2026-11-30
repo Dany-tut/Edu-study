@@ -42,7 +42,7 @@
 .ce-writing-focus .ce-theory-host { display:flex; flex-direction:column; flex:1; min-height:0; }
 .ce-writing-focus .ce-theory-editor { flex:1; min-height:0; }
 .ce-writing-focus .ce-theory-label { display:none !important; }
-.ce-writing-focus .kx-shell { width:100%; max-width:var(--ce-reading-limit, 720px); margin:0 auto; }
+.ce-writing-focus .kx-shell { width:100%; max-width:720px; margin:0 auto; }
 .ce-writing-focus .kx-document-scroll .kx-editor { margin:0 auto; }
 
 /* Course editor: contents live under lesson format, outside the document field. */
@@ -62,4 +62,4 @@
 .ce-course-editor.ce-writing-focus .ce-course-right { display:flex !important; width:288px !important; }
 @media(max-width:1100px) { .ce-course-editor.ce-writing-focus .ce-course-left { width:180px !important; } }
 
-.ce-course-editor .ce-theory-editor .kx-shell { width:100%; max-width:var(--ce-reading-limit, 720px); margin:0 auto; }
+.ce-course-editor .ce-theory-editor .kx-shell { width:100%; max-width:var(--ce-content-max-width, 720px); margin:0 auto; }

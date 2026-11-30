@@ -1236,7 +1236,7 @@ function CenterCourseAccess({
 
   return (
     <OverlayScrollArea style={{ flex: 1 }} padding="32px var(--ce-content-gutter, 48px)">
-      <div style={{ maxWidth: PAGE_WIDTH.form, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div style={{ maxWidth: `var(--ce-content-max-width, ${PAGE_WIDTH.form}px)`, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
 
         {/* Who gets the course */}
         <div>
@@ -5146,7 +5146,7 @@ function CenterTestView({
             <span style={{ fontSize: 13, color: 'var(--color-muted)', textAlign: 'center', maxWidth: 240 }}>{t('Выберите тип вопроса слева — составьте сами или возьмите из тренажёра')}</span>
           </div>
         ) : (
-          <div style={{ maxWidth: PAGE_WIDTH.form, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ maxWidth: `var(--ce-content-max-width, ${PAGE_WIDTH.form}px)`, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {tasks.map((task, i) => (
               <CourseTaskEditor key={task.id} task={task} index={i} onUpdate={updateTask}
                 onPhotoChange={image => onTaskPhotoChange(lesson.id, null, task.id, image)} onDelete={() => removeTask(task.id)} />
@@ -5415,7 +5415,7 @@ function CenterLessonStudents({
 
   return (
     <OverlayScrollArea style={{ flex: 1 }} padding="24px var(--ce-content-gutter, 36px)">
-      <div style={{ maxWidth: 'var(--ce-reading-width, 560px)', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div style={{ maxWidth: 'var(--ce-content-max-width, 560px)', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
 
         {/* Total reach headline */}
         <div style={{
@@ -8923,10 +8923,7 @@ export default function TeacherCourseEditorPage() {
           <motion.div
             key={selectedLesson ? 'lesson' : 'course-meta'}
             className="ce-content-column"
-            style={{
-              '--ce-reading-limit': `${PAGE_WIDTH.reading}px`,
-              flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden',
-            } as React.CSSProperties}
+            style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
             initial={railFx.current ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}
           >
             {!selectedLesson ? (

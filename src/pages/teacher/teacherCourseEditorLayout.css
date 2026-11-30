@@ -5,10 +5,10 @@
 @media (min-width: 1024px) {
   .ce-content-column {
     --ce-content-gutter: 16px;
-    --ce-reading-width: var(--ce-reading-limit);
-    width: 100%;
-    max-width: calc(var(--ce-reading-limit) + 2 * var(--ce-content-gutter));
-    margin-inline: auto;
+  }
+
+  .ce-course-editor:not(.ce-writing-focus) .ce-content-column {
+    --ce-content-max-width: none;
   }
 
   .ce-content-column .ce-lesson-fields {

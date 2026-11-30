@@ -167,7 +167,7 @@ export default function RecordingLinkForm({ initialUrl, onSave, onClose, unavail
   }
 
   return <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px var(--ce-content-gutter, clamp(12px, 3vw, 32px))' }}>
-    <div style={{ width: '100%', minWidth: 0, maxWidth: 'var(--ce-reading-width, 480px)', display: 'grid', gap: 12 }}>
+    <div style={{ width: '100%', minWidth: 0, maxWidth: 'var(--ce-content-max-width, 480px)', display: 'grid', gap: 12 }}>
       <label htmlFor={id} style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-3)', paddingLeft: 13 }}>{t('Ссылка на запись')}</label>
       <div style={{ display: 'flex', gap: 8, minWidth: 0 }}>
         <input id={id} value={url} readOnly={busy} onChange={e => { setUrl(e.target.value); setFailed(false) }}
