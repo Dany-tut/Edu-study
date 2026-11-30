@@ -240,7 +240,7 @@
 .js-grid-content[data-has-upcoming] { --work-meta-height: 28px; }
 .js-grid-content[data-work-grid] .js-col-meta { align-self: start; }
 .js-grid-content[data-work-grid] .js-col-title { align-self: start; }
-.js-work-title-text { line-height: 15px; }
+.js-work-title-text { display: block; line-height: 15px; max-height: calc(2 * 1lh); overflow: hidden; }
 .js-col-meta, .js-col-source { color: var(--color-text-3); font-size: 10px; font-weight: 450; line-height: 14px; }
 .js-col-meta { grid-row: 1; flex-wrap: wrap; }
 .js-col-source { grid-row: 3; }

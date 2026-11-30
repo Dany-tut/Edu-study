@@ -5,7 +5,6 @@ import { journalSubjectSlots, journalPersonRows } from '../../../lib/journalSubj
 import { StudentPersonHint } from '../StudentPersonSubjects'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import ScrollFade from '../../ScrollFade'
-import { textFadeLines } from '../../../lib/textFades'
 import CountBadge from '../../CountBadge'
 import { COMPLETE_RATIO } from '../../../lib/videoProgress'
 import { useJournalPending, type PendingJournal } from '../../../lib/useGroups'
@@ -92,7 +91,6 @@ export const initial: StandSelection = {
   strip: 'students',
   search: '',
 }
-const WORK_TITLE_FADE = textFadeLines(2)
 /** Порог зачёта по просмотру записи (videoProgress). */
 const WATCH_PERCENT = Math.round(COMPLETE_RATIO * 100) + ' %'
 const fraction = (a: number, b: number) => (b ? a + ' / ' + b : '—')
@@ -763,9 +761,9 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
                     {nearest && upcoming === nearest && <span className="js-next-label" title={'Ближайшая работа · ' + shortDate(nearest)}>Ближайшая</span>}
                   </div>
                   {withWork ? (onOpenAssignment
-                    ? <button type="button" className="js-col-title jh-header-link" title={'Все работы · ' + col.title} aria-label={'Все работы · ' + col.title} onClick={() => onOpenAssignment(col.ref)}><span className="js-work-title-text" style={WORK_TITLE_FADE} data-text-fade-mode="last-line"><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button>
-                    : <span className="js-col-title js-work-title-text" style={WORK_TITLE_FADE} data-text-fade-mode="last-line" title={col.title}>{col.title}</span>)
-                    : !withWork && onOpenAttendance && attendanceColumns.has(col.ref) ? <button type="button" className="js-col-title jh-header-link" title={col.title} aria-label={'Оценки за урок · ' + col.title} onClick={() => onOpenAttendance(attendanceColumns.get(col.ref)!)}><span className="js-work-title-text" style={WORK_TITLE_FADE} data-text-fade-mode="last-line"><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button> : <span className="js-col-title" title={col.title} style={WORK_TITLE_FADE} data-text-fade-mode="last-line">{col.title}</span>}
+                    ? <button type="button" className="js-col-title jh-header-link" title={'Все работы · ' + col.title} aria-label={'Все работы · ' + col.title} onClick={() => onOpenAssignment(col.ref)}><span className="js-work-title-text"><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button>
+                    : <span className="js-col-title js-work-title-text" title={col.title}>{col.title}</span>)
+                    : !withWork && onOpenAttendance && attendanceColumns.has(col.ref) ? <button type="button" className="js-col-title jh-header-link" title={col.title} aria-label={'Оценки за урок · ' + col.title} onClick={() => onOpenAttendance(attendanceColumns.get(col.ref)!)}><span className="js-work-title-text"><OpticalText as="iskra-button-label">{col.title}</OpticalText></span></button> : <span className="js-col-title" title={col.title}>{col.title}</span>}
                   {transfer && !withWork && (attendanceColumns.has(col.ref) || missingDate.has(col.ref)) && <div className="jt-head-actions">
                     {missingDate.has(col.ref) && onSetDate && <button type="button" className="jt-date-chip" data-hover="layer"
                       onClick={() => onSetDate(col.lesson!, missingDate.get(col.ref)!)}><CalendarCheck size={13} /><OpticalText as="iskra-button-label">Указать дату</OpticalText></button>}
