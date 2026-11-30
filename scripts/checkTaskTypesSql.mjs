@@ -26,7 +26,7 @@ try {
  const start = legacy.indexOf('create or replace function public.diag_norm_term')
  await db.exec(legacy.slice(start,legacy.indexOf('$$;',start)+3))
  await db.exec(`insert into diag_questions values('legacy','old','A','Legacy','["wrong","right"]',1,'{"future":{"keep":true}}',0)`)
- await db.exec(await fs.readFile('supabase/migrations/20261129120001_canonical_task_grading.sql','utf8'))
+ await db.exec(await fs.readFile('supabase/migrations/20261130064955_canonical_task_grading.sql','utf8'))
  assert.deepEqual((await db.query(`select payload from diag_questions where id='legacy'`)).rows[0].payload,{future:{keep:true}})
  const privileges=(await db.query(`select has_function_privilege('anon','public.record_diag_task_checks(text,jsonb)','execute') as anon,has_function_privilege('service_role','public.record_diag_task_checks(text,jsonb)','execute') as service`)).rows[0]
  assert.deepEqual(privileges,{anon:false,service:true})
