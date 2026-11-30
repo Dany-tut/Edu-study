@@ -60,7 +60,7 @@ const write = (questions: unknown, version: string) => teacher.account.rpc('save
 const saved = await result(write([...rows, legacy], empty.version))
 const reopened = await load()
 assert.equal(reopened.version, saved.version)
-assert.deepEqual(reopened.questions.slice(0, 35).map((row: any) => row.payload.task), fixtures)
+assert.deepEqual(reopened.questions.slice(0, 35).map((row: any) => row.payload.task), JSON.parse(JSON.stringify(fixtures)))
 assert.ok((await write([], empty.version)).error, 'stale editor cannot clear saved work')
 assert.ok((await write(null, saved.version)).error, 'missing question list cannot clear saved work')
 assert.equal((await load()).version, saved.version)
