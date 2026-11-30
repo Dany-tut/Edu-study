@@ -83,7 +83,7 @@ assert.deepEqual(legacyProjection.find((row: any) => row.id === 'fixture-numeric
 const projected = await result(anonymous.functions.invoke('diagnostic-tasks', { body: { action: 'questions', subject } }))
 assert.equal(projected.questions.length, 36)
 const byType = new Map(projected.questions.map((row: any) => [row.payload.task?.type, row] as const))
-const manual = new Set(['whiteboard', 'extended', 'speaking', 'imageDescribe', 'imageCompare'])
+const manual = new Set(['whiteboard', 'speaking', 'imageDescribe', 'imageCompare'])
 const actual = new Set<string>()
 const envelopes: Record<string, number | string> = { [legacy.id]: 1 }
 for (const task of fixtures) {
@@ -93,7 +93,13 @@ for (const task of fixtures) {
   assert.match(view.publicRevision, /^[a-f0-9]{64}$/)
   assert.equal(view.correctChoices, undefined)
   assert.equal(view.afterNote, undefined)
-  assert.equal(view.answer, undefined)
+  if (['unscramble', 'charBank', 'jamoType'].includes(task.type)) {
+    assert.deepEqual([...view.answer].sort(), [...task.answer!.replace(/\s+/g, '').normalize('NFC')].sort(), task.type)
+  } else if (task.type === 'dialogGap') {
+    assert.deepEqual([view.answer, ...view.distractors].sort(), [task.answer, ...task.distractors!].sort(), task.type)
+  } else {
+    assert.equal(view.answer, undefined, task.type)
+  }
   assert.equal(row.correct, undefined)
   let answer = correctAnswers[task.type]
   assert.notEqual(answer, undefined, task.type)
@@ -131,7 +137,7 @@ for (const task of fixtures) {
     assert.ok(manual.has(task.type), task.type)
   }
 }
-assert.ok(actual.size > 0)
+assert.deepEqual(actual, manual)
 assert.ok((await student.account.rpc('review_diag_task_answer', {
   p_result: attempt.id, p_question: 'fixture-whiteboard', p_correct: true,
 })).error)
