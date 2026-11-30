@@ -12,11 +12,15 @@ export function journalTaskContext(typeId: string | null): JournalTaskContext | 
     return typeof value.courseId === 'string' && typeof value.columnId === 'string' && typeof value.studentId === 'string' ? value : null
   } catch { return null }
 }
+export function openAdminTestData(): void {
+  try { sessionStorage.setItem('admin_tab', 'test-data') } catch { /* The mounted admin also listens for the event. */ }
+  useTeacher.getState().setActivePage('admin')
+  if (useTeacher.getState().activePage === 'admin') window.dispatchEvent(new Event(OPEN_TEST_DATA_EVENT))
+}
+
 export function openJournalTask(task: TeacherTask): boolean {
   if (task.typeId === TEST_DATA_TASK_TYPE) {
-    try { sessionStorage.setItem('admin_tab', 'test-data') } catch { /* Mounted admin listens to the event too. */ }
-    useTeacher.getState().setActivePage('admin')
-    if (useTeacher.getState().activePage === 'admin') window.dispatchEvent(new Event(OPEN_TEST_DATA_EVENT))
+    openAdminTestData()
     return true
   }
   const context = journalTaskContext(task.typeId)

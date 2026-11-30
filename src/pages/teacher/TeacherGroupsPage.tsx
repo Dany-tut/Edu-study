@@ -43,6 +43,7 @@ import { useScrollEdges } from '../../components/teacher/journalStand/useScrollE
 import '../../components/teacher/journalStand/journalStand.css'
 import '../../components/pillTabs.css'
 import './teacherRoster.css'
+import '../../components/teacher/teacherTable.css'
 import CountBadge from '../../components/CountBadge'
 import GroupStrip, { type TabConfig } from '../../components/teacher/GroupStrip'
 import {
@@ -1345,7 +1346,7 @@ function RosterDescription({ text, compact = false }: { text: string; compact?: 
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const check = () => setOverflow(el.scrollWidth > el.clientWidth + 1)
+    const check = () => setOverflow(el.scrollHeight > el.clientHeight + 1)
     const observer = new ResizeObserver(check)
     observer.observe(el)
     check()
@@ -1355,8 +1356,7 @@ function RosterDescription({ text, compact = false }: { text: string; compact?: 
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 4, marginTop: compact ? 1 : 4, minWidth: 0, fontSize: 11, fontWeight: 400, color: 'var(--color-muted)' }}>
       <span ref={ref} style={{
         flex: 1, minWidth: 0, lineHeight: '16px',
-        whiteSpace: expanded ? 'normal' : 'nowrap', overflow: 'hidden', overflowWrap: 'anywhere',
-        maskImage: !expanded && overflow ? 'linear-gradient(to right, black calc(100% - 32px), transparent)' : undefined,
+        whiteSpace: 'normal', maxHeight: expanded ? 'none' : 16, overflow: 'hidden', overflowWrap: 'anywhere',
       }}>{text}</span>
       {(overflow || expanded) && <button data-hover="layer"
         type="button" aria-expanded={expanded}
@@ -2499,7 +2499,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 type GroupRosterProps = {
-  renderRoster?: (groupId: string | null, subject: string) => React.ReactNode
+  renderRoster?: (groupId: string | null, subject: string, subjectPicker: React.ReactNode) => React.ReactNode
   availableGroupIds?: Set<string>
   onOpenStudent?: (student: Student) => void
   rosterTools?: React.ReactNode
@@ -2865,6 +2865,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
     ? new Set(allStudents.filter(s => personKey(s) === personKey(activeStudent)).map(s => s.groupId))
     : new Set<string>()
 
+  const subjectPicker = allRosterView ? <StudentSubjectFilter subjects={rosterSubjects} value={selectedSubject} onChange={changeRosterSubject} /> : null
   return (
     <div ref={scrollRoot} className={renderRoster ? 'js-journal-host' : undefined} style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'visible', position: 'relative' }}>
       <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', scrollbarGutter: 'stable', marginTop: renderRoster ? -100 : 0, padding: `${renderRoster ? 100 : 0}px ${rosterInset}px ${rosterInset}px`, display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -2887,8 +2888,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
           />
         </motion.div>
 
-        {allRosterView && <StudentSubjectFilter subjects={rosterSubjects} value={selectedSubject} onChange={changeRosterSubject} />}
-        {renderRoster ? renderRoster(allRosterView ? null : selectedGroupId ?? '', allRosterView ? selectedSubject : '') : <>
+        {renderRoster ? renderRoster(allRosterView ? null : selectedGroupId ?? '', allRosterView ? selectedSubject : '', subjectPicker) : <>
         {assignmentError && <Alert tone="danger" text={assignmentError} />}
         {/* Student table */}
         <AnimatePresence>
@@ -2903,7 +2903,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
             >
-              <Card style={{ padding: 0, overflow: 'hidden' }}>
+              <Card style={{ padding: 0, overflow: 'hidden', border: 0, borderRadius: 'var(--teacher-table-radius)', background: 'var(--teacher-table-surface)' }}>
                 {/* Table header */}
                 <div data-panel-compact={isDesktop && panelLayout.compact || undefined} className={'teacher-table-toolbar' + (isDesktop ? ' roster-responsive-toolbar' : '')} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {/* Single header row: name left, pills center, search right */}
@@ -2929,7 +2929,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
                       })}
                     </div>
 
-                    {rosterTools}
+                    {(subjectPicker || rosterTools) ? <div className="js-scope student-scope-tools">{subjectPicker}{rosterTools}</div> : null}
                     {/* Right: search */}
                     <div className="roster-search-actions" data-search-expanded={searchExpanded || undefined}
                       onKeyDown={e => {

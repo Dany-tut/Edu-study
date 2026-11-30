@@ -34,6 +34,7 @@ import { Alert } from '../../components/Alert'
 import TeacherModules from '../../components/teacher/TeacherModules'
 import TeacherLoginMethods from '../../components/teacher/TeacherLoginMethods'
 import TeacherFeatureSettings from '../../components/teacher/TeacherFeatureSettings'
+import { openAdminTestData } from '../../lib/journalTasks'
 import { copyToClipboard } from '../../lib/clipboard'
 import { PAGE_WIDTH } from '../../lib/pageWidth'
 
@@ -105,6 +106,7 @@ export default function TeacherProfileSettingsPage({ friends, embedded, onNameSa
     { id: 'settings' as const, label: t('Настройки') },
   ]
   const setActivePage = useTeacher(s => s.setActivePage)
+  const isAdmin = useTeacherAccess(s => s.loaded && s.isAdmin)
 
   // Snapshot before usePersistentState mirrors initial values into storage —
   // an existing draft must win over the async profile load below.
@@ -541,6 +543,13 @@ export default function TeacherProfileSettingsPage({ friends, embedded, onNameSa
           </div>
         </div>}
         {section === 'settings' && !embedded && <>
+          {isAdmin && <div className="profile-card">
+            <h3>{t('Тестовые данные')}</h3>
+            <p>{t('В журнале и группах набор помечен «[Тест]».')}</p>
+            <button type="button" data-hover="layer" onClick={openAdminTestData} style={tzChoiceStyle(false)}>
+              <OpticalText as="iskra-button-label">{t('Открыть тестовый набор')}</OpticalText>
+            </button>
+          </div>}
           <div className="profile-card">
           <div>
             {!embedded && <h3 style={{ marginBottom: 18 }}>{t('Время в расписании')}</h3>}

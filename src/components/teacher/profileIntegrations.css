@@ -97,7 +97,7 @@
 .ai-assist-icon-btn:focus-visible,.ai-assist-pill:focus-visible {outline:2px solid var(--color-control-accent);outline-offset:2px}
 @media (hover:hover) and (pointer:fine) {.ai-assist-icon-btn:hover:not(:disabled),.ai-assist-pill:hover {box-shadow:inset 0 0 0 100vmax color-mix(in srgb,currentColor 10%,transparent)}}
 .ai-assist-address {display:flex;align-items:center;gap:8px;min-width:0;padding:6px 6px 6px 12px;border-radius:12px;background:var(--color-bg-3)}
-.claude-access .ai-assist-address code {flex:1;min-width:0;padding:0;background:transparent;overflow:hidden;text-overflow:clip;white-space:nowrap;overflow-wrap:normal;font-size:12.5px}
+.claude-access .ai-assist-address code {flex:1;min-width:0;padding:0;background:transparent;white-space:normal;overflow-wrap:anywhere;font-size:12.5px}
 .ai-assist-apps {display:grid;gap:8px}
 .ai-assist-app {display:flex;align-items:center;gap:10px;min-width:0;padding:8px 8px 8px 10px;border-radius:14px;border:1px solid var(--color-border-medium);background:var(--color-bg-2)}
 .ai-assist-app-logo {display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px}
@@ -109,3 +109,28 @@
 .ai-assist-app-text strong {font-size:14px}
 .ai-assist-app-text small {font-size:12px;color:var(--color-text-3);overflow:hidden;text-overflow:clip;white-space:nowrap}
 .ai-assist-pill {display:inline-flex;align-items:center;gap:6px;flex:none;height:34px;padding:0 12px;border-radius:10px;background:var(--color-purple-soft);color:var(--color-purple-text);font-size:13px;font-weight:700;text-decoration:none}
+
+/* ── Вариант 2 (29.11.2026): один список приложений, права и журнал — в окне ── */
+.ai-assist-apps {gap:0;border:1px solid var(--color-border-medium);border-radius:16px;overflow:hidden;background:var(--color-bg-2)}
+.ai-assist-apps .ai-assist-app {border:0;border-radius:0;background:transparent;padding:10px 10px 10px 12px;min-height:56px;box-sizing:border-box}
+.ai-assist-apps .ai-assist-app + .ai-assist-app {border-top:1px solid var(--color-border-medium)}
+.ai-assist-app-logo[data-brand=other] {background:var(--color-purple-soft);color:var(--color-purple-text)}
+.ai-assist-app-actions {display:flex;align-items:center;gap:6px;flex:none}
+.ai-assist-icon-btn,.ai-assist-pill {box-sizing:border-box;padding:0;line-height:1;font-family:inherit;vertical-align:middle}
+.ai-assist-pill {padding:0 12px;border:0;cursor:pointer}
+.ai-assist-state {display:flex;align-items:center;gap:5px}
+.ai-assist-self {font-weight:400;color:var(--color-text-3);font-size:12px}
+.ai-assist-modal-meta {font-size:12px;color:var(--color-text-3);overflow-wrap:anywhere}
+.ai-assist-modal-meta code {padding:0;background:transparent;font-size:12px}
+.ai-assist-seg {display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--color-bg-3)}
+.ai-assist-seg button {flex:1;min-height:34px;border:0;border-radius:9px;background:transparent;color:var(--color-text-3);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ai-assist-seg button[data-on] {background:var(--color-bg-2);color:var(--color-text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.ai-assist-seg button:focus-visible,.ai-assist-chip-btn:focus-visible,.ai-assist-danger:focus-visible {outline:2px solid var(--color-control-accent);outline-offset:2px}
+.ai-assist-chip-btn {display:inline-flex;align-items:center;gap:5px;flex:none;height:30px;padding:0 10px;border:1px solid var(--color-border-medium);border-radius:999px;background:transparent;color:var(--color-text-2);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.ai-assist-chip-btn[data-on] {background:var(--color-purple-soft);border-color:transparent;color:var(--color-purple-text)}
+.ai-assist-log-head {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ai-assist-modal-foot {display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+.ai-assist-danger {height:36px;padding:0 4px;border:0;background:transparent;color:var(--color-red-text);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.ai-assist-modal-foot .ai-assist-pill {height:36px;padding:0 18px}
+.mobile-sheet .ai-assist-modal-foot {padding:0 4px}
+.ai-assist-detail {padding:0;border:0;background:transparent;gap:12px}

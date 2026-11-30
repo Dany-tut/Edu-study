@@ -1,4 +1,9 @@
-.student-subject-filter.cj-tabs.roster-filter-tabs{flex-wrap:nowrap;width:max-content;max-width:none}
+.student-subject-picker { display:inline-flex; align-items:center; min-width:0; width:170px; max-width:100%; }
+.student-subject-picker > div { flex:1; min-width:0; }
+.student-scope-tools { display:flex; align-items:center; gap:8px; min-width:0; max-width:100%; }
+.student-scope-tools > .js-scope { flex:1; min-width:0; }
+@container roster-toolbar (max-width:1260px) { .student-scope-tools { flex:1 1 0; } .student-subject-picker { width:145px; flex-shrink:1; } }
+@media(max-width:650px) { .student-scope-tools { flex-wrap:wrap; flex-basis:100%; } }
 .student-person-directions{display:flex;flex-direction:column;gap:16px}
 .student-person-direction{display:flex;flex-direction:column;gap:8px}
 .student-person-direction-heading{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700}
@@ -6,3 +11,23 @@
 .student-person-goal{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:var(--color-amber-soft);border:1px solid var(--color-amber-border);font-size:12px;color:var(--color-text-3)}
 .student-person-goal strong{color:var(--color-amber-text);font-size:13px}
 .student-person-next{font-size:11px;color:var(--color-text-3);line-height:1.5}
+/* Touch-width roster: keep labels readable instead of squeezing three fields
+   into icon-width triggers. Desktop retains the single compact toolbar row. */
+@media (max-width:650px) {
+  .roster-responsive-toolbar .group-roster-toolbar .js-scope.student-scope-tools {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; flex:1 1 100%;
+  }
+  .roster-responsive-toolbar .student-scope-tools > .js-scope { display:contents; }
+  .roster-responsive-toolbar .student-scope-tools :is(.js-scope-subject,.js-scope-course,.js-scope-module) {
+    width:100%; min-width:0; min-height:44px;
+  }
+  .roster-responsive-toolbar .student-scope-tools .js-scope-module { grid-column:1/-1; }
+}
+/* The new field must not reserve another fixed-width block and push search
+   to a second row before the existing panel/search compaction breakpoint. */
+.roster-responsive-toolbar .group-roster-toolbar .js-scope.student-scope-tools {
+  flex:1 1 0; min-width:0;
+}
+.roster-responsive-toolbar .group-roster-toolbar .student-scope-tools > .js-scope {
+  flex:1 1 0; min-width:0;
+}

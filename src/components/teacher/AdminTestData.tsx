@@ -60,9 +60,10 @@ export default function AdminTestData() {
     {success && <p role="status" className="admin-test-data-success">{t('Тестовый набор обновлён. Реальные данные не изменены.')}</p>}
     <div className="admin-test-data-cards">
       <article><h3>{t('Ученики и журнал')}</h3><span className="admin-test-data-badge">{t('Тестовый набор')}</span>
-        <dl className="admin-test-data-stats">{([
-          [status?.students ?? 24, 'ученика'], [status?.groups ?? 4, 'группы'], [status?.courses ?? 4, 'курса'],
-        ] as const).map(([count, label]) => <div key={label}><dd>{count}</dd><dt>{t(label)}</dt></div>)}</dl>
+        {status && <p>{t('В журнале и группах набор помечен «[Тест]».')}</p>}
+        {status && <dl className="admin-test-data-stats">{([
+          [status.students, 'ученика'], [status.groups, 'группы'], [status.courses, 'курса'],
+        ] as const).map(([count, label]) => <div key={label}><dd>{count}</dd><dt>{t(label)}</dt></div>)}</dl>}
         <p>{t('Четыре недели истории: зачтённые работы, низкие оценки, сдачи на проверку, доработки, просрочки и пропуски.')}</p>
         {status ? <dl className="admin-test-data-details">{([
           ['Домашние работы', status.homework], ['Ответы и оценки', status.progress], ['Отметки посещаемости', status.attendance],
@@ -71,8 +72,8 @@ export default function AdminTestData() {
       </article>
       <article><h3>{t('Календарь и продолжение')}</h3>
         <p>{t('После обновления занятия запланированы на 20 дней, включая сегодняшний. Следующие уроки остаются без даты и ещё не начинаются.')}</p>
-        {status && <dl className="admin-test-data-details"><div><dt>{t('Заполнено до')}</dt><dd>{dateLabel(status.until)}</dd></div><div><dt>{t('Напомнить об обновлении')}</dt><dd>{dateLabel(status.nextRefresh)}</dd></div><div><dt>{t('Занятия в календаре')}</dt><dd>{status.calendar}</dd></div></dl>}
-        <p>{t('Раз в неделю в календаре появится задача «Обновить тестовый календарь». Она открывает этот раздел. Запуск добавляет недостающие занятия и учебные состояния, сохраняя ваши изменения.')}</p>
+        {status && <dl className="admin-test-data-details"><div><dt>{t('Заполнено до')}</dt><dd>{dateLabel(status.until)}</dd></div><div><dt>{t('Следующее автообновление')}</dt><dd>{dateLabel(status.nextRefresh)}</dd></div><div><dt>{t('Занятия в календаре')}</dt><dd>{status.calendar}</dd></div></dl>}
+        <p>{t('Набор автоматически продлевается каждые семь дней. Ручное обновление добавляет недостающие занятия и сохраняет ваши изменения.')}</p>
       </article>
     </div>
     <p className="admin-test-data-note">{t('У всех учеников, групп и курсов есть пометка «Тест». Повторный запуск не создаёт дублей. Настоящие ученики и их данные не изменяются. У тестовых учеников нет контактов и оплат; уведомления и автоматическая проверка ИИ выключены.')}</p>

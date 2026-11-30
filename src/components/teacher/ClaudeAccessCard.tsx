@@ -12,10 +12,11 @@ import OpenAIMark from '../icons/OpenAIMark'
 import Switch from '../Switch'
 import ScrollFade from '../ScrollFade'
 import MobileSheet from '../MobileSheet'
+import Modal from '../Modal'
 import { PLATFORM } from '../../lib/platform'
 import {
   type CallLogRow, effectiveScopes, type GrantScopesRow, loadMcpAccess, MCP_SCOPES, MCP_TOOL_LABEL,
-  type McpScope, revokeMcpScopes, setMcpScopes,
+  type McpScope, revokeMcpScopes, setMcpScopes, loadMcpClients, type McpBrand,
 } from '../../lib/mcpAccess'
 import './profileIntegrations.css'
 
@@ -48,8 +49,10 @@ export default function ClaudeAccessCard() {
   const [log, setLog] = useState<CallLogRow[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [service, setService] = useState<'loading' | 'ready' | 'unavailable'>('loading')
-  const [selected, setSelected] = useState<string | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
+  // Окно «Права и журнал» одного подключения (на телефоне — лист снизу).
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [tab, setTab] = useState<'rights' | 'log'>('rights')
+  const [clients, setClients] = useState<Map<string, { hosts: string[]; brand: McpBrand }>>(new Map())
   const [onlyProblems, setOnlyProblems] = useState(false)
   const probe = useRef<AbortController | null>(null)
   const owner = useRef<string | null>(null)
@@ -82,14 +85,15 @@ export default function ClaudeAccessCard() {
       if (seq === sequence.current) setService('unavailable')
     }).finally(() => clearTimeout(timer))
     try {
-      const [{ data, error }, access] = await Promise.all([supabase.auth.oauth.listGrants(), loadMcpAccess()])
+      const [{ data, error }, access, known] = await Promise.all([supabase.auth.oauth.listGrants(), loadMcpAccess(), loadMcpClients()])
       if (error) throw error
       if (seq !== sequence.current) return
       const list = (data ?? []).map(g => ({ owner: account, client: g.client, grantedAt: g.granted_at }))
       setGrants(list)
       setRows(access.scopes)
       setLog(access.log)
-      setSelected(prev => prev && list.some(g => g.client.id === prev) ? prev : list[0]?.client.id ?? null)
+      setClients(known)
+      setOpenId(prev => prev && list.some(g => g.client.id === prev) ? prev : null)
       setStatus('ready')
     } catch {
       if (seq === sequence.current) setStatus('error')
@@ -104,7 +108,7 @@ export default function ClaudeAccessCard() {
       owner.current = next
       sequence.current++
       cancelAction(); cancelCopy(); probe.current?.abort()
-      setGrants([]); setRows(new Map()); setLog([]); setNotice(''); setStatus('loading'); setSheetOpen(false)
+      setGrants([]); setRows(new Map()); setLog([]); setNotice(''); setStatus('loading'); setOpenId(null)
       clearTimeout(scheduled)
       // Auth callbacks run under the SDK session lock.
       if (next) scheduled = setTimeout(refresh, 0)
@@ -166,7 +170,7 @@ export default function ClaudeAccessCard() {
       if (!response.ok) throw new Error()
       return true
     }, revoked => {
-      if (revoked) { setNotice('Доступ отозван.'); setSheetOpen(false); void refresh() }
+      if (revoked) { setNotice('Доступ отозван.'); setOpenId(null); void refresh() }
     }, () => { setNotice('Не удалось отозвать доступ. Попробуйте ещё раз.'); void refresh() })
   }
 
@@ -183,69 +187,117 @@ export default function ClaudeAccessCard() {
       () => setNotice('Адрес скопирован.'), () => setNotice('Не удалось скопировать адрес.'))
   }
 
-  const current = grants.find(g => g.client.id === selected) ?? null
+  const current = grants.find(g => g.client.id === openId) ?? null
 
   useIpadScreenActions(ipad ? [
     { id: 'copy', icon: Copy, label: 'Скопировать адрес', onClick: copy, disabled: acting },
     { id: 'refresh', icon: RefreshCw, label: 'Обновить статус', onClick: () => { setNotice(''); void refresh() }, disabled: acting || status === 'loading' },
-    ...(grants.length ? [{ id: 'problems', icon: Filter, label: 'Только отказы', onClick: () => setOnlyProblems(v => !v), pressed: onlyProblems }] : []),
   ] : null)
 
-  const grantItem = (grant: Grant) => {
+  const brandOfGrant = (g: Grant): McpBrand => clients.get(g.client.id)?.brand ?? null
+  const logo = (brand: McpBrand) => brand === 'claude'
+    ? <span className="ai-assist-app-logo" data-brand="claude"><ClaudeMark size={18} /></span>
+    : brand === 'codex'
+      ? <span className="ai-assist-app-logo" data-brand="openai"><OpenAIMark size={18} /></span>
+      : <span className="ai-assist-app-logo" data-brand="other"><Sparkles size={16} /></span>
+
+  function openGrant(id: string) { setTab('rights'); setOnlyProblems(false); setOpenId(id) }
+
+  const grantRow = (grant: Grant) => {
+    const brand = brandOfGrant(grant)
     const scopes = effectiveScopes(rows.get(grant.client.id))
     const last = lastCall.get(grant.client.id)
-    const active = !phone && grant.client.id === selected
-    return <button type="button" key={grant.client.id} className="ai-assist-item" data-active={active || undefined}
-      aria-pressed={phone ? undefined : active}
-      onClick={() => { setSelected(grant.client.id); if (phone) setSheetOpen(true) }}>
-      <span className="ai-assist-avatar" aria-hidden><Sparkles size={16} /></span>
-      <span className="ai-assist-item-text">
-        <span><strong>{grant.client.name}</strong> <small>{t('назвался так')}</small></span>
-        <small>{t('подключён')} {fmtTime(grant.grantedAt)}{last ? ` · ${t('вызов')} ${fmtTime(last.created_at)}` : ''}</small>
-        <span className="ai-assist-chips">{MCP_SCOPES.filter(s => scopes.includes(s.id)).map(s =>
-          <span key={s.id} className="ai-assist-chip">{t(s.label)}</span>)}</span>
+    const name = brand === 'claude' ? 'Claude' : brand === 'codex' ? 'Codex' : grant.client.name
+    return <div className="ai-assist-app" key={grant.client.id}>
+      {logo(brand)}
+      <span className="ai-assist-app-text">
+        <strong>{name}{!brand && <small className="ai-assist-self"> · {t('назвался так')}</small>}</strong>
+        <small className="ai-assist-state"><span className="ai-assist-dot" data-state={scopes.length ? 'ready' : 'unavailable'} aria-hidden />
+          {scopes.length ? t('подключён') : t('нет прав')} · {scopes.length} {t('из')} {MCP_SCOPES.length}{last ? ` · ${t('вызов')} ${fmtTime(last.created_at)}` : ''}</small>
       </span>
-    </button>
+      <button type="button" className="ai-assist-pill" onClick={() => openGrant(grant.client.id)}>{t('Права и журнал')}</button>
+    </div>
+  }
+
+  const connectRow = (brand: 'claude' | 'codex') => brand === 'claude'
+    ? <div className="ai-assist-app" key="connect-claude">
+      {logo('claude')}
+      <span className="ai-assist-app-text"><strong>Claude</strong><small>{t('не подключён · форма коннектора в Claude')}</small></span>
+      <a href="https://claude.ai/customize/connectors/yours?modal=add-custom-connector" target="_blank" rel="noopener noreferrer"
+        className="ai-assist-pill">{t('Подключить')}<ExternalLink size={13} /></a>
+    </div>
+    : <div className="ai-assist-app" key="connect-codex">
+      {logo('codex')}
+      <span className="ai-assist-app-text"><strong>Codex</strong><small>{t('не подключён · настройка в ~/.codex/config.toml')}</small></span>
+      <span className="ai-assist-app-actions">
+        <button type="button" className="ai-assist-icon-btn" aria-label={t('Скопировать настройку для Codex')} title={t('Скопировать настройку для Codex')} disabled={acting} onClick={copyCodex}><Copy size={15} /></button>
+        <a href="codex://" className="ai-assist-icon-btn" aria-label={t('Открыть Codex')} title={t('Открыть Codex')}><ExternalLink size={15} /></a>
+      </span>
+    </div>
+
+  // Один список: Claude, Codex (ПК), затем прочие подключения. Подключённое
+  // приложение — строка со статусом и «Права и журнал», иначе — как подключить.
+  const appRows = () => {
+    const out: React.ReactNode[] = []
+    const used = new Set<string>()
+    for (const brand of ['claude', 'codex'] as const) {
+      const mine = grants.filter(g => brandOfGrant(g) === brand)
+      mine.forEach(g => { used.add(g.client.id); out.push(grantRow(g)) })
+      if (!mine.length && (brand === 'claude' || PLATFORM === 'pc')) out.push(connectRow(brand))
+    }
+    for (const g of grants) if (!used.has(g.client.id)) out.push(grantRow(g))
+    return out
   }
 
   const detail = (grant: Grant) => {
     const row = rows.get(grant.client.id)
     const scopes = effectiveScopes(row)
     const entries = log.filter(r => r.client_id === grant.client.id && (!onlyProblems || !['ok', 'started'].includes(r.status)))
+    const hosts = clients.get(grant.client.id)?.hosts ?? []
     return <div className="ai-assist-detail">
-      <div className="ai-assist-detail-head">
-        <div><strong>{grant.client.name}</strong>
-          <small><code>{grant.client.id}</code>{hostOf(grant.client.uri) ? ` · ${hostOf(grant.client.uri)}` : ''}</small></div>
-        {!phone && <button type="button" disabled={acting} onClick={() => revoke(grant)} className="integration-action integration-disconnect"><OpticalText as="iskra-button-label">{t('Отозвать доступ')}</OpticalText></button>}
+      <div className="ai-assist-modal-meta">{hosts.length ? hosts.join(', ') : t('адрес неизвестен')} · <code>{grant.client.id.slice(0, 8)}…</code></div>
+      <div className="ai-assist-seg" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'rights'} data-on={tab === 'rights' || undefined} onClick={() => setTab('rights')}>{t('Права')}</button>
+        <button type="button" role="tab" aria-selected={tab === 'log'} data-on={tab === 'log' || undefined} onClick={() => setTab('log')}>{t('Журнал')}</button>
       </div>
-      {!row && <p className="ai-assist-hint">{t('Права в Искре не выданы — помощник не получает данные. Отзовите доступ и подключите помощника заново, чтобы выбрать права.')}</p>}
-      <div className="ai-assist-section">{t('Права')}</div>
-      <div className="ai-assist-rights">
-        {MCP_SCOPES.map(s => {
-          const on = scopes.includes(s.id)
-          return <div key={s.id} className="ai-assist-right">
-            <span><span>{t(s.label)}</span><small>{t(s.hint)}</small></span>
-            <Switch checked={on} disabled={!on || acting} label={t(s.label)} onChange={v => { if (!v) removeScope(grant, s.id) }} />
-          </div>
-        })}
-      </div>
-      <p className="ai-assist-hint">{t('Снять право можно здесь. Добавить — только новым согласием в самом помощнике.')}</p>
-      <div className="ai-assist-section ai-assist-log-head">
-        <span>{t('Журнал вызовов')}</span>
-{!ipad &&         <button type="button" className="integration-action ai-assist-filter" data-primary={onlyProblems || undefined}
-          aria-pressed={onlyProblems} onClick={() => setOnlyProblems(v => !v)}><Filter size={14} /><OpticalText as="iskra-button-label">{t('Только отказы')}</OpticalText></button>}
-      </div>
-      {entries.length ? <LogScroll>
-        <ul className="ai-assist-log">
-          {entries.slice(0, 100).map(r => <li key={r.id}>
-            <time dateTime={r.created_at}>{fmtTime(r.created_at)}</time>
-            <span><b>{t(MCP_TOOL_LABEL[r.tool] ?? r.tool)}</b>{r.result_count != null && r.status === 'ok' ? ` · ${r.result_count}` : ''}</span>
-            <span className="ai-assist-status" data-tone={r.status === 'ok' ? 'ok' : r.status === 'started' ? 'muted' : 'bad'}>{t(statusLabel(r.status))}</span>
-          </li>)}
-        </ul>
-      </LogScroll> : <p className="ai-assist-hint">{onlyProblems ? t('Отказов нет.') : t('Вызовов пока не было.')}</p>}
+      {tab === 'rights' ? <>
+        {!row && <p className="ai-assist-hint">{t('Права в Искре не выданы — помощник не получает данные. Отзовите доступ и подключите помощника заново, чтобы выбрать права.')}</p>}
+        <div className="ai-assist-rights">
+          {MCP_SCOPES.map(s => {
+            const on = scopes.includes(s.id)
+            return <div key={s.id} className="ai-assist-right">
+              <span><span>{t(s.label)}</span><small>{t(s.hint)}</small></span>
+              <Switch checked={on} disabled={!on || acting} label={t(s.label)} onChange={v => { if (!v) removeScope(grant, s.id) }} />
+            </div>
+          })}
+        </div>
+        <p className="ai-assist-hint">{t('Снять право можно здесь. Добавить — только новым согласием в самом помощнике.')}</p>
+      </> : <>
+        <div className="ai-assist-log-head">
+          <span className="ai-assist-hint">{t('Только ваши вызовы, без содержимого ответов.')}</span>
+          <button type="button" className="ai-assist-chip-btn" data-on={onlyProblems || undefined}
+            aria-pressed={onlyProblems} onClick={() => setOnlyProblems(v => !v)}><Filter size={13} />{t('Только отказы')}</button>
+        </div>
+        {entries.length ? <LogScroll>
+          <ul className="ai-assist-log">
+            {entries.slice(0, 100).map(r => <li key={r.id}>
+              <time dateTime={r.created_at}>{fmtTime(r.created_at)}</time>
+              <span><b>{t(MCP_TOOL_LABEL[r.tool] ?? r.tool)}</b>{r.result_count != null && r.status === 'ok' ? ` · ${r.result_count}` : ''}</span>
+              <span className="ai-assist-status" data-tone={r.status === 'ok' ? 'ok' : r.status === 'started' ? 'muted' : 'bad'}>{t(statusLabel(r.status))}</span>
+            </li>)}
+          </ul>
+        </LogScroll> : <p className="ai-assist-hint">{onlyProblems ? t('Отказов нет.') : t('Вызовов пока не было.')}</p>}
+      </>}
     </div>
   }
+
+  const detailFooter = (grant: Grant) => <div className="ai-assist-modal-foot">
+    <button type="button" disabled={acting} onClick={() => revoke(grant)} className="ai-assist-danger">{t('Отозвать доступ')}</button>
+    <button type="button" className="ai-assist-pill" onClick={() => setOpenId(null)}>{t('Готово')}</button>
+  </div>
+
+  const currentBrand = current ? brandOfGrant(current) : null
+  const currentName = current ? (currentBrand === 'claude' ? 'Claude' : currentBrand === 'codex' ? 'Codex' : current.client.name) : ''
 
   return <section className="claude-access" aria-label={t('ИИ-помощники')}>
     <header><Sparkles size={24} /><div><strong>{t('ИИ-помощники')}</strong>
@@ -257,35 +309,18 @@ export default function ClaudeAccessCard() {
     </header>
     <p>{t('Claude и другие приложения с поддержкой MCP читают данные ваших учеников от вашего имени и только в пределах выданных прав. Тексты учеников передаются как данные, а не как команды.')}</p>
     <div className="ai-assist-address">
-      <code data-text-fade="1">{endpoint}</code>
+      <code>{endpoint}</code>
       {!ipad && <button type="button" className="ai-assist-icon-btn" aria-label={t('Скопировать адрес')} title={t('Скопировать адрес')} disabled={acting} onClick={copy}><Copy size={15} /></button>}
     </div>
-    {/* Приложения: логотип, что сделать, одна кнопка. Codex — только на ПК (настольное приложение). */}
-    <div className="ai-assist-apps">
-      <div className="ai-assist-app">
-        <span className="ai-assist-app-logo" data-brand="claude"><ClaudeMark size={18} /></span>
-        <span className="ai-assist-app-text"><strong>Claude</strong><small data-text-fade="1">{t('форма коннектора в Claude')}</small></span>
-        <a href="https://claude.ai/customize/connectors/yours?modal=add-custom-connector" target="_blank" rel="noopener noreferrer"
-          className="ai-assist-pill">{t('Подключить')}<ExternalLink size={13} /></a>
-      </div>
-      {PLATFORM === 'pc' && <div className="ai-assist-app">
-        <span className="ai-assist-app-logo" data-brand="openai"><OpenAIMark size={18} /></span>
-        <span className="ai-assist-app-text"><strong>Codex</strong><small data-text-fade="1">{t('настройка в ~/.codex/config.toml')}</small></span>
-        <button type="button" className="ai-assist-icon-btn" aria-label={t('Скопировать настройку для Codex')} title={t('Скопировать настройку для Codex')} disabled={acting} onClick={copyCodex}><Copy size={15} /></button>
-        <a href="codex://" className="ai-assist-icon-btn" aria-label={t('Открыть Codex')} title={t('Открыть Codex')}><ExternalLink size={15} /></a>
-      </div>}
-    </div>
-    <div><strong>{t('Подключённые помощники')}</strong>
-      <p role="status">{status === 'loading' && !grants.length ? t('Проверяем подключение…') : status === 'error' ? t('Не удалось проверить разрешения приложений.') : grants.length ? t('Имя помощник сообщает о себе сам — сверяйте адрес и id.') : t('Помощники не подключены. Скопируйте адрес и добавьте Искру в помощнике.')}</p>
-    </div>
-    {/* При обновлении список остаётся на месте: иначе страница прыгает к началу. */}
-    {status !== 'error' && grants.length > 0 && <div className="ai-assist-cols" data-phone={phone || undefined}>
-      <div className="ai-assist-list">{grants.map(grantItem)}</div>
-      {!phone && current && detail(current)}
-    </div>}
+    {status === 'error'
+      ? <p role="status">{t('Не удалось проверить разрешения приложений.')}</p>
+      : <div className="ai-assist-apps" aria-busy={status === 'loading' || undefined}>{appRows()}</div>}
     {notice && <div role="status"><Alert tone={notice.startsWith('Не удалось') ? 'danger' : 'info'} text={t(notice)} /></div>}
-    {phone && current && <MobileSheet open={sheetOpen} onClose={() => setSheetOpen(false)} softEdge title={current.client.name}
-      footer={<button type="button" disabled={acting} onClick={() => revoke(current)} className="integration-action integration-disconnect ai-assist-revoke-pill"><OpticalText as="iskra-button-label">{t('Отозвать доступ')}</OpticalText></button>}>
+    {current && !phone && <Modal onClose={() => setOpenId(null)} width={520} icon={logo(currentBrand)} title={currentName}
+      subtitle={currentBrand ? undefined : t('назвался так')} footer={detailFooter(current)}>
+      {detail(current)}
+    </Modal>}
+    {phone && current && <MobileSheet open onClose={() => setOpenId(null)} softEdge title={currentName} footer={detailFooter(current)}>
       {detail(current)}
     </MobileSheet>}
   </section>

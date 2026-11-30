@@ -1,0 +1,26 @@
+/* Shared surfaces for teacher roster / work / attendance tables. No per-route
+   palette or outline; sticky cells remain opaque above scrolling neighbours. */
+:root {
+  --teacher-table-radius: 22px;
+  --teacher-table-surface: rgb(var(--glass-rgb));
+  --teacher-table-divider: var(--color-border-soft);
+  --teacher-table-row-height: 48px;
+}
+.js-matrix.teacher-table, .cj-table-wrap {
+  border: 0;
+  border-radius: var(--teacher-table-radius);
+  background: var(--teacher-table-surface);
+  box-shadow: var(--shadow-sm-page);
+}
+.teacher-table table :is(th, td):not([data-upcoming]), .cj-table :is(th, td) {
+  background: var(--teacher-table-surface);
+  border-bottom-color: var(--teacher-table-divider);
+}
+.teacher-table table th:first-child, .cj-table th:first-child { border-right: 0; }
+.teacher-table tbody tr:last-child > *, .cj-table tbody tr:last-child > * { border-bottom: 0; }
+.js-matrix tbody tr, .cj-table tbody tr, .teacher-roster-scroll tbody tr { height: var(--teacher-table-row-height); }
+.teacher-roster-scroll thead, .teacher-table thead th:not([data-upcoming]), .cj-table thead th { background: var(--teacher-table-surface); }
+.teacher-roster-card-wrap, .js-matrix.teacher-table, .cj-table-wrap { color: var(--color-text); }
+.teacher-roster-scroll :is(th, td) { border-bottom-color: var(--teacher-table-divider) !important; }
+.teacher-table .js-fade-right { background: linear-gradient(to left, var(--teacher-table-surface), transparent); }
+.teacher-table .js-fade-bottom { background: linear-gradient(to top, var(--teacher-table-surface), transparent); }

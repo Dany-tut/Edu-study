@@ -15,8 +15,12 @@ async function denied(sql, pattern) {
   await assert.rejects(db.exec(sql), pattern)
 }
 try {
-  await db.exec(`create role anon;create role authenticated;create schema auth;create schema iskra_private;
-    create table auth.users(id uuid primary key);
+  await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create schema iskra_private;
+    create schema cron;
+    create table cron.job(jobname text, schedule text, command text);
+    create function cron.schedule(text,text,text) returns bigint language sql
+      as $$insert into cron.job values($1,$2,$3) returning 1::bigint$$;
+    create table auth.users(id uuid primary key, raw_app_meta_data jsonb not null default '{}');
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
     create function public.is_admin() returns boolean language sql stable as $$select current_setting('test.admin',true)='yes'$$;
     create function public.mfa_ok() returns boolean language sql stable as $$select current_setting('test.mfa',true)='yes'$$;
@@ -25,7 +29,7 @@ try {
     create table public.plans(code text,name text,price_rub integer,max_students integer);
     create table public.teacher_subscriptions(teacher_id uuid,plan_code text,status text,expires_at timestamptz);`)
   await db.exec(fs.readFileSync(new URL('./fixtures/adminTestDataSchema.sql', import.meta.url), 'utf8'))
-  await db.exec(`insert into auth.users values('${owner}'),('${other}');set test.uid='${owner}';set test.admin='yes';set test.mfa='yes';set test.today='2026-11-29';
+  await db.exec(`insert into auth.users(id,raw_app_meta_data) values('${owner}','{"role":"admin"}'),('${other}','{}');set test.uid='${owner}';set test.admin='yes';set test.mfa='yes';set test.today='2026-11-29';
     insert into plans values('small','Small',100,2);insert into teacher_subscriptions values('${owner}','small','active',null);
     insert into groups(id,name,created_by) values('${realGroup}','Real group sentinel','${owner}');
     insert into students(name,group_id,created_by,comment) values('Real student sentinel','${realGroup}','${owner}','MUST SURVIVE');
@@ -45,6 +49,13 @@ try {
     .replace("today date:=(now() at time zone 'Europe/Moscow')::date;", "today date:=current_setting('test.today')::date;")
   await db.exec(migration)
   await db.exec(fs.readFileSync(new URL('../supabase/migrations/20261129145550_admin_test_data_homework_answers.sql', import.meta.url), 'utf8').replace("today date:=(now() at time zone 'Europe/Moscow')::date;", "today date:=current_setting('test.today')::date;"))
+  const weekly = fs.readFileSync(new URL('../supabase/migrations/20261130015619_admin_test_data_weekly.sql', import.meta.url), 'utf8')
+    .replaceAll("today date:=(now() at time zone 'Europe/Moscow')::date;", "today date:=current_setting('test.today')::date;")
+  await db.exec(weekly)
+  const cronCommand = await scalar("select command from cron.job where jobname='iskra-admin-test-data-weekly'")
+  assert.equal(await scalar("select has_function_privilege('authenticated','iskra_private.refresh_due_admin_test_data()','EXECUTE')"),false)
+  assert.equal(await scalar("select has_function_privilege('authenticated','iskra_private.refresh_admin_test_data_for_owner(uuid,boolean)','EXECUTE')"),false)
+  assert.equal(await scalar(cronCommand),0,'Cron never creates a new test set')
   await db.exec(`create trigger students_enforce_limit before insert on students for each row execute function public.enforce_student_limit();
     create trigger notify_test_student after insert on students for each row execute function public.notify_on_student_insert();
     create trigger notify_test_progress after insert or update on lesson_progress for each row execute function public.notify_on_lesson_progress();
@@ -66,13 +77,13 @@ try {
   assert.equal(await scalar(`select count(*) from lessons where test_data_set_id is not null and scheduled_date>'2026-12-18'`), 0)
   assert(await scalar('select count(*) from lessons where scheduled_date is null') > 0, 'Future lessons remain unstarted')
   const allRows = () => scalar(`select jsonb_build_object('students',(select jsonb_agg(to_jsonb(s) order by id) from students s),'lessons',(select jsonb_agg(to_jsonb(l) order by id) from lessons l),'calendar',(select jsonb_agg(to_jsonb(e) order by id) from schedule_lessons e),'homework',(select jsonb_agg(to_jsonb(h) order by id) from homework h),'progress',(select jsonb_agg(to_jsonb(p) order by id) from lesson_progress p),'attendance',(select jsonb_agg(to_jsonb(a) order by id) from lesson_attendance a),'tasks',(select jsonb_agg(to_jsonb(t) order by id) from teacher_tasks t))`)
-  const standaloneId = await scalar("select id from lesson_progress where lesson_ref like 'hw-%' limit 1")
+  const standaloneId = await scalar("select id from lesson_progress where lesson_ref like 'hw-%' and status='completed' order by lesson_ref, student_id limit 1")
   await db.exec(`update lesson_progress set score=61,review_comment='Manual standalone review' where id='${standaloneId}'`)
   const first = await allRows()
   await db.query('select public.admin_refresh_test_data()')
   assert.deepEqual(await allRows(), first, 'Same-day refresh is idempotent')
   // Manual changes survive extension, including a rescheduled future lesson.
-  const progressId = await scalar("select id from lesson_progress where lesson_ref<>'real-lesson-sentinel' limit 1")
+  const progressId = await scalar("select id from lesson_progress where lesson_ref like 'test-%' and status='completed' order by lesson_ref, student_id limit 1")
   const eventId = await scalar(`select e.id from schedule_lessons e join lessons l on l.id=e.lesson_id where l.test_data_set_id is not null and e.date>'2026-12-06' limit 1`)
   const dormant=await scalar(`select id from lessons where scheduled_date is null order by lesson_number limit 1`);
   await db.exec(`update lessons set scheduled_date='2026-12-22',scheduled_time='09:30',title='Edited before activation',homework=homework||'{"hwDate":"2026-12-24"}'::jsonb where id='${dormant}'`);
@@ -81,7 +92,13 @@ try {
     update schedule_lessons set date='2026-12-30',status='cancelled' where id='${eventId}';
     update lessons set scheduled_date='2026-12-30',title='Manual lesson' where id='${lessonId}';
     set test.today='2026-12-06';`)
-  await db.query('select public.admin_refresh_test_data()')
+  await db.exec(`set test.uid='';set test.admin='no';set test.mfa='no';
+    update auth.users set raw_app_meta_data='{}' where id='${owner}';`)
+  assert.equal(await scalar(cronCommand),0,'Cron skips a former administrator')
+  await db.exec(`update auth.users set raw_app_meta_data='{"role":"admin"}' where id='${owner}';`)
+  assert.equal(await scalar(cronCommand),1,'Cron refreshes the due set without an authentication session')
+  assert.equal(await scalar(cronCommand),0,'A second run cannot extend it early')
+  await db.exec(`set test.uid='${owner}';set test.admin='yes';set test.mfa='yes';`)
   status = await scalar('select public.admin_test_data_status()')
   assert.equal(await scalar(`select date::text from schedule_lessons where lesson_id='${dormant}'`),'2026-12-22','Preserve manually scheduled dormant template');
   assert.equal(await scalar(`select due_date::text from homework where lesson_id='${dormant}'`),'2026-12-24');

@@ -61,3 +61,24 @@ export async function revokeMcpScopes(clientId: string): Promise<void> {
   const { error } = await supabase.rpc('mcp_revoke', { p_client_id: clientId })
   if (error) throw error
 }
+
+/** Какое это приложение — по адресу возврата OAuth, а не по имени (имя клиент сообщает сам). */
+export type McpBrand = 'claude' | 'codex' | null
+const LOCAL = new Set(['localhost', '127.0.0.1', '::1'])
+export function brandOf(name: string, hosts: string[]): McpBrand {
+  if (hosts.some(h => /(^|\.)claude\.(ai|com)$/.test(h))) return 'claude'
+  if (/codex/i.test(name) && hosts.length > 0 && hosts.every(h => LOCAL.has(h))) return 'codex'
+  return null
+}
+
+/** Адреса возврата своих подключений (mcp_my_clients). Нет функции — пусто. */
+export async function loadMcpClients(): Promise<Map<string, { hosts: string[]; brand: McpBrand }>> {
+  const { data, error } = await supabase.rpc('mcp_my_clients')
+  const out = new Map<string, { hosts: string[]; brand: McpBrand }>()
+  if (error || !Array.isArray(data)) return out
+  for (const r of data as { client_id: string; client_name: string | null; redirect_hosts: string[] | null }[]) {
+    const hosts = (r.redirect_hosts ?? []).filter(Boolean)
+    out.set(r.client_id, { hosts, brand: brandOf(r.client_name ?? '', hosts) })
+  }
+  return out
+}

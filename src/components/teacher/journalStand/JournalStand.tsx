@@ -72,6 +72,7 @@ import {
 import { teacherStudentHash } from '../../../lib/teacherStudentRoute'
 import '../courseJournal.css'
 import './journalStand.css'
+import '../teacherTable.css'
 
 type StandView = 'Обзор' | 'Работы' | 'Посещаемость'
 export type StandSelection = Scope & {
@@ -537,7 +538,7 @@ export function Matrix(props: MatrixProps) {
     if (entry) props.onOpenWork?.(entry.student.id, w.slot.ref)
     else props.onOpenAssignment?.(w.slot.ref)
   }
-  return <section className="course-journal js-matrix" ref={host} data-report-open={drawerOpen || undefined}
+  return <section className="course-journal js-matrix teacher-table" ref={host} data-report-open={drawerOpen || undefined}
     aria-label={'Журнал успеваемости · ' + groupLabel}>
     <div className="js-toolbar-slot"><MatrixTools selected={selected} set={v => {setReportHost(null); set(v)}} picker={picker}
       attendanceHelp={!ipad && showAttendanceHelp && <button type="button" className="cj-icon-button" aria-label="О посещаемости" title="О посещаемости" onClick={openAttendanceHelp}><CalendarCheck size={16}/></button>}
@@ -1126,7 +1127,7 @@ export default function JournalStand({ owner, user, production = false }: { owne
           availableGroupIds={page === 'gradebook' ? groupIds : undefined}
           renderRoster={
             page === 'gradebook'
-              ? (groupId, subject) => {
+              ? (groupId, subject, subjectPicker) => {
                   const subjectSlots = journalSubjectSlots(data, slots, subject)
                   const { entries: visible, personByRow } = journalPersonRows(roster, data.groups, groupId, subject)
                   const unique = visible.filter(
@@ -1154,7 +1155,7 @@ export default function JournalStand({ owner, user, production = false }: { owne
                       scopeLabel={scopeLabel}
                       entries={unique}
                       slots={subjectSlots}
-                      picker={picker}
+                      picker={<div className="js-scope student-scope-tools">{subjectPicker}{picker}</div>}
                       selected={selected}
                       set={set}
                       today={today}

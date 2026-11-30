@@ -55,6 +55,10 @@ async function boot() {
   }
   sb.rpc = (fn: string, args: Record<string, unknown>) => {
     if (fn === 'is_staff') return ok(true)
+    if (fn === 'mcp_my_clients') return ok(empty ? [] : [
+      { client_id: CLAUDE, client_name: 'Claude', redirect_hosts: ['claude.ai'] },
+      { client_id: CODEX, client_name: 'Codex', redirect_hosts: ['localhost'] },
+    ])
     if (fn === 'mcp_set_scopes') {
       const id = String(args.p_client_id)
       scopes[id] = { client_id: id, scopes: args.p_scopes as string[], granted_at: scopes[id]?.granted_at ?? new Date().toISOString(), updated_at: new Date().toISOString(), revoked_at: null }

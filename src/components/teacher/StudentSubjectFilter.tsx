@@ -1,22 +1,24 @@
-import OpticalText from '../OpticalText'
-import { useRef } from 'react'
-import { useScrollFades } from '../../lib/useScrollFades'
 import { SubjectMark } from '../icons/SubjectMark'
 import { useT } from '../../lib/i18n'
+import TeacherSelect from './TeacherSelect'
 import './studentSubjectFilter.css'
 
+const ALL_SUBJECTS = '__all_student_subjects__'
+/** Same dropdown as course/module; this view never rewrites enrolment IDs. */
 export default function StudentSubjectFilter({ subjects, value, onChange }: {
   subjects: readonly string[]; value: string; onChange: (subject: string) => void
 }) {
   const t = useT()
-  const ref = useRef<HTMLDivElement>(null)
-  useScrollFades(ref, true, ':scope > div')
   if (!subjects.length) return null
-  return <div ref={ref} className="no-scrollbar" style={{ flex: '0 1 auto', minWidth: 0, overflowX: 'auto' }}>
-    <div className="cj-tabs roster-filter-tabs student-subject-filter" role="group" aria-label={t('Предметы')}>
-      {['', ...subjects].map(subject => <button type="button" data-hover="layer" key={subject} aria-pressed={value === subject} onClick={() => onChange(subject)}>
-        {subject && <SubjectMark subject={subject} size={15} />}<OpticalText as="iskra-button-label">{subject ? t(subject) : t('Все')}</OpticalText>
-      </button>)}
-    </div>
-  </div>
+  return <label className="student-subject-picker js-scope-subject" data-dropdown-anchor="">
+    <TeacherSelect value={value || ALL_SUBJECTS} clearable={false} search={false}
+      placeholder={t('Все предметы')}
+      options={[
+        { value: ALL_SUBJECTS, label: t('Все предметы') },
+        ...subjects.map(subject => ({ value: subject, label: t(subject), icon: <SubjectMark subject={subject} size={15} /> })),
+      ]}
+      onChange={next => onChange(next === ALL_SUBJECTS ? '' : next)}
+      triggerStyle={{ background: 'transparent', padding: 0, border: 0, borderRadius: 6, minHeight: 30, fontSize: 'inherit' }}
+    />
+  </label>
 }

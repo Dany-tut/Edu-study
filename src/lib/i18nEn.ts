@@ -10,6 +10,10 @@
 // поправить надо и там.
 
 export const EN: Record<string, string> = {
+  'В журнале и группах набор помечен «[Тест]».': 'Look for the [Test] label in the gradebook and groups.',
+  'Открыть тестовый набор': 'Open test dataset',
+  'Следующее автообновление': 'Next automatic refresh',
+  'Набор автоматически продлевается каждые семь дней. Ручное обновление добавляет недостающие занятия и сохраняет ваши изменения.': 'The dataset extends automatically every seven days. A manual refresh adds missing lessons and keeps your edits.',
   'Оглавление домашки': 'Homework contents',
   'Задания и прогресс': 'Tasks and progress',
   'Номера заданий': 'Task numbers',
@@ -157,6 +161,12 @@ export const EN: Record<string, string> = {
   'Выбрать ник для заявки': 'Choose a username to send a request',
   "Открыть Claude": "Open Claude",
   "Открыть Codex": "Open Codex",
+  "нет прав": "no permissions",
+  "Права и журнал": "Permissions and log",
+  "не подключён · форма коннектора в Claude": "not connected · connector form in Claude",
+  "не подключён · настройка в ~/.codex/config.toml": "not connected · setup in ~/.codex/config.toml",
+  "адрес неизвестен": "address unknown",
+  "Только ваши вызовы, без содержимого ответов.": "Your calls only, without response content.",
   "форма коннектора в Claude": "connector form in Claude",
   "настройка в ~/.codex/config.toml": "setup in ~/.codex/config.toml",
   "Скопировать настройку для Codex": "Copy Codex setup",
