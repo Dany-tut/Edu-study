@@ -17,8 +17,9 @@ const entry = files.length
   ? files.map((f, i) => `import * as m${i} from ${JSON.stringify(resolve(dir, f))}`).join('\n') +
     `\nexport const MODULES = [${files.map((_, i) => `...Object.values(m${i}).filter(v => v && typeof v === 'object' && Array.isArray(v.lessons))`).join(', ')}]` +
     `\nexport { BLUEPRINT } from ${JSON.stringify(resolve(dir, 'blueprint.ts'))}` +
-    `\nexport { ACC_FILE_SIZES } from ${JSON.stringify(resolve(dir, 'accFiles.ts'))}`
-  : `export { ACC_FILE_SIZES } from ${JSON.stringify(resolve(dir, 'accFiles.ts'))}\nexport { MODULES } from ${JSON.stringify(resolve(dir, 'modules.ts'))}\nexport { BLUEPRINT } from ${JSON.stringify(resolve(dir, 'blueprint.ts'))}`
+    `\nexport { ACC_FILE_SIZES } from ${JSON.stringify(resolve(dir, 'accFiles.ts'))}` +
+    `\nexport { ACC_STORIES } from ${JSON.stringify(resolve(dir, 'stories.ts'))}`
+  : `export { ACC_STORIES } from ${JSON.stringify(resolve(dir, 'stories.ts'))}\nexport { ACC_FILE_SIZES } from ${JSON.stringify(resolve(dir, 'accFiles.ts'))}\nexport { MODULES } from ${JSON.stringify(resolve(dir, 'modules.ts'))}\nexport { BLUEPRINT } from ${JSON.stringify(resolve(dir, 'blueprint.ts'))}`
 
 mkdirSync('node_modules/.cache', { recursive: true })
 const out = resolve('node_modules/.cache/checkAccounting.bundle.mjs')
@@ -27,7 +28,7 @@ await build({
   bundle: true, platform: 'node', format: 'esm', outfile: out, logLevel: 'error',
   define: { 'import.meta.env': '{"VITE_SUPABASE_URL":"http://stub.local","VITE_SUPABASE_PUBLISHABLE_KEY":"stub"}' },
 })
-const { MODULES, BLUEPRINT, ACC_FILE_SIZES } = await import(pathToFileURL(out).href + `?t=${Date.now()}`)
+const { MODULES, BLUEPRINT, ACC_FILE_SIZES, ACC_STORIES } = await import(pathToFileURL(out).href + `?t=${Date.now()}`)
 
 const errors = []
 const warns = []
@@ -145,6 +146,26 @@ for (const bp of BLUEPRINT) {
 }
 const absent = BLUEPRINT.filter(b => !covered.has(b.id)).map(b => b.id)
 
+// Истории (stories.ts): урок существует, по одной истории каждого вида на урок,
+// у каждой есть источник, формулы — в русской локали со строкой «Англ.:».
+if (!files.length) {
+  const seen = new Set()
+  for (const st of ACC_STORIES) {
+    const at = `stories/${st.key}/${st.kind}`
+    if (!keys.has(st.key)) err(at, 'нет такого урока')
+    if (seen.has(st.key + st.kind)) err(at, 'второй блок этого вида в уроке')
+    seen.add(st.key + st.kind)
+    if (!st.sources?.length) err(at, 'нет источников')
+    if (!st.title?.trim() || !st.body?.trim()) err(at, 'пустой заголовок или текст')
+    if (st.kind === 'pro' && !st.solution?.trim()) err(at, 'у «Для продвинутых» нет решения')
+    for (const line of `${st.body}\n${st.solution ?? ''}`.split('\n')) {
+      const code = /^`(=[^`]+)`$/.exec(line.trim())
+      if (code && /[А-ЯЁа-яё]+\(/.test(code[1]) && code[1].includes(',') && !code[1].includes(';')) err(at, `в русской формуле запятая вместо «;»: ${code[1]}`)
+    }
+    if (/\*\*/.test(st.title)) err(at, 'разметка ** в заголовке')
+  }
+  console.log(`Историй в уроках: ${ACC_STORIES.length}`)
+}
 console.log(`Модулей: ${MODULES.length}, уроков: ${lessonsTotal}, вопросов: ${quizTotal}, схем: ${figTotal}`)
 console.log(`Темы ТЗ в проверенных модулях: ${got}/${need}${absent.length && !files.length ? `; модулей нет вовсе: ${absent.join(', ')}` : ''}`)
 for (const g of gaps) (strict ? errors : warns).push(g)

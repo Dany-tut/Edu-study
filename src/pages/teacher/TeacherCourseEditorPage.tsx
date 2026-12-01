@@ -64,6 +64,7 @@ import { useCourseVisibility, courseVisibilityReadyForCopy, flushCourseVisibilit
 import { courseModuleIdentitiesFor } from '../../lib/courseModuleIdentity'
 import { courseModuleWrites } from '../../lib/courseModuleWrites'
 import { useState, useEffect, useRef, useMemo, useLayoutEffect, useCallback, useSyncExternalStore, lazy, Suspense } from 'react'
+import { scrollFadeMask } from '../../lib/useScrollFades'
 import SaveStatusLine from '../../components/SaveStatusLine'
 import { getWriteActivity, subscribeWriteActivity } from '../../lib/sync/writeActivity'
 import { SAVE_RETRY_MS, shouldAutoRetry } from '../../lib/sync/saveStatus'
@@ -101,6 +102,7 @@ import type { Group, Student } from '../../data/teacherMockData'
 import TeacherSaveButton, { teacherSaveStyle, SAVE_ACCENTS } from '../../components/teacher/TeacherSaveButton'
 import RecordingLinkForm, { RecordingInlineEdit } from '../../components/teacher/RecordingLinkForm'
 import TeacherSelect from '../../components/teacher/TeacherSelect'
+import { CourseLinkCard, CourseLinkLearners, useCourseLink } from '../../components/teacher/CourseLinkPanel'
 import { TaskTypeRow } from '../../components/teacher/TaskTypeRow'
 import { testlyRef } from '../../components/teacher/TestlyPicker'
 import ScrollFade from '../../components/ScrollFade'
@@ -427,9 +429,50 @@ function NumberStartField({ value, onChange }: { value: number; onChange: (v: nu
         onChange={e => setDraft(e.target.value.replace(/\D/g, '').slice(0, 4))}
         onBlur={e => commit(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
-        style={{ width: 56, border: 'none', outline: 'none', background: 'transparent', textAlign: 'right', fontSize: 14, fontWeight: 600, color: 'var(--color-text)', fontVariantNumeric: 'tabular-nums', padding: 0 }}
+        // Ширина — по числу, а не 56 px: пустая часть поля съедала место
+        // подписи, и «Нумерация уроков с» уходила под фейд при свободной строке.
+        // Фейд подписи — измеряемый (textFades): только при реальном упоре.
+        style={{ width: `${Math.max(draft.length, 1) + 1}ch`, flexShrink: 0, border: 'none', outline: 'none', background: 'transparent', textAlign: 'right', fontSize: 14, fontWeight: 600, color: 'var(--color-text)', fontVariantNumeric: 'tabular-nums', padding: 0 }}
       />
     </label>
+  )
+}
+
+/**
+ * Многострочное поле с фейдами прокрутки (docs/ui-rules.md): верхний — когда
+ * прокручено, нижний — пока ниже есть текст. Рамка и фон — у обёртки, маска —
+ * только на тексте: иначе фейд съедал бы и рамку поля. Фокус рисует обёртка
+ * (field-fade-shell, :focus-within) тем же контуром, что у обычных полей.
+ */
+function FadingTextarea({ style, onScroll, onInput, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const update = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.maskImage = scrollFadeMask(el.scrollTop, el.clientHeight, el.scrollHeight)
+  }, [])
+  useLayoutEffect(update, [update, props.value])
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [update])
+  return (
+    <div className="field-fade-shell" style={{ ...inputSt, padding: 0, display: 'flex', minHeight: 160, flexShrink: 0, overflow: 'hidden', ...style }}>
+      <textarea
+        ref={ref}
+        {...props}
+        onScroll={e => { update(); onScroll?.(e) }}
+        onInput={e => { update(); onInput?.(e) }}
+        style={{
+          flex: 1, minHeight: 157, width: '100%', boxSizing: 'border-box', resize: 'none',
+          border: 'none', outline: 'none', background: 'transparent', color: 'inherit',
+          font: 'inherit', fontSize: inputSt.fontSize, lineHeight: 1.6, padding: '9px 12px',
+        }}
+      />
+    </div>
   )
 }
 
@@ -568,10 +611,9 @@ function LeftCourseMeta({
       )}
 
       {/* Description */}
-      <textarea
+      <FadingTextarea
         {...descField}
         onChange={e => setCourse(c => ({ ...c, description: e.target.value }))}
-        style={{ ...inputSt, resize: 'none', minHeight: 160, lineHeight: 1.6 }}
         placeholder={t('Описание курса — что разберём, для кого курс, что получит ученик…')}
       />
     </OverlayScrollArea>
@@ -911,7 +953,10 @@ function CenterCourseAccess({
   onAccessModesChange: (changes: Record<string, AccessMode>) => void
 }) {
   const t = useT()
-  const [assignTab, setAssignTab] = useState<'group' | 'student'>('group')
+  const [assignTab, setAssignTab] = useState<'group' | 'student' | 'link'>('group')
+  // Запись по ссылке: карточка над списком и вкладка «По ссылке · N».
+  const courseLink = useCourseLink(course.dbCourseId)
+  const linkCount = (courseLink.data?.learners.length ?? 0) + (courseLink.data?.requests.length ?? 0)
   // Человек, у которого нет карточки по предмету курса и несколько карточек на
   // выбор: клик по имени не может решить за учителя — просим ткнуть в чипс.
   const [pickHintKey, setPickHintKey] = useState<string | null>(null)
@@ -1238,6 +1283,8 @@ function CenterCourseAccess({
     <OverlayScrollArea style={{ flex: 1 }} padding="32px var(--ce-content-gutter, 48px)">
       <div style={{ maxWidth: `var(--ce-content-max-width, ${PAGE_WIDTH.form}px)`, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
 
+        <CourseLinkCard handle={courseLink} published={course.status === 'published'} />
+
         {/* Who gets the course */}
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
@@ -1248,7 +1295,7 @@ function CenterCourseAccess({
 
           {/* Tabs */}
           <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-            {(['group', 'student'] as const).map(tab => (
+            {(['group', 'student', ...(courseLink.data?.link || linkCount ? ['link' as const] : [])] as const).map(tab => (
               <button data-hover="layer" key={tab} onClick={() => setAssignTab(tab)} style={{
                 padding: '6px 18px', borderRadius: 999, border: 'none', cursor: 'pointer',
                 fontSize: 12, fontWeight: 700,
@@ -1256,7 +1303,7 @@ function CenterCourseAccess({
                 color: assignTab === tab ? 'var(--color-green-text)' : 'var(--color-text-2)',
                 transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s', fontFamily: 'inherit',
               }}>
-                <OpticalText as="iskra-button-label">{tab === 'group' ? t('Группе') : t('Ученику')}</OpticalText>
+                <OpticalText as="iskra-button-label">{tab === 'group' ? t('Группе') : tab === 'student' ? t('Ученику') : `${t('По ссылке')} · ${linkCount}`}</OpticalText>
               </button>
             ))}
           </div>
@@ -1269,6 +1316,8 @@ function CenterCourseAccess({
               onToggle={g => toggleGroup(g.id)}
             />
           )}
+
+          {assignTab === 'link' && <CourseLinkLearners handle={courseLink} />}
 
           {assignTab === 'student' && (
             <AssignPicker

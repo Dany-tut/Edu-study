@@ -12,6 +12,8 @@
 // Первым — хранилище кабинета: HomeworkFlow тянет studentDataStore, а тот на
 // верхнем уровне обращается к useDashboard; без этого порядка цикл импорта
 // падает «Cannot access 'useDashboard' before initialization» (dev-flow тоже).
+import type React from 'react'
+import { Clock, Target, Monitor, CalendarDays, Download } from './components/icons/appIcons'
 import KonspektPara from './components/konspekt/KonspektBlocks'
 import KonspektToc from './components/konspekt/KonspektToc'
 import KonspektNav from './components/konspekt/KonspektNav'
@@ -139,10 +141,13 @@ function Stand() {
         <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>{module.title} · Занятие №{idx + 1} · {cur.shortId}</div>
         <h2 style={{ fontSize: 24, fontWeight: 800, margin: '4px 0 8px' }}>{lesson.title}</h2>
         <div style={{ display: 'grid', gap: 4, fontSize: 13, color: 'var(--color-text-2)', marginBottom: 12 }}>
-          <div>⏱ около {lesson.minutes} мин · 📍 {lesson.practice}</div>
-          {lesson.software && <div>💻 {lesson.software}</div>}
-          {lesson.applies && <div>📅 Применимость: {lesson.applies}</div>}
-          {files.length > 0 && <div>⬇ Файлы: {files.map(f => <a key={f} href={`/courses/accounting/${f}`} download style={{ marginRight: 10 }}>{f}</a>)}</div>}
+          {/* Иконки Loop вместо эмодзи: строка с иконкой — выносной ряд, текст не
+              прыгает под иконку при переносе. */}
+          <MetaRow icon={Clock}>около {lesson.minutes} мин</MetaRow>
+          {lesson.practice && <MetaRow icon={Target}>{lesson.practice}</MetaRow>}
+          {lesson.software && <MetaRow icon={Monitor}>{lesson.software}</MetaRow>}
+          {lesson.applies && <MetaRow icon={CalendarDays}>Применимость: {lesson.applies}</MetaRow>}
+          {files.length > 0 && <MetaRow icon={Download}>Файлы: {files.map(f => <a key={f} href={`/courses/accounting/${f}`} download style={{ marginRight: 10 }}>{f}</a>)}</MetaRow>}
         </div>
         <article ref={standNotesRef} style={{ padding: 20, borderRadius: 16, border: '1px solid var(--color-border-soft)', background: 'var(--color-bg-card)' }}>
           <div className={`konspekt-layout${toc.length >= 3 ? ' has-toc' : ''}`}>
@@ -177,6 +182,15 @@ function Stand() {
           <HomeworkFlow key={cur.shortId} lessonId={`stand-${cur.shortId}`} lessonTitle={lesson.title} subject="Бухгалтерия" homework={homework} onBack={() => {}} />
         </div>
       </main>
+    </div>
+  )
+}
+
+function MetaRow({ icon: Icon, children }: { icon: typeof Clock; children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', lineHeight: 1.45 }}>
+      <Icon size={15} style={{ flexShrink: 0, marginTop: 2, color: 'var(--color-text-3)' }} aria-hidden />
+      <span style={{ minWidth: 0 }}>{children}</span>
     </div>
   )
 }

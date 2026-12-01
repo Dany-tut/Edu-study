@@ -44,6 +44,7 @@
     "check:standalone-homework": "node scripts/checkStandaloneHomeworkRecovery.mjs",
     "check:testly-sync": "node scripts/checkTestlySync.mjs",
     "check:marketplace-db": "node scripts/checkCourseMarketplaceDb.mjs",
+    "check:course-link-db": "node scripts/checkCourseJoinLinksDb.mjs",
     "check:homework-results": "esbuild scripts/checkHomeworkResults.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkHomeworkResults.mjs --log-level=error && node node_modules/.cache/checkHomeworkResults.mjs",
     "check:course-track": "node scripts/checkCourseTrack.mjs",
     "build:diag-defaults": "esbuild scripts/buildDiagDefaults.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/buildDiagDefaults.mjs --log-level=error && node node_modules/.cache/buildDiagDefaults.mjs",

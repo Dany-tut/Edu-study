@@ -1494,3 +1494,10 @@ input[type="range"]:not(.video-volume)::-moz-range-thumb {
 .kbe-insert:hover button, .kbe-insert.is-open button, .kbe-insert button:focus-visible { opacity: 1; background: var(--color-accent-soft); color: var(--color-purple-text); }
 @media (hover: none) { .kbe-insert button { opacity: 1; } }
 
+
+/* Поле-обёртка с фейдами прокрутки (FadingTextarea в конструкторе): рамка у
+   обёртки, поэтому и контур фокуса — на ней, как у обычных полей. */
+.field-fade-shell:focus-within {
+  outline: 1.5px solid var(--color-control-accent);
+  outline-offset: -1.5px;
+}

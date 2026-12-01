@@ -258,6 +258,30 @@ export async function handler(req: Request): Promise<Response> {
     return json({ status: 'created_teacher', token_hash: tokenHash, name: profile.name })
   }
 
+  // Ученик пришёл по открытой ссылке на курс (#/c/<token>) — заводим аккаунт.
+  // Ссылку проверяет база (course_link_open: включена, не истекла, есть места);
+  // запись на курс и согласие на ПДн делает клиент через course_link_join уже
+  // под сессией этого человека. Роль не ставим: триггер handle_new_user
+  // заведёт profiles(role=student) по умолчанию.
+  const courseLink = typeof b.course_link === 'string' ? b.course_link : ''
+  if (/^[A-Za-z0-9]{10,40}$/.test(courseLink)) {
+    const { data: open, error: openErr } = await admin.rpc('course_link_open', { p_token: courseLink })
+    if (openErr) return json({ error: 'course_link_check_failed' }, 500)
+    if (open === true) {
+      const loginEmail = profile.email ?? `${provider}-${profile.id}@${provider}.iskra`
+      const { data: created, error: createErr } = await admin.auth.admin.createUser({
+        email: loginEmail, email_confirm: true,
+        user_metadata: { name: profile.name ?? undefined, [`${provider}_id`]: profile.id },
+      })
+      if (createErr || !created?.user) return json({ error: 'user_create_failed: ' + (createErr?.message ?? '?') }, 500)
+      await recordIdentity(admin, provider, profile.id, created.user.id, profile.email)
+      const tokenHash = await sessionForUser(admin, created.user.id)
+      if (!tokenHash) return json({ error: 'session_link_failed' }, 500)
+      return json({ status: 'created_learner', token_hash: tokenHash, name: profile.name })
+    }
+    return json({ status: 'course_link_closed' })
+  }
+
   // Ученик без привязки — самрега нет.
   return json({ status: 'no_student' })
 }

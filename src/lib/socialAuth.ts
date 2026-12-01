@@ -12,6 +12,7 @@ import { trackNow, trackEvent } from './analytics'
 import { authErrorRu } from './authErrors'
 import { fenceAuthCode, fenceAuthCommit } from './authTransport'
 import { isPasskeyCancel, passkeyErrorRu, signInWithPasskey } from './passkey'
+import { joinCourseByLink } from './courseLink'
 
 export type LoginRole = 'teacher' | 'student'
 
@@ -21,6 +22,10 @@ const LINK_KEY = 'iskra:oauth-link'
 // Ученик пришёл по ссылке-приглашению и выбрал Google/Apple: после входа
 // привязываем этот аккаунт к карточке из приглашения (claim_student_account).
 const JOIN_KEY = 'iskra:oauth-join'
+// Человек пришёл по ссылке на курс (#/c/<token>) и выбрал соц-вход: после
+// входа записываем его на курс (course_link_join). Для Яндекс/VK токен уходит
+// и в edge social-oauth — без него новому ученику аккаунт не заводится.
+const COURSE_LINK_KEY = 'iskra:oauth-course-link'
 const FRIEND_RETURN_KEY = 'iskra:friend-return'
 const friendRoute = /^#\/friend\?token=[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const ATTEMPT_KEY = 'iskra:oauth-attempt'
@@ -105,7 +110,24 @@ function endOAuthAttempt(event: 'auth_completed' | 'auth_cancelled' | 'auth_fail
     localStorage.removeItem(OAUTH_ROLE_KEY)
     localStorage.removeItem(LINK_KEY)
     localStorage.removeItem(JOIN_KEY)
+    localStorage.removeItem(COURSE_LINK_KEY)
   }
+}
+
+/** Запомнить ссылку на курс перед соц-входом со страницы записи (#/c/<token>). */
+export function setCourseLinkJoin(token: string | null) {
+  if (token) localStorage.setItem(COURSE_LINK_KEY, JSON.stringify({ token, at: Date.now() }))
+  else localStorage.removeItem(COURSE_LINK_KEY)
+}
+/** Ссылка этой попытки входа. Старше 20 минут — забытая попытка, не считаем:
+ *  иначе обычный вход через сутки молча записал бы человека на курс. */
+function pendingCourseLink(): string | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(COURSE_LINK_KEY) || 'null') as { token?: string; at?: number } | null
+    if (v?.token && typeof v.at === 'number' && Date.now() - v.at < 20 * 60 * 1000) return v.token
+  } catch { /* no-op */ }
+  localStorage.removeItem(COURSE_LINK_KEY)
+  return null
 }
 
 
@@ -352,8 +374,9 @@ export async function completeCustomOAuthFromUrl(): Promise<CustomOAuthOutcome> 
 
   // Роль выбранного экрана (препод/ученик) — edge решает самрег/привязку по ней.
   const role = localStorage.getItem(OAUTH_ROLE_KEY)
+  const courseLink = role === 'student' ? pendingCourseLink() : null
   const { data, error } = await supabase.functions.invoke('social-oauth', {
-    body: { action: 'resolve', provider, code, code_verifier: pending.verifier, device_id: deviceId, redirect_uri: pending.redirectUri, role },
+    body: { action: 'resolve', provider, code, code_verifier: pending.verifier, device_id: deviceId, redirect_uri: pending.redirectUri, role, ...(courseLink ? { course_link: courseLink } : {}) },
   })
   if (error) {
     endOAuthAttempt('auth_failed')
@@ -364,6 +387,10 @@ export async function completeCustomOAuthFromUrl(): Promise<CustomOAuthOutcome> 
   const tokenHash = result?.token_hash
 
   // Нет сессии — показываем причину, НЕ входим.
+  if (status === 'course_link_closed') {
+    endOAuthAttempt('auth_failed')
+    throw new Error('Запись по этой ссылке закрыта: срок вышел, места закончились или автор её выключил. Напишите автору курса.')
+  }
   if (status === 'no_student') {
     endOAuthAttempt('auth_failed')
     throw new Error('Этот аккаунт ещё не подключён к ученику. Попросите учителя дать доступ или привязать ваш аккаунт.')
@@ -512,6 +539,33 @@ async function finishSocialLoginImpl() {
           : authErrorRu(claimError, 'Не удалось привязать аккаунт к приглашению. Попробуйте ещё раз.'))
       }
       void trackNow('register', { role: 'student', method: 'oauth' })
+    }
+    const courseLink = pendingCourseLink()
+    if (courseLink) {
+      localStorage.removeItem(COURSE_LINK_KEY)
+      let joined
+      try { joined = await joinCourseByLink(courseLink, (user.user_metadata?.name as string) || undefined) }
+      catch (e) {
+        endOAuthAttempt('auth_failed')
+        localStorage.removeItem(OAUTH_ROLE_KEY)
+        throw e
+      }
+      localStorage.removeItem(OAUTH_ROLE_KEY)
+      rememberLastLogin({ provider: attemptProvider, name: joined.student.name, role: 'student' })
+      endOAuthAttempt('auth_completed')
+      void trackNow('register', { role: 'student', method: 'course_link' })
+      if (joined.access === 'full') {
+        setStudentSession({ id: joined.student.id, name: joined.student.name, groupId: joined.student.groupId })
+        // Согласие на ПДн записано сервером при записи — не спрашивать второй раз.
+        try { localStorage.setItem(`student_consent_v1_${joined.student.id}`, '1') } catch { /* no-op */ }
+        rememberCabinet('student')
+        window.location.hash = '#/'
+      } else {
+        // Заявка у автора — вернуть на страницу ссылки, там статус заявки.
+        window.location.hash = `#/c/${courseLink}`
+      }
+      window.location.reload()
+      return true
     }
     const { data: students, error: studentError } = await supabase
       .from('students')

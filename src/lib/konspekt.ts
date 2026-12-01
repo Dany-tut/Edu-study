@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type CalloutTone = 'tip' | 'warn' | 'danger'
+export type StoryKind = 'history' | 'fact' | 'pro'
 
 export type KBlock =
   | { k: 'hero'; eyebrow: string; text: string }
@@ -30,6 +31,9 @@ export type KBlock =
   | { k: 'callout'; tone: CalloutTone; title: string; body: KBlock[] }
   | { k: 'details'; title: string; body: KBlock[] }
   | { k: 'prompt'; text: string; note: string }
+  /** «Историческая справка», «Любопытный факт», «Для продвинутых» (Figma стр. 39, вариант A):
+   *  открытая карточка — надпись, заголовок, «кто», текст; у «Для продвинутых» решение свёрнуто. */
+  | { k: 'story'; kind: StoryKind; over: string; title: string; who: { name: string; role: string }[]; body: KBlock[]; solution?: KBlock[] }
 
 /** Inline LINE SEPARATOR belongs to a field, while blank LF lines delimit blocks. */
 export const trimKonspektChunk = (s: string) => s.replace(/^[^\S\u2028]+|[^\S\u2028]+$/g, '')
@@ -65,6 +69,33 @@ const ERRORS = new Set(['типичные ошибки', 'типичная ош�
 const TIP = new Set(['подсказка', 'совет'])
 const WARN_PREFIX = ['не путайте', 'внимание', 'важно', 'осторожно']
 const DETAILS = new Set(['быстрее с ии'])
+// Лид блока-истории: «Историческая справка · 1494, Венеция.», «Любопытный факт.»,
+// «Для продвинутых · Excel 365 и 2024.» — после « · » идёт надпись мелким шрифтом.
+const STORY: [string, StoryKind][] = [['историческая справка', 'history'], ['любопытный факт', 'fact'], ['для продвинутых', 'pro']]
+const WHO_LINE = /^Кто:\s*(.+)$/
+const SOLUTION_LINE = /^Решение[.:]\s*/
+
+/** Абзац-история. Формат автора (текст остаётся читаемым и без разбора):
+ *  `**Историческая справка · 1494.** Заголовок` / `Кто: Имя — роль; Имя — роль` /
+ *  текст строками, формулы как везде / `Решение: …` — свёрнутая часть «Для продвинутых». */
+function parseStory(kind: StoryKind, label: string, rest: string): KBlock {
+  const lines = rest.split('\n')
+  const title = trimKonspektChunk(lines.shift() ?? '')
+  const who: { name: string; role: string }[] = []
+  while (lines.length && !trimKonspektChunk(lines[0])) lines.shift()
+  const w = lines.length ? WHO_LINE.exec(trimKonspektChunk(lines[0])) : null
+  if (w) {
+    lines.shift()
+    for (const part of w[1].split(/;\s*/)) {
+      const [name, ...role] = part.split(/\s+—\s+/)
+      if (name.trim()) who.push({ name: name.trim(), role: role.join(' — ').trim() })
+    }
+  }
+  const at = lines.findIndex(l => SOLUTION_LINE.test(trimKonspektChunk(l)))
+  const bodyLines = at >= 0 ? lines.slice(0, at) : lines
+  const sol = at >= 0 ? [trimKonspektChunk(lines[at]).replace(SOLUTION_LINE, ''), ...lines.slice(at + 1)].join('\n') : ''
+  return { k: 'story', kind, over: norm(label), title, who, body: parseBody(bodyLines.join('\n')), solution: sol.trim() ? parseBody(sol) : undefined }
+}
 
 function isSection(label: string): boolean {
   const l = lc(label)
@@ -157,6 +188,8 @@ export function parseKonspekt(text: string): KBlock[] | null {
       const pr = splitPrompt(rest)
       return pr ? [{ k: 'prompt', text: pr[0].replace(/`/g, ''), note: pr[1] }] : null
     }
+    const story = STORY.find(([p]) => l === p || l.startsWith(p + ' ·'))
+    if (story) return [parseStory(story[1], label, rest)]
     if (HERO.has(l)) return [{ k: 'hero', eyebrow: norm(label), text: trimKonspektChunk(rest) }]
     if (META.has(l) && !rest.includes('\n')) return [{ k: 'meta', label: norm(label), text: trimKonspektChunk(rest) }]
     if (META.has(l) || l.startsWith('исходный пример')) return [{ k: 'h2', text: norm(label) }, ...parseBody(rest)]

@@ -34,6 +34,7 @@ const TeacherLoginPage = lazy(() => retryImport(() => import('./pages/teacher/Te
 const TeacherRouteGate = lazy(() => retryImport(() => import('./components/teacher/TeacherRouteGate')))
 const JoinPage = lazy(() => retryImport(() => import('./pages/JoinPage')))
 const CatalogPage = lazy(() => retryImport(() => import('./pages/catalog/CatalogPage')))
+const CourseLinkJoinPage = lazy(() => retryImport(() => import('./pages/courseLink/CourseLinkJoinPage')))
 const JoinTeacherPage = lazy(() => retryImport(() => import('./pages/JoinTeacherPage')))
 const DiagnosticTestPage = lazy(() => retryImport(() => import('./pages/DiagnosticTestPage')))
 const ReviewSession = lazy(() => retryImport(() => import('./components/ReviewSession')))
@@ -55,6 +56,7 @@ import './store/themeStore' // initialise theme + apply data-theme before first 
 import { useStudentData } from './store/studentDataStore'
 import { finishSocialLogin, initializeNativeOAuth, hasPendingSocialAuth, isCustomOAuthCallback, takePendingLink, confirmSocialLink } from './lib/socialAuth'
 import SocialCallbackPage from './components/SocialCallbackPage'
+import { parseCourseLinkHash } from './lib/courseLink'
 import {
   bootTrainerLink, parseTrainerLink, queueTrainerLink, stashTrainerLink, takeStashedTrainerLink,
   trainerHash,
@@ -431,6 +433,9 @@ function AppRoutes() {
     const slug = decodeURIComponent(hash.slice('#/catalog/'.length).split(/[?#/]/)[0] || '')
     return <Chunk><CatalogPage key={slug || 'list'} slug={hash.startsWith('#/catalog/') && slug ? slug : null} /></Chunk>
   }
+  // Запись на курс по закрытой ссылке учителя — открыта гостю и вошедшему.
+  const courseLinkToken = parseCourseLinkHash(hash)
+  if (courseLinkToken) return <Chunk><CourseLinkJoinPage key={courseLinkToken} token={courseLinkToken} /></Chunk>
   if (hash.startsWith('#/join-teacher')) return <Chunk><JoinTeacherPage /></Chunk>
   if (hash.startsWith('#/join')) return <Chunk><JoinPage /></Chunk>
   if (hash.startsWith('#/diagnostic')) return <Chunk><DiagnosticTestPage /></Chunk>

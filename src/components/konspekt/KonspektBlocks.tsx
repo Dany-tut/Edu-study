@@ -11,12 +11,12 @@
 // Все размеры в em от кегля конспекта: растут с «Крупным текстом».
 // ─────────────────────────────────────────────────────────────────────────────
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import type { KBlock, CalloutTone } from '../../lib/konspekt'
+import type { KBlock, CalloutTone, StoryKind } from '../../lib/konspekt'
 import { headingId } from '../../lib/konspekt'
 import { FormulaCard, useCopy } from '../Prose'
 import { CopyCheckIcon } from '../icons/CopyCheckIcon'
 import OpticalText from '../OpticalText'
-import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Lightbulb, Quote, Sparkles, XCircle } from '../icons/appIcons'
+import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Flame, Lightbulb, Quote, ScrollText, Sparkles, XCircle } from '../icons/appIcons'
 import { useT } from '../../lib/i18n'
 
 /** Нарисовать текст абзаца (строками, с разбором слов, формулами). */
@@ -31,6 +31,13 @@ const TONE: Record<CalloutTone, { soft: string; ink: string; Icon: typeof Lightb
   danger: { soft: 'var(--color-red-soft)',    ink: 'var(--color-red-text)',    Icon: AlertCircle },
 }
 
+// Тон — только в плитке (AI-01): справка — янтарь, факт — акцент, продвинутым — зелёный.
+const STORY_TONE: Record<StoryKind, { soft: string; ink: string; Icon: typeof Lightbulb }> = {
+  history: { soft: 'var(--color-amber-soft)',  ink: 'var(--color-amber-text)', Icon: ScrollText },
+  fact:    { soft: 'var(--color-accent-soft)', ink: 'var(--color-accent)',     Icon: Lightbulb },
+  pro:     { soft: 'var(--color-green-soft)',  ink: 'var(--color-green-text)', Icon: Flame },
+}
+
 function Tile({ soft, ink, children }: { soft: string; ink: string; children: ReactNode }) {
   return (
     <span aria-hidden style={{
@@ -39,6 +46,9 @@ function Tile({ soft, ink, children }: { soft: string; ink: string; children: Re
     }}>{children}</span>
   )
 }
+
+/** «Лука Пачоли» → «ЛП»; одно слово (компания) — две первые буквы. */
+const initials = (name: string) => { const w = name.replace(/[«»"]/g, '').split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] ?? '').slice(0, 2)).toUpperCase() }
 
 const SMALL: CSSProperties = { fontSize: '0.9375em', lineHeight: 1.55 }
 
@@ -126,6 +136,51 @@ function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anc
             <span style={{ fontSize: '0.9375em', fontWeight: 650, lineHeight: 1.45, color: 'var(--color-text)' }}><span style={{ whiteSpace: 'pre-line' }}>{b.title.replace(/\u2028/g, '\n')}</span></span>
             <Blocks blocks={b.body} rt={(x, kk, st) => rt(x, kk, { ...SMALL, color: 'var(--color-text-2)', ...st })} k={k} />
           </div>
+        </div>
+      )
+    }
+    case 'story': {
+      const tone = STORY_TONE[b.kind]
+      return (
+        <div className={`k-story k-story-${b.kind}`} style={{ ...CARD, padding: '0.75em 0.875em 0.875em', display: 'flex', flexDirection: 'column', gap: '0.625em' }}>
+          <div style={{ display: 'flex', gap: '0.75em', alignItems: 'center' }}>
+            <Tile soft={tone.soft} ink={tone.ink}><tone.Icon size="1.125em" /></Tile>
+            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.125em' }}>
+              <span style={{ fontSize: '0.8125em', lineHeight: 1.35, color: 'var(--color-text-3)' }}>{b.over}</span>
+              {b.title && <span style={{ fontSize: '1em', fontWeight: 650, lineHeight: 1.4, color: 'var(--color-text)' }}>{b.title}</span>}
+            </div>
+          </div>
+          {b.who.length > 0 && (
+            <div className="k-story-who" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5em' }}>
+              {b.who.map((p, i) => (
+                // Плашка «кто»: роль может занять 2–3 строки на телефоне, поэтому не
+                // «таблетка» (999 срезала бы текст скруглением), а радиус по высоте строки.
+                <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.625em', padding: '0.5em 0.875em 0.5em 0.5em', borderRadius: '1.125em', background: 'var(--color-bg-3)', minWidth: 0, maxWidth: '100%' }}>
+                  <span aria-hidden style={{ flexShrink: 0, width: '1.75em', height: '1.75em', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: tone.soft, color: tone.ink, fontSize: '0.6875em', fontWeight: 700 }}>
+                    <span style={{ fontSize: '1em' }}>{initials(p.name)}</span>
+                  </span>
+                  <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                    <span style={{ fontSize: '0.8125em', fontWeight: 600, lineHeight: 1.35, color: 'var(--color-text)' }}>{p.name}</span>
+                    {p.role && <span style={{ fontSize: '0.75em', lineHeight: 1.35, color: 'var(--color-text-3)' }}>{p.role}</span>}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
+          <Blocks blocks={b.body} rt={(x, kk, st) => rt(x, kk, { ...SMALL, color: 'var(--color-text-2)', ...st })} k={k} />
+          {b.solution && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
+              <button
+                type="button" data-hover="layer" aria-expanded={open} onClick={() => setOpen(v => !v)}
+                className="flex items-center flex-shrink-0 cursor-pointer"
+                style={{ alignSelf: 'flex-start', gap: '0.25em', height: '2em', padding: '0 0.75em', borderRadius: 999, border: '1px solid var(--color-border-soft)', background: 'var(--color-bg-card)', fontFamily: 'inherit', fontSize: '0.8125em', fontWeight: 600, color: 'var(--color-text)' }}
+              >
+                <OpticalText as="iskra-button-label">{open ? t('Скрыть решение') : t('Показать решение')}</OpticalText>
+                <ChevronDown size="1.15em" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease', color: 'var(--color-text-3)' }} />
+              </button>
+              {open && <Blocks blocks={b.solution} rt={(x, kk, st) => rt(x, kk, { ...SMALL, ...st })} k={`${k}-sol`} />}
+            </div>
+          )}
         </div>
       )
     }
