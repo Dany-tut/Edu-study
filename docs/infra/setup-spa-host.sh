@@ -132,20 +132,8 @@ server {
     # короткие ссылки тестов: /t/<id> -> /t/<id>.html
     location /t/ { try_files $uri $uri.html /index.html; }
 
-    # карточка ссылки на курс: /c/<токен> и /og/c/<токен>.png проксируются на
-    # Vercel-функцию api/course-card (docs/infra/course-link-card-nginx.md)
-    location ~ ^/(c|og/c)/[A-Za-z0-9]{10,40}(\.png)?$ {
-        proxy_pass https://edu-study-app.vercel.app;
-        proxy_ssl_server_name on;
-        proxy_set_header Host edu-study-app.vercel.app;
-        proxy_set_header X-Iskra-Host $host;
-        proxy_set_header Accept-Encoding "";
-        proxy_connect_timeout 5s;
-        proxy_read_timeout 15s;
-        proxy_intercept_errors on;
-        error_page 500 502 503 504 = /index.html;
-        add_header X-Content-Type-Options "nosniff" always;
-    }
+    # карточка ссылки на курс (/c/<токен>, /og/c/<токен>.png) — служба iskra-course-card,
+    # включается setup-course-card.sh (include в этот блок перед SPA-fallback)
 
     # security-заголовки (зеркало vercel.json; при расхождении источник — vercel.json)
     add_header X-Content-Type-Options "nosniff" always;

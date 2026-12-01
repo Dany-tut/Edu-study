@@ -12,14 +12,6 @@
       "destination": "/t/:id.html"
     },
     {
-      "source": "/c/:token",
-      "destination": "/api/course-card?token=:token"
-    },
-    {
-      "source": "/og/c/:token.png",
-      "destination": "/api/course-card?token=:token&img=1"
-    },
-    {
       "source": "/((?!\\.well-known/)(?!.*\\.[^/]+$).*)",
       "destination": "/index.html"
     },

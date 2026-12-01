@@ -1,25 +1,21 @@
-// Карточка ссылки на курс для мессенджеров: /c/<token>.
+// Карточка ссылки на курс для мессенджеров: логика (без HTTP).
 //
 // Часть адреса после «#» до сервера не доходит, поэтому /#/c/<token> у всех
-// ссылок даёт одно превью. Короткая ссылка без «#» попадает сюда (rewrite в
-// vercel.json): отдаём страницу с og-тегами (название курса, автор, число
-// уроков, картинка 1200×630) и сразу уводим человека на /#/c/<token>.
-//   GET /c/<token>            → HTML (api/course-card?token=…)
-//   GET /og/c/<token>.png     → картинка (api/course-card?token=…&img=1)
+// ссылок даёт одно превью. Короткая ссылка /c/<token> попадает на службу
+// iskra-course-card (server.mjs, VPS), та отдаёт страницу с og-тегами и
+// картинкой 1200×630, а человека сразу уводит на /#/c/<token>.
 // Данные — публичная RPC course_link_info (anon, ничего лишнего не раскрывает).
-// Закрытая, истёкшая или неизвестная ссылка — нейтральная карточка «запись
-// закрыта». РФ-зеркало iskra-study.ru проксирует /c/ и /og/c/ сюда
-// (docs/infra/course-link-card-nginx.md), заголовок X-Iskra-Host несёт домен.
+// Закрытая, истёкшая или неизвестная ссылка — нейтральная карточка «Запись
+// закрыта». Установка: docs/infra/setup-course-card.sh.
 
-import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Resvg } from '@resvg/resvg-js'
 
 const HOSTS = new Set(['iskra-study.ru', 'www.iskra-study.ru', 'edu-study-app.vercel.app'])
-const DEFAULT_HOST = 'edu-study-app.vercel.app'
-const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://igsdwvwiqnozgwczzycx.supabase.co'
-const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || ''
-const TOKEN = /^[A-Za-z0-9]{10,40}$/
+const DEFAULT_HOST = 'iskra-study.ru'
+const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://igsdwvwiqnozgwczzycx.supabase.co').replace(/\/+$/, '')
+const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || ''
+export const TOKEN = /^[A-Za-z0-9]{10,40}$/
 
 const TONES = {
   green: ['#2FA862', '#1C6B4A'], blue: ['#5A9BF0', '#1F4FB8'], coral: ['#F58A6E', '#C2405A'],
@@ -31,10 +27,8 @@ const TONE_BY_CATEGORY = {
   languages: 'coral', exams: 'violet', science: 'teal', self: 'violet', other: 'graphite',
 }
 
-// new URL(…, import.meta.url) Vercel трассирует и кладёт шрифт в функцию
-// (блок functions.includeFiles в vercel.json формата services не принимается).
-const FONT_URL = new URL('./_assets/Inter-Bold.otf', import.meta.url)
-function fontFile() { return fileURLToPath(FONT_URL) }
+// Шрифт лежит рядом со службой (Inter Bold, OFL — Inter-LICENSE.txt).
+const FONT_FILE = fileURLToPath(new URL('./Inter-Bold.otf', import.meta.url))
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
@@ -63,7 +57,7 @@ export function wrapTitle(title, size, maxWidth, maxLines) {
   return lines
 }
 
-async function loadInfo(token) {
+export async function loadInfo(token) {
   if (!TOKEN.test(token) || !SUPABASE_KEY) return { state: 'not_found' }
   try {
     const ctrl = new AbortController()
@@ -80,7 +74,7 @@ async function loadInfo(token) {
   } catch { return { state: 'not_found' } }
 }
 
-function cardText(info) {
+export function cardText(info) {
   if (info.state !== 'open' || !info.title) {
     return {
       open: false,
@@ -122,16 +116,17 @@ export function cardSvg(info) {
 </svg>`
 }
 
-function png(info) {
+export function png(info) {
   const resvg = new Resvg(cardSvg(info), {
     fitTo: { mode: 'width', value: 1200 },
-    font: { fontFiles: [fontFile()], loadSystemFonts: false, defaultFontFamily: 'Inter' },
+    font: { fontFiles: [FONT_FILE], loadSystemFonts: false, defaultFontFamily: 'Inter' },
   })
   return resvg.render().asPng()
 }
 
-function originOf(req) {
-  const h = String(req.headers['x-iskra-host'] || req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(',')[0].trim()
+/** Домен для og:image: из заголовка nginx X-Iskra-Host, только из списка своих. */
+export function originOf(headers) {
+  const h = String(headers['x-iskra-host'] || headers.host || '').toLowerCase().split(',')[0].trim()
   return `https://${HOSTS.has(h) ? h : DEFAULT_HOST}`
 }
 
@@ -166,31 +161,4 @@ export function cardHtml(info, token, origin) {
 <meta http-equiv="refresh" content="0;url=${esc(target)}">
 <script>location.replace(${JSON.stringify(target)})</script>
 </head><body style="font-family:-apple-system,Arial,sans-serif;padding:24px"><a href="${esc(target)}">${esc(t.open ? 'Открыть курс' : 'Искра')}</a></body></html>`
-}
-
-export default async function handler(req, res) {
-  const url = new URL(req.url, 'http://localhost')
-  const token = String(url.searchParams.get('token') || '').replace(/\.png$/i, '')
-  const info = await loadInfo(token)
-  const open = info.state === 'open' && !!info.title
-  // Живая ссылка кэшируется на 5 минут, закрытая — на минуту (быстро откроется заново).
-  const cache = open ? 'public, s-maxage=300, stale-while-revalidate=3600' : 'public, s-maxage=60, stale-while-revalidate=300'
-  if (url.searchParams.get('img')) {
-    try {
-      const body = png(info)
-      res.statusCode = 200
-      res.setHeader('Content-Type', 'image/png')
-      res.setHeader('Cache-Control', cache)
-      res.end(Buffer.from(body))
-    } catch {
-      res.statusCode = 500
-      res.setHeader('Cache-Control', 'no-store')
-      res.end('card render failed')
-    }
-    return
-  }
-  res.statusCode = 200
-  res.setHeader('Content-Type', 'text/html; charset=utf-8')
-  res.setHeader('Cache-Control', cache)
-  res.end(cardHtml(info, TOKEN.test(token) ? token : '', originOf(req)))
 }

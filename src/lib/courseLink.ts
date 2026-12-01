@@ -63,12 +63,16 @@ export function parseCourseLinkHash(hash: string): string | null {
   return COURSE_LINK_ROUTE.exec(hash)?.[1] ?? null
 }
 
-/** Ссылка, которую учитель раздаёт ученикам: короткая /c/<токен> без «#».
- *  Часть после «#» до сервера не доходит, и мессенджеры не могли бы показать
- *  карточку с названием курса. Сервер (api/course-card) отдаёт превью и
- *  уводит на #/c/<токен>; старые ссылки /#/c/… тоже работают. */
+/** Ссылка, которую учитель раздаёт ученикам: короткая https://iskra-study.ru/c/<токен>
+ *  без «#». Часть после «#» до сервера не доходит, и мессенджеры не могли бы
+ *  показать карточку с названием курса; /c/<токен> отдаёт служба iskra-course-card
+ *  на iskra-study.ru (docs/infra/setup-course-card.sh), а без неё страницу
+ *  уводит на #/c/<токен> main.tsx. Домен шаринга один — основной для РФ, даже
+ *  если учитель открыл Искру на edu-study-app.vercel.app. Старые /#/c/… работают. */
+export const COURSE_LINK_ORIGIN = 'https://iskra-study.ru'
 export function courseLinkUrl(token: string): string {
-  return `${window.location.origin}/c/${token}`
+  const local = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
+  return `${local ? window.location.origin : COURSE_LINK_ORIGIN}/c/${token}`
 }
 
 /** Короткая подпись ссылки без протокола — для поля в карточке. */
