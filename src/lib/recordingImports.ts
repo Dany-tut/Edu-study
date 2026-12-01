@@ -52,6 +52,38 @@ async function callService<T>(path: string, body: unknown): Promise<T> {
 export const scanFolder = (moduleId: string, url: string) => callService<ScanResult>('/scan', { module_id: moduleId, url })
 export const kickSource = (sourceId: string) => callService<{ added: number }>('/kick', { source_id: sourceId })
 
+/** Что лежит по ссылке на файл Google Диска: название, тип, длина ролика. */
+export interface DriveFileMeta { name: string; mime: string; size: number; duration: number | null; video: boolean }
+const driveMetaCache = new Map<string, Promise<DriveFileMeta>>()
+export function fetchDriveFileMeta(url: string): Promise<DriveFileMeta> {
+  const key = url.trim()
+  let p = driveMetaCache.get(key)
+  if (!p) {
+    p = callService<DriveFileMeta>('/file-meta', { url: key })
+    p.catch(() => driveMetaCache.delete(key))
+    driveMetaCache.set(key, p)
+  }
+  return p
+}
+
+/** Метаданные файла Диска для показа под ссылкой; null — не файл Диска или ещё грузим. */
+export function useDriveFileMeta(url: string | undefined, enabled: boolean): { meta: DriveFileMeta | null; error: string } {
+  const [state, setState] = useState<{ key: string; meta: DriveFileMeta | null; error: string }>({ key: '', meta: null, error: '' })
+  const key = enabled ? (url ?? '').trim() : ''
+  useEffect(() => {
+    if (!key) return
+    let alive = true
+    const timer = setTimeout(() => {
+      fetchDriveFileMeta(key).then(
+        meta => { if (alive) setState({ key, meta, error: '' }) },
+        e => { if (alive) setState({ key, meta: null, error: (e as Error).message }) },
+      )
+    }, 350)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [key])
+  return state.key === key && key ? { meta: state.meta, error: state.error } : { meta: null, error: '' }
+}
+
 export async function saveSourceAndConfirm(moduleId: string, scan: ScanResult, autoSync: boolean,
   rows: Array<{ file: ScannedFile; lessonId: string | null; replace: boolean }>) {
   const { data: sourceId, error } = await supabase.rpc('recording_source_upsert', {

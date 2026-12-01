@@ -432,6 +432,20 @@ const server = http.createServer(async (req, res) => {
     const { token } = await userFrom(req)
     const body = await readBody(req)
 
+    // Что за файл по ссылке Диска: название и тип — учитель видит «РТ_….pdf»
+    // вместо голого id и не ставит PDF в поле записи (Дани 01.12).
+    if (path === '/file-meta') {
+      let u
+      try { u = new URL(String(body.url || '').trim()) } catch { return send(res, 400, { error: 'Нет ссылки' }, origin) }
+      if (u.hostname !== 'drive.google.com' && u.hostname !== 'docs.google.com') return send(res, 400, { error: 'Не ссылка Google Диска' }, origin)
+      const id = u.pathname.match(/\/(?:file\/)?d\/([\w-]{10,})/)?.[1] || u.searchParams.get('id')
+      if (!id || !/^[\w-]{10,}$/.test(id)) return send(res, 400, { error: 'Не ссылка на файл' }, origin)
+      const m = await driveMeta(id).catch(e => { throw Object.assign(e, { status: 422 }) })
+      const ms = Number(m.videoMediaMetadata?.durationMillis)
+      return send(res, 200, { name: m.name || '', mime: m.mimeType || '', size: Number(m.size) || 0,
+        duration: Number.isFinite(ms) && ms > 0 ? Math.round(ms / 1000) : null, video: /^video\//.test(m.mimeType || '') }, origin)
+    }
+
     if (path === '/scan') {
       if (!UUID.test(String(body.module_id))) return send(res, 400, { error: 'Нет модуля' }, origin)
       const folder = parseFolder(body.url)

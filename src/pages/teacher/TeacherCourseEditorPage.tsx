@@ -1976,6 +1976,13 @@ export function CenterRecording({
   // Ссылка на файл Google Диска сама переезжает в R2 (служба iskra-media-sync).
   const driveFile = isDriveFileLink(lesson.videoUrl)
   const driveCopy = useLessonDriveCopy(lesson.persistedShortId, driveFile && !preview)
+  // Служба уже поставила ссылку R2 в базу, а открытый редактор держит старую
+  // ссылку Диска и показывает плеер Google (Дани 01.12). Подхватываем R2 сразу.
+  const appliedUrl = driveCopy?.status === 'applied' ? driveCopy.media_url : null
+  useEffect(() => {
+    if (appliedUrl && driveFile && lesson.videoUrl !== appliedUrl) onUpdate({ ...lesson, videoUrl: appliedUrl })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appliedUrl, driveFile])
   const source = useMemo(() => localFile && localUrl ? { kind: 'file' as const, url: localUrl } : linkSource,
     [localFile, localUrl, linkSource])
   const localInput = useRef<HTMLInputElement>(null)
