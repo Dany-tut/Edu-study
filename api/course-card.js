@@ -13,7 +13,6 @@
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
 
 const HOSTS = new Set(['iskra-study.ru', 'www.iskra-study.ru', 'edu-study-app.vercel.app'])
@@ -32,11 +31,10 @@ const TONE_BY_CATEGORY = {
   languages: 'coral', exams: 'violet', science: 'teal', self: 'violet', other: 'graphite',
 }
 
-let fontCache
-function fontFile() {
-  if (!fontCache) fontCache = join(dirname(fileURLToPath(import.meta.url)), '_assets', 'Inter-Bold.otf')
-  return fontCache
-}
+// new URL(…, import.meta.url) Vercel трассирует и кладёт шрифт в функцию
+// (блок functions.includeFiles в vercel.json формата services не принимается).
+const FONT_URL = new URL('./_assets/Inter-Bold.otf', import.meta.url)
+function fontFile() { return fileURLToPath(FONT_URL) }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 

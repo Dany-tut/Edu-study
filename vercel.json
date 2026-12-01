@@ -110,11 +110,5 @@
         }
       ]
     }
-  ],
-  "functions": {
-    "api/course-card.js": {
-      "includeFiles": "api/_assets/**",
-      "maxDuration": 10
-    }
-  }
+  ]
 }
