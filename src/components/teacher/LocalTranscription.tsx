@@ -925,7 +925,9 @@ function Review({ owner, lessonKey, source, file, localFile, parts, subject, les
   }, [statusKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => statusRef.current?.(null), [])
   const metric = progress?.unit === 'seconds' ? transcriptTime : progress?.unit === 'bytes' ? megabytes : (n: number) => String(n)
-  return <section className="transcription-inline" aria-busy={!!pending && !error && !cancelled}>
+  // Расшифровка идёт минутами и показывает свой прогресс — сторож «зависшей
+  // загрузки» (incidentTelemetry) её не считает.
+  return <section className="transcription-inline" aria-busy={!!pending && !error && !cancelled} data-diagnostic-loading="false">
     <header className="transcription-inline-head"><span className="transcription-mark"><AudioLines size={21}/></span>
       <div><strong>Расшифровка урока</strong><small>Обработка на вашем компьютере</small></div>
       <button data-hover="layer" type="button" aria-label="К записи урока" disabled={busy} style={btn('S','secondary')} onClick={onClose}><X size={16}/></button>

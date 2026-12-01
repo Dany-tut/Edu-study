@@ -114,9 +114,23 @@ export function flushAnswers(get: (id: number) => FipiState | undefined): Promis
     const rows = ids.flatMap(id => { const s = get(id); if (!s) return []; sent.set(id, s); return [{ task_id: id, state: s }] })
     const dropped = ids.filter(id => !sent.has(id))
     for (let i = 0; i < rows.length; i += 200) {
-      const chunk = rows.slice(i, i + 200)
-      const { data, error } = await supabase.from('trainer_answers')
+      let chunk = rows.slice(i, i + 200)
+      let { data, error } = await supabase.from('trainer_answers')
         .upsert(chunk, { onConflict: 'user_id,task_id' }).select('task_id')
+      // 23503: в пачке ответ на задание, которого уже нет в банке (перезаливка
+      // ФИПИ). Раньше вся пачка падала навсегда и ответы ученика не доходили.
+      // Ответы на удалённые задания снимаем с очереди, остальное шлём заново.
+      if (error?.code === '23503') {
+        const { data: alive, error: readError } = await supabase.from('task_bank').select('id').in('id', chunk.map(r => r.task_id))
+        if (readError) break
+        const exists = new Set((alive ?? []).map(r => Number(r.id)))
+        const gone = chunk.filter(r => !exists.has(r.task_id)).map(r => r.task_id)
+        if (gone.length) { const o = readOutbox(); gone.forEach(id => o.delete(id)); writeOutbox(o) }
+        chunk = chunk.filter(r => exists.has(r.task_id))
+        if (!chunk.length) continue
+        ;({ data, error } = await supabase.from('trainer_answers')
+          .upsert(chunk, { onConflict: 'user_id,task_id' }).select('task_id'))
+      }
       if (error) break
       // Снимаем из очереди только подтверждённое базой (SAVE-01) и не
       // изменившееся, пока запрос летел.

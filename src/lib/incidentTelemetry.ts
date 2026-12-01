@@ -89,7 +89,9 @@ export function installRuntimeDiagnostics(report: (event: string, meta: Record<s
     // A progressbar with aria-valuenow is a determinate meter (course progress,
     // lesson watched 40%) that stays on screen by design — not a loader. Counting
     // it reported a «stalled loader» every minute on the constructor.
-    const loaders = [...document.querySelectorAll('[aria-busy="true"], [role="progressbar"]:not([aria-valuenow]), [data-diagnostic-loading="true"]')]
+    // data-diagnostic-loading="false": долгая работа со своим прогрессом
+    // (расшифровка урока идёт минутами) — это не зависшая загрузка.
+    const loaders = [...document.querySelectorAll('[aria-busy="true"]:not([data-diagnostic-loading="false"]), [role="progressbar"]:not([aria-valuenow]), [data-diagnostic-loading="true"]')]
       .filter(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0)
     loadingSince = loaders.length ? loadingSince || now : 0
     if (loadingSince && now - loadingSince >= 15000 && now - lastLoadingReport > 60000) {
@@ -111,11 +113,24 @@ export function installRuntimeDiagnostics(report: (event: string, meta: Record<s
       report('ui_blank', { duration_ms: Math.round(now - blankSince) }); lastBlankReport = now
     }
   }, 1000)
+  // Старая вкладка после выката теряет сразу все свои чанки: раньше это давало
+  // 30–70 событий за одну миллисекунду (30.11.2026). Пачку отказов за полсекунды
+  // пишем одним событием: первый файл, сколько всего и первые имена.
+  let missing: string[] = []
+  let missingTimer: ReturnType<typeof setTimeout> | undefined
   window.addEventListener('error', e => {
     if (e.target instanceof HTMLScriptElement || e.target instanceof HTMLLinkElement) {
       // Preserve only the asset filename; URL tokens and user paths stay private.
       const asset = e.target instanceof HTMLScriptElement ? e.target.src : e.target.href
-      try { report('resource_error', { asset: new URL(asset).pathname.split('/').pop() }) } catch { /* invalid URL */ }
+      let name: string | undefined
+      try { name = new URL(asset).pathname.split('/').pop() } catch { /* invalid URL */ }
+      if (!name) return
+      missing.push(name)
+      if (missingTimer) return
+      missingTimer = setTimeout(() => {
+        const batch = missing; missing = []; missingTimer = undefined
+        report('resource_error', { asset: batch[0], ...(batch.length > 1 ? { assets: batch.length, more: batch.slice(1, 6) } : {}) })
+      }, 500)
     }
   }, true)
 }

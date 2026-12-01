@@ -138,7 +138,10 @@ Deno.serve(async req => {
     if (!(await enabled())) return reply({ error:'disabled' },503)
     if (!providerKey()) return reply({ error:'configuration' },503)
     const { data: id, error } = await client.rpc('hw_ai_grade_request', { p_progress_id: body.progressId, p_retry: body.action === 'retry' })
-    if (error) return reply({ error: error.code === '42501' ? 'forbidden' : ['unsupported_subject','submission_not_pending','cooldown'].includes(error.message) ? error.message : 'unavailable' },error.code === '42501' ? 403 : 409)
+    // Штатные отказы (уже проверено, пауза перед повтором, предмет без ИИ) — ответ,
+    // а не сбой: клиент читает error из тела. 409 ниже — только неизвестная ошибка.
+    if (error && ['unsupported_subject','submission_not_pending','cooldown'].includes(error.message)) return reply({ ok:false, error:error.message },200)
+    if (error) return reply({ error: error.code === '42501' ? 'forbidden' : 'unavailable' },error.code === '42501' ? 403 : 409)
     EdgeRuntime.waitUntil(run(id).catch(() => console.error('[hw-grade-run] task failed')))
     return reply({ ok:true, id },202)
   } catch { return reply({ error:'unavailable' },503) }
