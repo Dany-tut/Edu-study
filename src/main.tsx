@@ -174,6 +174,13 @@ startTextFades()
 installTableHeaderWheel()
 if (IS_IOS) startSoftEdges()
 
+// Короткая ссылка на курс /c/<token> (её отдаёт api/course-card с превью для
+// мессенджеров). Если до приложения дошёл index.html — без функции: dev, зеркало
+// без прокси — переводим на хэш-маршрут, где живёт страница записи.
+{
+  const short = /^\/c\/([A-Za-z0-9]{10,40})\/?$/.exec(window.location.pathname)
+  if (short) window.history.replaceState(null, '', `/#/c/${short[1]}${window.location.search}`)
+}
 // Install diagnostics before rendering; App's later call is idempotent.
 initAnalytics()
 void initNativeCrashReporting()

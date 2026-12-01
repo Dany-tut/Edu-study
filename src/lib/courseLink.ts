@@ -63,9 +63,12 @@ export function parseCourseLinkHash(hash: string): string | null {
   return COURSE_LINK_ROUTE.exec(hash)?.[1] ?? null
 }
 
-/** Ссылка, которую учитель раздаёт ученикам. */
+/** Ссылка, которую учитель раздаёт ученикам: короткая /c/<токен> без «#».
+ *  Часть после «#» до сервера не доходит, и мессенджеры не могли бы показать
+ *  карточку с названием курса. Сервер (api/course-card) отдаёт превью и
+ *  уводит на #/c/<токен>; старые ссылки /#/c/… тоже работают. */
 export function courseLinkUrl(token: string): string {
-  return `${window.location.origin}/#/c/${token}`
+  return `${window.location.origin}/c/${token}`
 }
 
 /** Короткая подпись ссылки без протокола — для поля в карточке. */
