@@ -45,7 +45,8 @@ import { bankSubjectOptionsFor, subjectIcon, getSubject, isLanguageSubject, SUBJ
 import { taskTypesFor, parseNumeric } from '../../data/taskTypes'
 import { languageTaxonomy, tagsLabel, type TaskLanguageTags } from '../../data/languageTaxonomy'
 import { diagShareUrl } from '../../lib/diagShareUrl'
-import { levelOptions, matchesLevel, levelOptionsForSubject, levelBuckets, sortLevels } from '../../lib/courseLevels'
+import { levelOptions, matchesLevel, levelBuckets, sortLevels } from '../../lib/courseLevels'
+import { addOwnLevel, levelSelectOpts } from '../../lib/ownLevels'
 import {
   loadDiagQuestions, fetchDiagQuestions, saveDiagQuestions,
   isDiagAnswerCorrect, diagAnswerLabel, diagCorrectLabel, diagListLabel,
@@ -745,7 +746,7 @@ function CourseEditor({
           {/* Набор ступеней — из общего справочника (lib/courseLevels), а не
               своим списком: иначе уровень, выбранный здесь, не предлагается в
               других формах и выпадает из фильтра. */}
-          <TeacherSelect value={level} onChange={setLevel} placeholder={t("Уровень")} options={levelOptionsForSubject(subject).map(o => ({ value: o, label: t(o) }))} />
+          <TeacherSelect value={level} onChange={setLevel} placeholder={t("Уровень")} options={levelSelectOpts(subject, t, level)} onAddOption={l => addOwnLevel(subject, l)} addLabel={t('Свой уровень')} addPlaceholder={t('Например, «Практикующий бухгалтер»')} />
         </div>
 
         {/* Description */}
@@ -2855,11 +2856,11 @@ export function CreatorView({
             </div>
             <div>
               {/* Предмет здесь вводится текстом: опознан как язык — предлагаем
-                  языковые ступени (CEFR + TOPIK/JLPT/HSK), иначе школьный
-                  набор. И то и другое даёт levelOptionsForSubject: у неязыкового
-                  (и вовсе непонятого) предмета он и есть школьный. */}
+                  языковые ступени (CEFR + TOPIK/JLPT/HSK), школьный предмет —
+                  ЕГЭ/ОГЭ…, свой предмет — нейтральную лестницу. Сверху — свои
+                  уровни учителя по этому предмету (lib/ownLevels). */}
               <TeacherSelect value={cLevel} onChange={setCLevel} placeholder={t("Уровень")}
-                options={levelOptionsForSubject(cSubject).map(o => ({ value: o, label: t(o) }))} />
+                options={levelSelectOpts(cSubject, t, cLevel)} onAddOption={l => addOwnLevel(cSubject, l)} addLabel={t('Свой уровень')} addPlaceholder={t('Например, «Практикующий бухгалтер»')} />
             </div>
             <div><Label>{t('Описание')}</Label>
               <textarea ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }} {...cDescField} onChange={e => { setCDesc(e.target.value); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }}
@@ -5570,7 +5571,7 @@ export const DiagnosticEditorFullPage = forwardRef<DiagEditorHandle, {
                 <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-muted)', marginBottom: 6 }}>{t('Уровень')}</div>
                 <TeacherSelect value={levelState} onChange={handleLevelChange} placeholder={t('Не указан')}
                   accent={accent} accentBg={accent + '1f'}
-                  options={[...new Set([...levelOptionsForSubject(subjectState), ...(levelState ? [levelState] : [])])].map(l => ({ value: l, label: t(l) }))} />
+                  options={levelSelectOpts(subjectState, t, levelState)} onAddOption={l => addOwnLevel(subjectState, l)} addLabel={t('Свой уровень')} addPlaceholder={t('Например, «Практикующий бухгалтер»')} />
               </div>
             )}
             {isCustomTest && (

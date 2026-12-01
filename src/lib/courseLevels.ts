@@ -155,11 +155,57 @@ export function usesLanguageLevels(subject: string | undefined | null): boolean 
 
 /**
  * Уровни для выбора при создании группы / карточки 1:1 / курса.
- * Неизвестный предмет (или пустой) → школьный набор, как было раньше.
+ * Предмет реестра → его набор; свой предмет учителя → нейтральная лестница;
+ * пустой предмет → школьный набор, как было раньше. `own` — свои уровни учителя.
  */
-export function levelOptionsForSubject(subject: string | undefined | null): string[] {
+export function levelOptionsForSubject(subject: string | undefined | null, own: string[] = []): string[] {
+  const base = baseLevelsForSubject(subject)
+  // Свои уровни учителя — после справочника, без повторов (регистр не важен:
+  // «главбух» и «Главбух» — один уровень).
+  const seen = new Set(base.map(l => l.toLowerCase()))
+  return [...base, ...own.filter(l => { const k = l.trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true })]
+}
+
+/**
+ * Нейтральная лестница для предмета, которого нет в реестре: «Бухгалтерия»,
+ * «Гитара», «Основы молитвы». Школьные ЕГЭ/ОГЭ/AP таким курсам ни о чём не
+ * говорят (Дани, 01.12.2026), а точные уровни учитель заводит сам или берёт из
+ * подсказки ИИ — см. profiles.course_levels и edge-функцию level-suggest.
+ */
+export const NEUTRAL_LEVELS = ['С нуля', 'Базовый', 'Продвинутый']
+
+/**
+ * Школьные предметы реестра — им ЕГЭ/ОГЭ/AP. Список явный, а не «всё, что не
+ * язык»: в реестре есть и взрослые предметы (accounting — «Бухгалтерия»), и
+ * новый такой предмет не должен молча получать школьный набор.
+ */
+const SCHOOL_SUBJECTS = new Set(['chemistry', 'biology', 'physics', 'math', 'history', 'russian', 'literature'])
+
+/** Ключ предмета в profiles.course_levels: id реестра, иначе своя строка как есть. */
+export function levelSubjectKey(subject: string | undefined | null): string {
+  return getSubject(subject)?.id ?? (subject ?? '').trim()
+}
+
+/** Свои уровни учителя по предмету из profiles.course_levels. */
+export function ownLevelsFor(map: Record<string, string[]> | null | undefined, subject: string | undefined | null): string[] {
+  const key = levelSubjectKey(subject)
+  return (key && map?.[key]) || []
+}
+
+/**
+ * Что предложить в выборе: справочник + свои уровни + уже стоящее значение
+ * (`keep`), чтобы уровень, поставленный раньше, не пропадал из списка.
+ */
+export function levelChoices(subject: string | undefined | null, own: string[] = [], keep?: string | null): string[] {
+  const opts = levelOptionsForSubject(subject, own)
+  return keep && !opts.includes(keep) ? [...opts, keep] : opts
+}
+
+/** Справочный набор без своих уровней учителя. */
+export function baseLevelsForSubject(subject: string | undefined | null): string[] {
   const def = getSubject(subject)
-  if (!def || !usesLanguageLevels(subject)) return SCHOOL_LEVELS
+  if (!def) return subject?.trim() ? NEUTRAL_LEVELS : SCHOOL_LEVELS
+  if (!usesLanguageLevels(subject)) return SCHOOL_SUBJECTS.has(def.id) ? SCHOOL_LEVELS : NEUTRAL_LEVELS
   const native = NATIVE_SCALE[def.id]
   return [
     // У языка со своей шкалой CEFR НЕ предлагается. Официальных A1–C2 у

@@ -10,6 +10,7 @@ import type { Group, Student } from '../../data/teacherMockData'
 import TeacherSelect from './TeacherSelect'
 import { useT, useTc } from '../../lib/i18n'
 import { levelOptionsForSubject } from '../../lib/courseLevels'
+import { addOwnLevel, levelOpts } from '../../lib/ownLevels'
 import { btn, GRAD } from '../../lib/pillStyles'
 import { Alert } from '../Alert'
 
@@ -473,7 +474,7 @@ export function AddExistingIndividualModal({
               options={subjectOptions}
               triggerStyle={selectTrigger}
             />
-            <TeacherSelect value={level} onChange={setLevel} placeholder={t('Уровень')} options={levelOptionsForSubject(subject)} triggerStyle={selectTrigger} />
+            <TeacherSelect value={level} onChange={setLevel} placeholder={t('Уровень')} options={levelOpts(subject, level)} onAddOption={l => addOwnLevel(subject, l)} addLabel={t('Свой уровень')} addPlaceholder={t('Например, «Практикующий бухгалтер»')} triggerStyle={selectTrigger} />
             <button data-hover="layer" onClick={create} disabled={!subject.trim() || busy}
               style={{ height: 48, marginTop: 4, width: '100%', padding: '0 22px', background: 'var(--grad-purple)', opacity: subject.trim() ? 1 : 0.45, color: '#fff', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 14, cursor: subject.trim() && !busy ? 'pointer' : 'not-allowed' }}>
               <OpticalText as="iskra-button-label">{busy ? t('Создаём…') : t('Создать карточку 1:1')}</OpticalText>

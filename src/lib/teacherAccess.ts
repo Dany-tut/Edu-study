@@ -58,6 +58,13 @@ type AccessState = {
   load: () => Promise<void>
   /** Учитель сам меняет свои предметы (профиль, разовое окно). false — не записалось. */
   saveSubjects: (subjects: string[]) => Promise<boolean>
+  /**
+   * Свои уровни курса по предметам (profiles.course_levels): ключ — id реестра
+   * или свой предмет строкой (levelSubjectKey). Предлагаются во всех формах.
+   */
+  courseLevels: Record<string, string[]>
+  /** Добавить/убрать свой уровень. false — не записалось (прежнее значение вернётся). */
+  saveCourseLevels: (subjectKey: string, levels: string[]) => Promise<boolean>
   canTab: (id: TeacherTabId) => boolean
   canPage: (page: TeacherPage) => boolean
   canWidget: (type: string) => boolean
@@ -70,6 +77,7 @@ export const useTeacherAccess = create<AccessState>((set, get) => ({
   hiddenTabs: [],
   hiddenWidgets: [],
   subjects: [],
+  courseLevels: {},
 
   load: async () => {
     // Роль админа — решение о ПРАВЕ, поэтому здесь нужен проверенный сервером
@@ -78,6 +86,10 @@ export const useTeacherAccess = create<AccessState>((set, get) => ({
     // Trust ONLY app_metadata (server-controlled). user_metadata is client-editable,
     // so keying admin off it lets a teacher unhide restricted tabs/widgets locally.
     const isAdmin = user?.app_metadata?.role === 'admin'
+    // Свои уровни нужны и админу: он тоже ведёт курсы. Отдельный запрос, а не
+    // ещё одна колонка в общем select: пока миграция 20261201150000 не накатана,
+    // неизвестная колонка уронила бы чтение вкладок и предметов целиком.
+    if (user) void loadCourseLevels(user.id, set)
     // Admins are never restricted; skip the profile read for them.
     if (!user || isAdmin) {
       set({ loaded: true, isAdmin: !!isAdmin, isTeacher: false, hiddenTabs: [], hiddenWidgets: [], subjects: [] })
@@ -109,6 +121,19 @@ export const useTeacherAccess = create<AccessState>((set, get) => ({
     return true
   },
 
+  saveCourseLevels: async (subjectKey, levels) => {
+    const user = await getAuthUser()
+    if (!user || !subjectKey) return false
+    const prev = get().courseLevels
+    const next = { ...prev }
+    if (levels.length) next[subjectKey] = levels
+    else delete next[subjectKey]
+    set({ courseLevels: next })
+    const { data, error } = await supabase.from('profiles').update({ course_levels: next }).eq('id', user.id).select('id')
+    if (error || !data?.length) { set({ courseLevels: prev }); return false }
+    return true
+  },
+
   canTab: id => get().isAdmin || !get().hiddenTabs.includes(id),
   canPage: page => {
     if (page === 'storage' || page === 'admin') return get().isAdmin
@@ -117,3 +142,15 @@ export const useTeacherAccess = create<AccessState>((set, get) => ({
   },
   canWidget: type => get().isAdmin || !get().hiddenWidgets.includes(type),
 }))
+
+async function loadCourseLevels(userId: string, set: (p: Partial<AccessState>) => void) {
+  const { data, error } = await supabase.from('profiles').select('course_levels').eq('id', userId).maybeSingle()
+  if (error || !data) return
+  const raw = (data as { course_levels?: unknown }).course_levels
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
+  const clean: Record<string, string[]> = {}
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (Array.isArray(v)) clean[k] = v.map(String).filter(Boolean)
+  }
+  set({ courseLevels: clean })
+}

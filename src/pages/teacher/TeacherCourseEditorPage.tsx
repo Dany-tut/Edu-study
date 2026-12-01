@@ -94,7 +94,7 @@ import type { Task as BankTask } from '../../data/taskBankData'
 import { courseSubjectOptionsFor, getSubject, isLanguageSubject, ICON_GAP } from '../../lib/subjects'
 import { useTeacherTz, isMsk, tzOffsetMs } from '../../lib/teacherTz'
 import { useTeacherAccess } from '../../lib/teacherAccess'
-import { levelOptionsForSubject } from '../../lib/courseLevels'
+import CourseLevelPicker from '../../components/teacher/CourseLevelPicker'
 import AudioStimulusEditor from '../../components/teacher/AudioStimulusEditor'
 import { useGroups, useAllStudents, groupStudentsByPerson, type PersonRow } from '../../lib/useGroups'
 import { ensureCardFillTask } from '../../lib/cardFillTask'
@@ -574,35 +574,16 @@ function LeftCourseMeta({
             accentBg="var(--color-green-soft)"
           />
         </div>
-        <div>
-          <Label>{t('Уровень')}</Label>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {/* Набор ступеней зависит от предмета: языкам — CEFR + родная шкала
-                (TOPIK/JLPT/HSK), школьным — ЕГЭ/ОГЭ/… Уже проставленный вручную
-                уровень («A2 → B1 (JLPT N5)» у сидов) дописываем чипом, иначе он
-                пропал бы из виду. */}
-            {[
-              ...levelOptionsForSubject(course.subject),
-              ...(course.level && !levelOptionsForSubject(course.subject).includes(course.level) ? [course.level] : []),
-            ].map(l => {
-              const active = course.level === l
-              return (
-                <button data-hover="layer"
-                  key={l}
-                  onClick={() => setCourse(c => ({ ...c, level: l }))}
-                  style={{
-                    padding: '8px 14px', borderRadius: 10, cursor: 'pointer',
-                    border: 'none',
-                    background: active ? 'var(--color-green-soft)' : 'var(--color-bg-3)',
-                    color: active ? 'var(--color-green-text)' : 'var(--color-text-3)',
-                    fontWeight: active ? 600 : 400, fontSize: 13,
-                    transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s',
-                  }}
-                ><OpticalText as="iskra-button-label">{t(l)}</OpticalText></button>
-              )
-            })}
-          </div>
-        </div>
+        {/* Уровень: справочник по предмету + свои уровни учителя + подсказка ИИ
+            (Figma стр. 43, вариант B). Уже проставленный вручную уровень
+            («A2 → B1 (JLPT N5)» у сидов) пикер дописывает чипом сам. */}
+        <CourseLevelPicker
+          subject={course.subject}
+          level={course.level}
+          title={course.title}
+          description={course.description ?? ''}
+          onChange={l => setCourse(c => ({ ...c, level: l }))}
+        />
       </div>
 
       {/* Без колонки в базе (миграция ещё не накатана) поля нет — см. loadNumberStart. */}

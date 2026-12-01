@@ -53,7 +53,7 @@ import {
   type CardGroup, type CardSet, type CardSubset, type SetCard,
 } from '../../lib/cardGroups'
 import { hasCardSeeds, loadCardSeeds } from '../../data/cardGroupSeeds'
-import { levelOptionsForSubject } from '../../lib/courseLevels'
+import { addOwnLevel, levelOpts } from '../../lib/ownLevels'
 import GrowTextarea from '../GrowTextarea'
 import Checkbox from '../Checkbox'
 import CardImportPanel, { type ImportedGroup, type ImportMeta } from '../CardImportPanel'
@@ -1082,8 +1082,7 @@ function AudienceField({ group, patch, studentOptions }: {
 
 /** Ступени под предмет + уже выбранная (её могли проставить до смены предмета). */
 function levelChoices(subject: string | null | undefined, current: string | null | undefined): string[] {
-  const base = levelOptionsForSubject(subject)
-  return current && !base.includes(current) ? [...base, current] : base
+  return levelOpts(subject, current)
 }
 
 /**
@@ -1121,6 +1120,8 @@ function ScopeFields({ group, patch, studentOptions, stacked = false }: {
             value={group.level ?? ''}
             options={levelChoices(group.subject, group.level).map(l => ({ value: l, label: l }))}
             onChange={v => patch({ level: v || null })}
+            onAddOption={l => addOwnLevel(group.subject, l)}
+            addLabel={t('Свой уровень')}
             placeholder={t('Без уровня')}
           />
         </Field>

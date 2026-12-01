@@ -26,7 +26,7 @@ export type NotifType =
   | 'lesson_cancelled'
   // вышла новая версия модуля расшифровки (lib/transcriptionModuleUpdate.ts)
   | 'module_update'
-  // учитель напомнил продолжить курс в записи (20261201190000_teacher_nudge_learners.sql)
+  // учитель напомнил продолжить курс в записи (20261201123859_teacher_nudge_learners.sql)
   | 'course_nudge'
 
 export type NotifLink = { page?: string; tab?: string; lessonRef?: string; subject?: string; studentId?: string; assignmentId?: string; homeworkId?: string; scheduleId?: string; payment?: boolean; claimId?: string; invoiceId?: string }

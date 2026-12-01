@@ -38,6 +38,7 @@ import { SUBJECT_ICON_MAP, mySubjectNames, ICON_GAP, resolveSubjectPalette, hasS
 import { useTeacherAccess } from '../../lib/teacherAccess'
 import { defaultStudentSubject, normalizeStudentSubject, normalizeStudentSubjects } from '../../lib/studentSubject'
 import { levelOptionsForSubject } from '../../lib/courseLevels'
+import { addOwnLevel, levelSelectOpts } from '../../lib/ownLevels'
 import NewStudentConfig from '../../components/teacher/NewStudentConfig'
 import { useScrollEdges } from '../../components/teacher/journalStand/useScrollEdges'
 import '../../components/teacher/journalStand/journalStand.css'
@@ -178,7 +179,8 @@ function AddGroupModal({ onClose, onSave }: {
             value={level}
             onChange={setLevel}
             placeholder={t('Уровень')}
-            options={levelOptionsForSubject(subject).map(o => ({ value: o, label: t(o) }))}
+            options={levelSelectOpts(subject, t, level)}
+            onAddOption={l => addOwnLevel(subject, l)} addLabel={t('Свой уровень')} addPlaceholder={t('Например, «Практикующий бухгалтер»')}
             triggerStyle={selectTriggerStyle}
           />
 
@@ -517,7 +519,7 @@ export function AddStudentModal({ onClose, onSave, groups, initialGroupId }: {
             <TeacherSelect value={levels[subject] ?? ''} placeholder={`${subject} · ${t('Уровень')}`} onChange={level => {
               setLevels(previous => ({ ...previous, [subject]: level }))
               setDirectionGoals(previous => ({ ...previous, [subject]: 0 }))
-            }} options={levelOptionsForSubject(subject).map(level => ({ value: level, label: t(level) }))} triggerStyle={{ ...selectTriggerStyle, minHeight: studentFormFieldHeight }} />
+            }} options={levelSelectOpts(subject, t, levels[subject])} onAddOption={l => addOwnLevel(subject, l)} addLabel={t('Свой уровень')} addPlaceholder={t('Например, «Практикующий бухгалтер»')} triggerStyle={{ ...selectTriggerStyle, minHeight: studentFormFieldHeight }} />
             <FloatField label={`${subject} · ${t(studentGoalLabel(levels[subject] ?? ''))}`} type="number" min={0} value={directionGoals[subject] ? String(directionGoals[subject]) : ''}
               onChange={value => setDirectionGoals(previous => ({ ...previous, [subject]: Math.max(0, Number(value) || 0) }))} disabled={saving} />
           </div>)}
@@ -628,8 +630,7 @@ const INDIV_COLORS = [
  * Без этого TeacherSelect не находит значение и рисует пустое поле.
  */
 function levelSelectOptions(subject: string, current: string, t: (s: string) => string) {
-  const base = levelOptionsForSubject(subject)
-  return [...base, ...(current && !base.includes(current) ? [current] : [])].map(o => ({ value: o, label: t(o) }))
+  return levelSelectOpts(subject, t, current)
 }
 // Свой уровень: строка «Свой вариант» в списке. onChange вызывает сам селект.
 const noopAddLevel = () => {}
@@ -2088,7 +2089,7 @@ function TracksSection({
                 />
               </div>
               <div style={{ flex: 1 }}>
-                <TeacherSelect value={level} onChange={setLevel} placeholder={t('Уровень')} options={levelOptionsForSubject(subject).map(o => ({ value: o, label: t(o) }))} triggerStyle={selectTriggerStyle} />
+                <TeacherSelect value={level} onChange={setLevel} placeholder={t('Уровень')} options={levelSelectOpts(subject, t, level)} onAddOption={l => addOwnLevel(subject, l)} addLabel={t('Свой уровень')} addPlaceholder={t('Например, «Практикующий бухгалтер»')} triggerStyle={selectTriggerStyle} />
               </div>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
