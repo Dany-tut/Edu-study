@@ -10,13 +10,13 @@
 // абзац: Prose с типографикой и формулами или GlossedText с разбором слов.
 // Все размеры в em от кегля конспекта: растут с «Крупным текстом».
 // ─────────────────────────────────────────────────────────────────────────────
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import type { KBlock, CalloutTone, StoryKind } from '../../lib/konspekt'
 import { headingId } from '../../lib/konspekt'
 import { FormulaCard, useCopy } from '../Prose'
 import { CopyCheckIcon } from '../icons/CopyCheckIcon'
 import OpticalText from '../OpticalText'
-import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Flame, Lightbulb, Quote, ScrollText, Sparkles, XCircle } from '../icons/appIcons'
+import { AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, Clock, Flame, Lightbulb, Quote, ScrollText, Sparkles, XCircle } from '../icons/appIcons'
 import { useT } from '../../lib/i18n'
 
 /** Нарисовать текст абзаца (строками, с разбором слов, формулами). */
@@ -184,6 +184,58 @@ function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anc
         </div>
       )
     }
+    case 'savings': {
+      const fmt = (m: number) => `≈${String(m).replace('.', ',')} мин`
+      const max = Math.max(...b.rows.map(r => r.min), 1)
+      const isAi = (l: string) => /ИИ/.test(l)
+      const pair = b.rows.length === 2
+      const saved = pair ? Math.round((b.rows[0].min - b.rows[1].min) * 10) / 10 : 0
+      return (
+        <div className={`k-savings${pair ? ' is-pair' : ''}`} style={{ ...CARD, padding: '0.75em 0.875em 0.875em', display: 'flex', flexDirection: 'column', gap: '0.75em' }}>
+          <div style={{ display: 'flex', gap: '0.75em', alignItems: 'center' }}>
+            <Tile soft="var(--color-green-soft)" ink="var(--color-green-text)"><Clock size="1.125em" /></Tile>
+            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.125em' }}>
+              <span style={{ fontSize: '0.8125em', lineHeight: 1.35, color: 'var(--color-text-3)' }}>{b.over}</span>
+              {b.title && <span style={{ fontSize: '1em', fontWeight: 650, lineHeight: 1.4, color: 'var(--color-text)' }}>{b.title}</span>}
+            </div>
+          </div>
+          {pair ? (
+            // B — «было → стало»: два числа крупно и плашка экономии.
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5em 1em' }}>
+              {b.rows.map((r, i) => (
+                <Fragment key={i}>
+                  {i === 1 && <ArrowRight size="1.25em" style={{ color: 'var(--color-text-3)' }} aria-hidden />}
+                  <span style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span style={{ fontSize: '1.75em', fontWeight: 700, lineHeight: 1.15, color: i === 1 ? 'var(--color-green-text)' : 'var(--color-text-3)' }}>{fmt(r.min)}</span>
+                    <span style={{ fontSize: '0.8125em', lineHeight: 1.35, color: 'var(--color-text-3)' }}>{r.label}{r.note ? ` · ${r.note}` : ''}</span>
+                  </span>
+                </Fragment>
+              ))}
+              {saved > 0 && <span style={{ padding: '0.25em 0.75em', borderRadius: 999, background: 'var(--color-green-soft)', color: 'var(--color-green-text)', fontSize: '0.8125em', fontWeight: 650 }}>{t('экономия')} {fmt(saved)}</span>}
+            </div>
+          ) : (
+            // A — полосы: длина = время, у ИИ — акцент.
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625em' }}>
+              {b.rows.map((r, i) => (
+                <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '0.3125em' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.75em' }}>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: '0.875em', lineHeight: 1.4 }}>
+                      <span style={{ fontWeight: 650, color: 'var(--color-text)' }}>{r.label}</span>
+                      {r.note && <span style={{ color: 'var(--color-text-3)' }}> · {r.note}</span>}
+                    </span>
+                    <span style={{ flexShrink: 0, fontSize: '0.875em', fontWeight: 650, color: isAi(r.label) ? 'var(--color-green-text)' : 'var(--color-text)' }}>{fmt(r.min)}</span>
+                  </div>
+                  <div style={{ height: '0.5em', borderRadius: 999, background: 'var(--color-bg-3)', overflow: 'hidden' }}>
+                    <div style={{ width: `${Math.max(3, (100 * r.min) / max)}%`, height: '100%', borderRadius: 999, background: isAi(r.label) ? 'var(--color-accent)' : i === 0 ? 'var(--color-text-4)' : 'color-mix(in srgb, var(--color-accent) 55%, transparent)' }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <Blocks blocks={b.body} rt={(x, kk, st) => rt(x, kk, { ...SMALL, color: 'var(--color-text-2)', ...st })} k={k} />
+        </div>
+      )
+    }
     case 'prompt':
       return <PromptCard text={b.text} note={b.note} rt={rt} k={k} />
     case 'details':
@@ -192,7 +244,7 @@ function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anc
           <button
             type="button" data-hover="layer" aria-expanded={open} onClick={() => setOpen(v => !v)}
             className="flex items-center w-full text-left"
-            style={{ gap: '0.75em', padding: '0.75em 0.875em', border: 0, borderRadius: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 'inherit', cursor: 'pointer', color: 'var(--color-text)' }}
+            style={{ flexWrap: 'wrap', rowGap: '0.375em', gap: '0.75em', padding: '0.75em 0.875em', border: 0, borderRadius: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 'inherit', cursor: 'pointer', color: 'var(--color-text)' }}
           >
             <Tile soft="var(--color-accent-soft)" ink="var(--color-accent)"><Sparkles size="1.0625em" /></Tile>
             <span style={{ flex: 1, minWidth: 0, fontSize: '0.875em', fontWeight: 600, lineHeight: 1.35 }}><span style={{ whiteSpace: 'pre-line' }}>{b.title.replace(/\u2028/g, '\n')}</span></span>
@@ -203,6 +255,15 @@ function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anc
               <OpticalText as="iskra-button-label">{open ? t('Скрыть') : t('Открыть')}</OpticalText>
               <ChevronDown size="1.15em" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease', color: 'var(--color-text-3)' }} />
             </span>
+            {/* C — плашка экономии (Figma стр. 42): своей строкой под заголовком, по левому краю
+                текста — на телефоне рядом с кнопкой ей не хватает места. */}
+            {b.save && (
+              <span style={{ flexBasis: '100%', display: 'flex', paddingLeft: '2.75em' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375em', padding: '0.1875em 0.625em 0.1875em 0.5em', borderRadius: '0.75em', background: 'var(--color-green-soft)', color: 'var(--color-green-text)', fontSize: '0.75em', fontWeight: 650, lineHeight: 1.35 }}>
+                  <Clock size="1.1em" style={{ flexShrink: 0 }} aria-hidden />{b.save}
+                </span>
+              </span>
+            )}
           </button>
           {open && (
             <div style={{ padding: '0.75em 0.875em 0.875em', borderTop: '1px solid var(--color-border-soft)', display: 'flex', flexDirection: 'column', gap: '0.5em' }}>

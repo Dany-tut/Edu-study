@@ -18,8 +18,9 @@ const entry = files.length
     `\nexport const MODULES = [${files.map((_, i) => `...Object.values(m${i}).filter(v => v && typeof v === 'object' && Array.isArray(v.lessons))`).join(', ')}]` +
     `\nexport { BLUEPRINT } from ${JSON.stringify(resolve(dir, 'blueprint.ts'))}` +
     `\nexport { ACC_FILE_SIZES } from ${JSON.stringify(resolve(dir, 'accFiles.ts'))}` +
-    `\nexport { ACC_STORIES } from ${JSON.stringify(resolve(dir, 'stories.ts'))}`
-  : `export { ACC_STORIES } from ${JSON.stringify(resolve(dir, 'stories.ts'))}\nexport { ACC_FILE_SIZES } from ${JSON.stringify(resolve(dir, 'accFiles.ts'))}\nexport { MODULES } from ${JSON.stringify(resolve(dir, 'modules.ts'))}\nexport { BLUEPRINT } from ${JSON.stringify(resolve(dir, 'blueprint.ts'))}`
+    `\nexport { ACC_STORIES } from ${JSON.stringify(resolve(dir, 'stories.ts'))}` +
+    `\nexport { ACC_SAVINGS } from ${JSON.stringify(resolve(dir, 'aiSavings.ts'))}`
+  : `export { ACC_SAVINGS } from ${JSON.stringify(resolve(dir, 'aiSavings.ts'))}\nexport { ACC_STORIES } from ${JSON.stringify(resolve(dir, 'stories.ts'))}\nexport { ACC_FILE_SIZES } from ${JSON.stringify(resolve(dir, 'accFiles.ts'))}\nexport { MODULES } from ${JSON.stringify(resolve(dir, 'modules.ts'))}\nexport { BLUEPRINT } from ${JSON.stringify(resolve(dir, 'blueprint.ts'))}`
 
 mkdirSync('node_modules/.cache', { recursive: true })
 const out = resolve('node_modules/.cache/checkAccounting.bundle.mjs')
@@ -28,7 +29,7 @@ await build({
   bundle: true, platform: 'node', format: 'esm', outfile: out, logLevel: 'error',
   define: { 'import.meta.env': '{"VITE_SUPABASE_URL":"http://stub.local","VITE_SUPABASE_PUBLISHABLE_KEY":"stub"}' },
 })
-const { MODULES, BLUEPRINT, ACC_FILE_SIZES, ACC_STORIES } = await import(pathToFileURL(out).href + `?t=${Date.now()}`)
+const { MODULES, BLUEPRINT, ACC_FILE_SIZES, ACC_STORIES, ACC_SAVINGS } = await import(pathToFileURL(out).href + `?t=${Date.now()}`)
 
 const errors = []
 const warns = []
@@ -165,6 +166,29 @@ if (!files.length) {
     if (/\*\*/.test(st.title)) err(at, 'разметка ** в заголовке')
   }
   console.log(`Историй в уроках: ${ACC_STORIES.length}`)
+  // «Экономия с ИИ» (aiSavings.ts): урок есть, один блок на урок, строки по виду,
+  // строка с ИИ, основание расчёта; плашке нужен абзац «Быстрее с ИИ».
+  const lessonByKey = new Map(MODULES.flatMap(m => m.lessons).map(l => [l.key, l]))
+  const seenSave = new Set()
+  for (const sv of ACC_SAVINGS) {
+    const at = `aiSavings/${sv.key}`
+    const l = lessonByKey.get(sv.key)
+    if (!l) { err(at, 'нет такого урока'); continue }
+    if (seenSave.has(sv.key)) err(at, 'второй блок экономии в уроке')
+    seenSave.add(sv.key)
+    if (!sv.basis?.trim()) err(at, 'нет основания расчёта (basis)')
+    if (sv.view === 'chip') {
+      if (!l.content.paragraphs.some(p => /^\*\*Быстрее с ИИ/.test(p.text))) err(at, 'плашка, но в уроке нет «Быстрее с ИИ»')
+      continue
+    }
+    const n = sv.rows?.length ?? 0
+    if (sv.view === 'pair' && n !== 2) err(at, 'pair — ровно две строки')
+    if (sv.view === 'bars' && n < 3) err(at, 'bars — три строки и больше')
+    if (!sv.rows?.some(r => /ИИ/.test(r.label))) err(at, 'нет строки с ИИ')
+    if (sv.rows?.some(r => !(r.min > 0))) err(at, 'время должно быть больше нуля')
+    if (!sv.caution?.trim()) err(at, 'нет строки «что проверить за ИИ»')
+  }
+  console.log(`Блоков «Экономия с ИИ»: ${ACC_SAVINGS.length}`)
 }
 console.log(`Модулей: ${MODULES.length}, уроков: ${lessonsTotal}, вопросов: ${quizTotal}, схем: ${figTotal}`)
 console.log(`Темы ТЗ в проверенных модулях: ${got}/${need}${absent.length && !files.length ? `; модулей нет вовсе: ${absent.join(', ')}` : ''}`)

@@ -17,6 +17,7 @@
 // вопросов (`queries`) всех уроков, поэтому никогда не отстаёт от курса.
 // ─────────────────────────────────────────────────────────────────────────────
 import { withStories } from './stories'
+import { withSavings } from './aiSavings'
 import { p, qmatch, hard, type AuthoredLessonContent } from '../lessonAuthoring'
 import { MODULES } from './modules'
 import { accLessonFiles } from './accFiles'
@@ -133,7 +134,7 @@ export const ACC_LESSONS: Array<{ shortId: string; index: number; module: AccMod
     shortId: `${ACC_COURSE_ID}-${index}`,
     index,
     module: o.module,
-    lesson: withComment(relink(withStories(o.lesson ?? handbook(MODULES, numberOf))), index),
+    lesson: withComment(relink(withSavings(withStories(o.lesson ?? handbook(MODULES, numberOf)))), index),
   })).map(x => (x.lesson.key === 'm00-02' && intro ? { ...x, module: intro } : x))
 })()
 

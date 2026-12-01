@@ -29,10 +29,13 @@ export type KBlock =
   | { k: 'steps'; items: { text: string; extra: KBlock[] }[] }
   | { k: 'errors'; items: { bad: string; fix?: string }[] }
   | { k: 'callout'; tone: CalloutTone; title: string; body: KBlock[] }
-  | { k: 'details'; title: string; body: KBlock[] }
+  | { k: 'details'; title: string; body: KBlock[]; save?: string }
   | { k: 'prompt'; text: string; note: string }
   /** «Историческая справка», «Любопытный факт», «Для продвинутых» (Figma стр. 39, вариант A):
    *  открытая карточка — надпись, заголовок, «кто», текст; у «Для продвинутых» решение свёрнуто. */
+  /** «Экономия с ИИ» (Figma стр. 42): две строки времени — «было → стало» (B),
+   *  три и больше — полосы (A). Время — оценка на учебном файле урока. */
+  | { k: 'savings'; over: string; title: string; rows: { label: string; note: string; min: number }[]; body: KBlock[] }
   | { k: 'story'; kind: StoryKind; over: string; title: string; who: { name: string; role: string }[]; body: KBlock[]; solution?: KBlock[] }
 
 /** Inline LINE SEPARATOR belongs to a field, while blank LF lines delimit blocks. */
@@ -78,6 +81,22 @@ const SOLUTION_LINE = /^Решение[.:]\s*/
 /** Абзац-история. Формат автора (текст остаётся читаемым и без разбора):
  *  `**Историческая справка · 1494.** Заголовок` / `Кто: Имя — роль; Имя — роль` /
  *  текст строками, формулы как везде / `Решение: …` — свёрнутая часть «Для продвинутых». */
+// «⏱ Вручную — правка каждой строки — ≈40 мин»: метка, пояснение (необязательно), минуты.
+const SAVE_ROW = /^⏱\s*(.+?)\s+—\s+(?:(.+?)\s+—\s+)?≈?\s*(\d+(?:[.,]\d+)?)\s*мин\.?$/
+
+function parseSavings(label: string, rest: string): KBlock {
+  const lines = rest.split('\n')
+  const title = trimKonspektChunk(lines.shift() ?? '')
+  const rows: { label: string; note: string; min: number }[] = []
+  const other: string[] = []
+  for (const raw of lines) {
+    const m = SAVE_ROW.exec(trimKonspektChunk(raw))
+    if (m) rows.push({ label: m[1].trim(), note: (m[2] ?? '').trim(), min: Number(m[3].replace(',', '.')) })
+    else other.push(raw)
+  }
+  return { k: 'savings', over: norm(label), title, rows, body: parseBody(other.join('\n')) }
+}
+
 function parseStory(kind: StoryKind, label: string, rest: string): KBlock {
   const lines = rest.split('\n')
   const title = trimKonspektChunk(lines.shift() ?? '')
@@ -188,6 +207,7 @@ export function parseKonspekt(text: string): KBlock[] | null {
       const pr = splitPrompt(rest)
       return pr ? [{ k: 'prompt', text: pr[0].replace(/`/g, ''), note: pr[1] }] : null
     }
+    if (l === 'экономия с ии' || l.startsWith('экономия с ии ·')) return [parseSavings(label, rest)]
     const story = STORY.find(([p]) => l === p || l.startsWith(p + ' ·'))
     if (story) return [parseStory(story[1], label, rest)]
     if (HERO.has(l)) return [{ k: 'hero', eyebrow: norm(label), text: trimKonspektChunk(rest) }]
@@ -196,7 +216,12 @@ export function parseKonspekt(text: string): KBlock[] | null {
     if (ERRORS.has(l)) return [{ k: 'h2', text: norm(label) }, ...parseBody(rest, true)]
     if (TIP.has(l)) return [{ k: 'callout', tone: 'tip', title: norm(label), body: parseBody(rest) }]
     if (WARN_PREFIX.some(p => l.startsWith(p))) return [{ k: 'callout', tone: 'warn', title: norm(label), body: parseBody(rest) }]
-    if (DETAILS.has(l)) return [{ k: 'details', title: norm(label), body: parseBody(rest.replace(/^—\s*/, '')) }]
+    if (DETAILS.has(l)) {
+      // «Экономия: ≈4 мин вместо ≈40 вручную» первой строкой — плашка в шапке блока (Figma стр. 42, C).
+      const body = rest.replace(/^—\s*/, '')
+      const sv = /^Экономия:\s*(.+)$/m.exec(body)
+      return [{ k: 'details', title: norm(label), body: parseBody(sv ? body.replace(sv[0], '') : body), save: sv?.[1].trim() }]
+    }
     if (l === 'короче в новых версиях') return [{ k: 'callout', tone: 'tip', title: norm(label), body: parseBody(rest) }]
     if (isSection(label)) return [{ k: 'h2', text: norm(label) }, ...parseBody(rest)]
     // Абзац, где лид — «Шаг 1.»: весь абзац — шаги.
