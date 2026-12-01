@@ -24,6 +24,8 @@ import { t, useT } from '../../../lib/i18n'
 import { useTeacherAccess } from '../../../lib/teacherAccess'
 import TeacherDashboardPage from '../../../pages/teacher/TeacherDashboardPage'
 import TeacherGroupsPage from '../../../pages/teacher/TeacherGroupsPage'
+import { loadSelfPaced, type SelfPacedData } from '../../../lib/selfPaced'
+import { SelfPacedJournalSection } from '../selfPaced/SelfPacedJournal'
 import { printStudentCard, StudentDashboardReport } from '../../../pages/teacher/TeacherStudentDashboardPage'
 import { useTeacher } from '../../../store/teacherStore'
 import { useCourseJournal } from '../../../lib/useCourseJournal'
@@ -942,6 +944,16 @@ export default function JournalStand({ owner, user, production = false }: { owne
       : data?.courses.find((c) => index?.roster.get(c.id)?.size)?.id ?? ALL_COURSES
   const module = data?.modules.some((m) => m.id === selected.module && m.course_id === course) ? selected.module : ''
   const scope = { course, module }
+  // Ученики курсов в записи (по ссылке / из Витрины): в ростер журнала не
+  // входят, у них свой блок под матрицей — колонки по модулям, без дат.
+  const [selfPaced, setSelfPaced] = useState<SelfPacedData | null>(null)
+  useEffect(() => {
+    if (page !== 'gradebook') return
+    let alive = true
+    loadSelfPaced().then(d => { if (alive) setSelfPaced(d) }, () => { if (alive) setSelfPaced(null) })
+    return () => { alive = false }
+  }, [page])
+  const selfPacedCourses = selfPaced?.courses.filter(c => course === ALL_COURSES || c.id === course) ?? []
   const slots = useMemo(() => (index ? scopeSlots(index, { course, module }) : []), [index, course, module])
   const today = wallDateTimeInTz(useNow(60_000).toISOString(), 'Europe/Moscow').day
   // Уведомление «Журнал не заполнен» ведёт прямо к отметкам своего занятия.
@@ -1148,7 +1160,7 @@ export default function JournalStand({ owner, user, production = false }: { owne
                     const works = subject ? studentWorks(data, index!, entry.student, subjectSlots, today) : entry.works
                     return { ...entry, works, stats: workStats(works, today) }
                   })
-                  return (
+                  return (<>
                     <Matrix
                       personByRow={personByRow}
                       allSubjects={!subject}
@@ -1193,7 +1205,11 @@ export default function JournalStand({ owner, user, production = false }: { owne
                         groupId === null ? 'Все ученики' : data.groups.find((g) => g.id === groupId)?.name ?? 'Группы'
                       }
                     />
-                  )
+                    {groupId === null && selfPacedCourses.map(c => (
+                      <SelfPacedJournalSection key={c.id} course={c} query={selected.search}
+                        learners={selfPaced!.learners.filter(l => l.courseId === c.id)} />
+                    ))}
+                  </>)
                 }
               : undefined
           }

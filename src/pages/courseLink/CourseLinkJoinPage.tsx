@@ -73,6 +73,7 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
   const [mailOpen, setMailOpen] = useState(false)
   const [mode, setMode] = useState<'signup' | 'signin'>('signup')
   const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
@@ -94,8 +95,13 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
   const requested = viewer?.request_status === 'requested'
   const closed = !!info && info.state !== 'open' && !hasAccess && !requested
 
-  async function join(nameHint?: string) {
-    const r = await joinCourseByLink(token, nameHint)
+  // ФИО и телефон автор видит у пришедшего (решение Дани 01.12).
+  const phoneDigits = phone.replace(/\D/g, '').length
+  const personValid = name.trim().split(/\s+/).filter(Boolean).length >= 2 && phoneDigits >= 10 && phoneDigits <= 15
+  const person = () => ({ name: name.trim(), phone: phone.trim() })
+
+  async function join(withPerson = true) {
+    const r = await joinCourseByLink(token, withPerson ? person() : {})
     if (r.access === 'full') { await openCabinet(r.student); return }
     setInfo(await fetchCourseLinkInfo(token))
   }
@@ -106,7 +112,7 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
   }
 
   const social = (provider: CustomProvider) => run(provider, async () => {
-    setCourseLinkJoin(token)
+    setCourseLinkJoin(token, person())
     try { await startSocialLoginCustom(provider, 'student') } catch (e) { setCourseLinkJoin(null); throw e }
   })
 
@@ -122,10 +128,10 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
       const { error: e } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
       if (e) throw new Error(authErrorRu(e, 'Не удалось войти.'))
     }
-    await join(name)
+    await join()
   })
 
-  const mailValid = email.includes('@') && password.length >= 6 && (mode === 'signin' || name.trim().length > 0)
+  const mailValid = email.includes('@') && password.length >= 6
 
   const course = info && info.state !== 'not_found' && info.title ? (
     <div className="clj-course">
@@ -150,6 +156,18 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
     </div>
   ) : null
 
+  const ready = pd && personValid
+  const showForm = !!info && info.state !== 'not_found' && !viewer?.is_owner && !hasAccess && !requested && !closed
+  const personBlock = (
+    <div className="clj-person">
+      <FloatField label="Фамилия, имя и отчество" value={name} onChange={setName} autoComplete="name" maxLength={120} />
+      <FloatField label="Телефон" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={setPhone} maxLength={20}
+        placeholder="+7 900 123-45-67" error={phone && phoneDigits < 10 ? 'Проверьте номер' : undefined} />
+      <label className="cat-consent"><Switch checked={pd} onChange={setPd} label="Согласие на обработку персональных данных" />
+        <span>Даю <a href="/consent.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a></span></label>
+    </div>
+  )
+
   let action: React.ReactNode
   if (!info) {
     action = loadError ? <p className="cat-error" style={{ whiteSpace: 'pre-line' }}>{loadError}</p> : <p className="cat-muted">Загружаем…</p>
@@ -158,7 +176,7 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
   } else if (viewer?.is_owner) {
     action = <div className="cat-banner clj-banner">Это ваш курс. Ссылку раздаёте вы — ученики увидят эту страницу.</div>
   } else if (hasAccess) {
-    action = <button type="button" className="cat-btn cat-btn-pri clj-main" disabled={!!busy} onClick={() => void run('open', () => join())}>{busy ? 'Секунду…' : 'Перейти к курсу'}</button>
+    action = <button type="button" className="cat-btn cat-btn-pri clj-main" disabled={!!busy} onClick={() => void run('open', () => join(false))}>{busy ? 'Секунду…' : 'Перейти к курсу'}</button>
   } else if (requested) {
     action = <div className="cat-banner clj-banner">Заявка у автора. Курс откроется, как только он её примет — зайдите по этой же ссылке.</div>
   } else if (closed) {
@@ -167,16 +185,15 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
     action = (
       <div className="clj-auth">
         {layout === 'desktop' && <h2 className="cat-h2">{info.needs_approval ? 'Войдите — автор подтвердит запись' : 'Войдите — курс откроется сразу'}</h2>}
-        <label className="cat-consent"><Switch checked={pd} onChange={setPd} label="Согласие на обработку персональных данных" />
-          <span>Даю <a href="/consent.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a></span></label>
+        {layout === 'desktop' && personBlock}
         {user ? (
-          <button type="button" className="cat-btn cat-btn-pri clj-main" disabled={!pd || !!busy} onClick={() => void run('join', () => join())}>
+          <button type="button" className="cat-btn cat-btn-pri clj-main" disabled={!ready || !!busy} onClick={() => void run('join', () => join())}>
             {busy ? 'Секунду…' : info.needs_approval ? 'Отправить заявку' : 'Начать учиться'}
           </button>
         ) : (
           <>
             {socials.map(s => (
-              <button key={s.id} type="button" className={`cat-btn clj-main clj-${s.id}`} disabled={!pd || !!busy} onClick={() => void social(s.id)}>
+              <button key={s.id} type="button" className={`cat-btn clj-main clj-${s.id}`} disabled={!ready || !!busy} onClick={() => void social(s.id)}>
                 {s.id === 'yandex' ? <YandexMark size={20} /> : <VkMark size={20} />}
                 {busy === s.id ? 'Открываем…' : s.label}
               </button>
@@ -187,11 +204,10 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
                 : <button type="button" className="cat-btn cat-btn-sec clj-main" disabled={!!busy} onClick={() => setMailOpen(true)}>Почта и пароль</button>
             ) : (
               <div className="clj-mail">
-                {mode === 'signup' && <FloatField label="Как вас зовут" value={name} onChange={setName} autoComplete="name" />}
                 <FloatField label="Почта" type="email" inputMode="email" autoComplete="email" value={email} onChange={setEmail} />
                 <FloatField label="Пароль" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={setPassword}
                   hint={mode === 'signup' ? 'Не короче 6 символов' : undefined} />
-                <button type="button" className="cat-btn cat-btn-pri clj-main" disabled={!pd || !mailValid || !!busy} onClick={() => void submitMail()}>
+                <button type="button" className="cat-btn cat-btn-pri clj-main" disabled={!ready || !mailValid || !!busy} onClick={() => void submitMail()}>
                   {busy === 'mail' ? 'Секунду…' : mode === 'signup' ? 'Создать аккаунт и начать' : 'Войти и начать'}
                 </button>
                 <button type="button" className="cat-linkbtn" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setError('') }}>
@@ -201,6 +217,7 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
             )}
           </>
         )}
+        {!ready && <p className="cat-muted clj-note">{layout === 'desktop' ? 'Заполните ФИО, телефон и отметьте согласие — кнопки станут активны.' : 'Заполните ФИО, телефон и согласие выше — кнопки станут активны.'}</p>}
         {error && <p className="cat-error" style={{ whiteSpace: 'pre-line', margin: 0 }}>{error}</p>}
         <p className="cat-muted clj-note">Уже учитесь в Искре? Войдите тем же способом — курс добавится к вашим.</p>
       </div>
@@ -220,7 +237,7 @@ export default function CourseLinkJoinPage({ token }: { token: string }) {
         </div>
       ) : (
         <>
-          <div className="clj-mobile">{course ?? <div style={{ height: 24 }} />}</div>
+          <div className="clj-mobile">{course ?? <div style={{ height: 24 }} />}{showForm && personBlock}</div>
           <div className={`clj-bar clj-bar-${PLATFORM === 'iphone' ? 'glass' : 'solid'}`}>{action}</div>
         </>
       )}

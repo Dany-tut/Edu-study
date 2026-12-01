@@ -233,10 +233,42 @@ try {
   check((await one(as(T) + `select count(*)::int n from course_join_links`)).n === 0, 'links isolated')
   check((await one(as(L2) + `select count(*)::int n from course_join_requests`)).n === 0, 'requests isolated')
 
+  // 10. Этап 2: несколько именных ссылок, лимит по ссылке, «от кого», телефон.
+  await sql('reset role; alter table students add column if not exists phone text; select set_config(\'request.jwt.claim.sub\',\'\',false);' + readFileSync('supabase/migrations/20261201150000_course_join_links_named.sql', 'utf8'))
+  const L4 = '00000000-0000-0000-0000-0000000000a4', L5 = '00000000-0000-0000-0000-0000000000a5'
+  await sql(`insert into auth.users values ('${L4}','l4@example.ru'),('${L5}','l5@example.ru');`)
+  await expectError(as(T) + `select * from public.course_link_create('${H}', 'Чужая', 'full', null, null, false);`, /LINK_FORBIDDEN/, 'foreign create')
+  const nat = await one(as(A) + `select * from public.course_link_create('${H}', 'Для коллеги Натали', 'full', 1, null, false)`)
+  const vk = await one(as(A) + `select * from public.course_link_create('${H}', 'Пост в VK', 'by_date', null, null, false)`)
+  check(nat.label === 'Для коллеги Натали' && vk.token !== nat.token, 'two named links')
+  const j4 = (await one(as(L4) + `select public.course_link_join('${nat.token}', 'pd-1', 'Ольга Смирнова', '+7 (900) 123-45-67') v`)).v
+  check(j4.access === 'full', 'join via named link')
+  const s4 = await one(`reset role; select s.phone, s.name, e.join_link_id::text jl, ce.access_mode m from students s join course_entitlements e on e.student_id = s.id
+    join course_enrollments ce on ce.student_id = s.id::text and ce.course_id = e.course_id where s.id = '${j4.student.id}'`)
+  check(s4.phone === '+79001234567' && s4.name === 'Ольга Смирнова' && s4.jl === nat.id && s4.m === 'full', 'phone, name, link stored')
+  await expectError(as(L5) + `select public.course_link_join('${nat.token}', 'pd-1', 'Пётр', '89001112233');`, /LINK_FULL/, 'seat limit per link')
+  const j5 = (await one(as(L5) + `select public.course_link_join('${vk.token}', 'pd-1', 'Пётр', '89001112233') v`)).v
+  check(j5.access === 'full', 'other link still open')
+  check((await one(`reset role; select access_mode m from course_enrollments where student_id='${j5.student.id}'`)).m === 'by_date', 'link access mode applied')
+  const ov2 = (await one(as(A) + `select public.course_links_overview('${H}') v`)).v
+  check(ov2.links.length === 3 && ov2.links.find(x => x.id === nat.id).learners === 1 && ov2.links.find(x => x.id === nat.id).state === 'full', 'overview per link')
+  check(ov2.learners.find(x => x.student_id === j4.student.id).link_label === 'Для коллеги Натали', 'learner shows from whom')
+  await expectError(as(T) + `select public.course_links_overview('${H}');`, /LINK_FORBIDDEN/, 'foreign overview')
+  await sql(as(A) + `select * from public.course_link_update('${vk.id}', 'Пост в VK (декабрь)', false, 'full', 10, null, false);`)
+  check((await one(as(null) + `select public.course_link_info('${vk.token}') v`)).v.state === 'closed', 'update disables link')
+  await sql(as(A) + `select public.course_link_archive('${vk.id}');`)
+  check((await one(as(null) + `select public.course_link_info('${vk.token}') v`)).v.state === 'not_found', 'archived link gone')
+  check((await one(`reset role; select count(*)::int n from course_entitlements where join_link_id='${vk.id}' and revoked_at is null`)).n === 1, 'archive keeps learners')
+  // Старая подпись (выпущенный клиент) работает.
+  const L6 = '00000000-0000-0000-0000-0000000000a6'
+  await sql(`insert into auth.users values ('${L6}','l6@example.ru');`)
+  const j6 = (await one(as(L6) + `select public.course_link_join('${fresh.token}', 'pd-1', 'Старый клиент') v`)).v
+  check(j6.access === 'full', 'legacy 3-arg join')
+
   // 9. Площадка не задета: платный доступ по-прежнему 'full' при попытке поменять режим.
   check((await one(`reset role; select count(*)::int n from course_entitlements where source <> 'link'`)).n === 0, 'no other entitlements touched')
 
-  console.log('PASS: guest card, join → course, idempotent, seats, by_date kept, course save keeps, revoke sticks, approval, disable/expire/rotate, isolation')
+  console.log('PASS: named links, per-link seats, from-whom label, phone, legacy join; guest card, join → course, idempotent, seats, by_date kept, course save keeps, revoke sticks, approval, disable/expire/rotate, isolation')
 } catch (e) {
   console.error(e.stderr?.toString() || e)
   process.exitCode = 1

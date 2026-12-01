@@ -71,3 +71,8 @@
   content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 32px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--color-bg));
 }
+
+/* ФИО, телефон и согласие: на ПК — над кнопками входа, на телефоне — в
+   прокрутке под курсом (низ остаётся только с кнопками). */
+.clj-person { display: flex; flex-direction: column; gap: 10px; }
+.clj-mobile .clj-person { margin-top: 18px; }

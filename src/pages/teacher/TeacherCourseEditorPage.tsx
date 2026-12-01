@@ -102,7 +102,7 @@ import type { Group, Student } from '../../data/teacherMockData'
 import TeacherSaveButton, { teacherSaveStyle, SAVE_ACCENTS } from '../../components/teacher/TeacherSaveButton'
 import RecordingLinkForm, { RecordingInlineEdit } from '../../components/teacher/RecordingLinkForm'
 import TeacherSelect from '../../components/teacher/TeacherSelect'
-import { CourseLinkCard, CourseLinkLearners, useCourseLink } from '../../components/teacher/CourseLinkPanel'
+import { CourseLinkTab, courseLinkCount, useCourseLink } from '../../components/teacher/CourseLinkPanel'
 import { TaskTypeRow } from '../../components/teacher/TaskTypeRow'
 import { testlyRef } from '../../components/teacher/TestlyPicker'
 import ScrollFade from '../../components/ScrollFade'
@@ -956,7 +956,7 @@ function CenterCourseAccess({
   const [assignTab, setAssignTab] = useState<'group' | 'student' | 'link'>('group')
   // Запись по ссылке: карточка над списком и вкладка «По ссылке · N».
   const courseLink = useCourseLink(course.dbCourseId)
-  const linkCount = (courseLink.data?.learners.length ?? 0) + (courseLink.data?.requests.length ?? 0)
+  const linkCount = courseLinkCount(courseLink)
   // Человек, у которого нет карточки по предмету курса и несколько карточек на
   // выбор: клик по имени не может решить за учителя — просим ткнуть в чипс.
   const [pickHintKey, setPickHintKey] = useState<string | null>(null)
@@ -1283,8 +1283,6 @@ function CenterCourseAccess({
     <OverlayScrollArea style={{ flex: 1 }} padding="32px var(--ce-content-gutter, 48px)">
       <div style={{ maxWidth: `var(--ce-content-max-width, ${PAGE_WIDTH.form}px)`, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
 
-        <CourseLinkCard handle={courseLink} published={course.status === 'published'} />
-
         {/* Who gets the course */}
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
@@ -1295,7 +1293,7 @@ function CenterCourseAccess({
 
           {/* Tabs */}
           <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-            {(['group', 'student', ...(courseLink.data?.link || linkCount ? ['link' as const] : [])] as const).map(tab => (
+            {(['group', 'student', 'link'] as const).map(tab => (
               <button data-hover="layer" key={tab} onClick={() => setAssignTab(tab)} style={{
                 padding: '6px 18px', borderRadius: 999, border: 'none', cursor: 'pointer',
                 fontSize: 12, fontWeight: 700,
@@ -1303,7 +1301,7 @@ function CenterCourseAccess({
                 color: assignTab === tab ? 'var(--color-green-text)' : 'var(--color-text-2)',
                 transition: 'background-color, color, border-color, box-shadow, opacity, transform 0.15s', fontFamily: 'inherit',
               }}>
-                <OpticalText as="iskra-button-label">{tab === 'group' ? t('Группе') : tab === 'student' ? t('Ученику') : `${t('По ссылке')} · ${linkCount}`}</OpticalText>
+                <OpticalText as="iskra-button-label">{tab === 'group' ? t('Группе') : tab === 'student' ? t('Ученику') : (linkCount ? `${t('По ссылке')} · ${linkCount}` : t('По ссылке'))}</OpticalText>
               </button>
             ))}
           </div>
@@ -1317,7 +1315,7 @@ function CenterCourseAccess({
             />
           )}
 
-          {assignTab === 'link' && <CourseLinkLearners handle={courseLink} />}
+          {assignTab === 'link' && <CourseLinkTab handle={courseLink} published={course.status === 'published'} />}
 
           {assignTab === 'student' && (
             <AssignPicker

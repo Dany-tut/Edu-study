@@ -45,6 +45,8 @@ import '../../components/pillTabs.css'
 import './teacherRoster.css'
 import '../../components/teacher/teacherTable.css'
 import CountBadge from '../../components/CountBadge'
+import SelfPacedPanel from '../../components/teacher/selfPaced/SelfPacedPanel'
+import { loadSelfPaced, type SelfPacedData } from '../../lib/selfPaced'
 import GroupStrip, { type TabConfig } from '../../components/teacher/GroupStrip'
 import {
   type Group, type GroupTrack, type Student,
@@ -1472,7 +1474,8 @@ function GroupCard({
 // ─── Sort helpers ─────────────────────────────────────────────────────────────
 type SortKey = 'attention' | 'name' | 'lastVisit' | 'hwScore' | 'testScore' | 'trialScore' | 'attendance' | 'lastPayment' | 'debt'
 type SortDir = 'asc' | 'desc'
-type RosterFilter = 'all' | 'debtors' | 'fading' | 'nohw'
+// 'recorded' — ученики курсов в записи (selfPaced): не строки ростера, а своя панель.
+type RosterFilter = 'all' | 'debtors' | 'fading' | 'nohw' | 'recorded'
 
 // Days since a "dd.mm.yyyy" date string; large fallback when unparseable/empty.
 function daysSinceVisit(v?: string): number {
@@ -1509,6 +1512,7 @@ const filterPredicate: Record<RosterFilter, (s: Student) => boolean> = {
   debtors: s => (s.debt ?? 0) > 0,
   fading: s => (Boolean(s.lastVisit && s.lastVisit !== '—') && daysSinceVisit(s.lastVisit) > 7) || (s.attendance > 0 && s.attendance < 70),
   nohw: s => hasStudentActivity(s) && s.hwScore === 0,
+  recorded: () => false,
 }
 
 function sortStudents(list: Student[], key: SortKey, dir: SortDir, homeworkScore?: (s: Student) => number | null, paymentInfo?: (s: Student) => RosterPaymentInfo | null) {
@@ -2592,6 +2596,14 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
     if (searchExpanded) rosterSearchInput.current?.focus()
   }, [searchExpanded])
   const [rosterFilter, setRosterFilter] = useState<RosterFilter>('all')
+  // Ученики курсов в записи: отдельное чтение, в ростер и лимит не попадают.
+  const [selfPaced, setSelfPaced] = useState<SelfPacedData | null>(null)
+  useEffect(() => {
+    if (renderRoster) return
+    let alive = true
+    loadSelfPaced().then(d => { if (alive) setSelfPaced(d) }, () => { if (alive) setSelfPaced(null) })
+    return () => { alive = false }
+  }, [renderRoster])
   const [rosterSubject, setRosterSubject] = useState('')
   const rosterPeople = useMemo(() => studentPeople(allStudents, groups), [allStudents, groups])
   const personByRow = useMemo(() => new Map(rosterPeople.flatMap(person => person.cards.map(card => [card.id, person] as const))), [rosterPeople])
@@ -2641,6 +2653,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
       onStripChange?.(id as 'groups' | 'students')
       setSelectedGroupId(null)
       setActiveStudentId(null)
+      setRosterFilter(f => (f === 'recorded' ? 'all' : f))
     },
     onTabPlusClick: (id) => {
       if (id === 'groups') setShowAddGroup(true)
@@ -2686,6 +2699,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
     debtors: rosterAll.filter(rosterPredicates.debtors).length,
     fading: rosterAll.filter(filterPredicate.fading).length,
     nohw: rosterAll.filter(rosterPredicates.nohw).length,
+    recorded: selfPaced?.learners.length ?? 0,
   }
   const activeStudent = activeStudentId ? allStudents.find(s => s.id === activeStudentId) ?? null : null
   const activeStudentGroup = activeStudent ? groups.find(g => g.id === activeStudent.groupId) ?? {
@@ -2916,20 +2930,21 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
                         { id: 'debtors', label: t('Должники') },
                         { id: 'fading', label: t('Пропадают') },
                         { id: 'nohw', label: t('Не сдали ДЗ') },
+                        ...(allRosterView && selfPaced?.learners.length ? [{ id: 'recorded' as const, label: `▶ ${t('В записи')}` }] : []),
                       ] as { id: RosterFilter; label: string }[]).map(f => {
                         const count = filterCounts[f.id]
                         return (
                           <button data-hover="layer" type="button" key={f.id} aria-pressed={rosterFilter === f.id}
                             onClick={() => setRosterFilter(f.id)}>
                             <OpticalText alignment="ink">{f.label}</OpticalText>
-                            {count > 0 && <CountBadge count={count} className="roster-filter-count" tone={f.id === 'all' ? 'accent' : 'danger'}
+                            {count > 0 && <CountBadge count={count} className="roster-filter-count" tone={f.id === 'all' || f.id === 'recorded' ? 'accent' : 'danger'}
                               style={f.id === 'fading' || f.id === 'nohw' ? { background: 'var(--color-amber-soft)', color: 'var(--color-amber-text)' } : undefined} />}
                           </button>
                         )
                       })}
                     </div>
 
-                    {(subjectPicker || rosterTools) ? <div className="js-scope student-scope-tools">{subjectPicker}{rosterTools}</div> : null}
+                    {rosterFilter !== 'recorded' && (subjectPicker || rosterTools) ? <div className="js-scope student-scope-tools">{subjectPicker}{rosterTools}</div> : null}
                     {/* Right: search */}
                     <div className="roster-search-actions" data-search-expanded={searchExpanded || undefined}
                       onKeyDown={e => {
@@ -3004,7 +3019,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
                   </div>
                 </div>
 
-                <ScrollFadeTable>
+                {rosterFilter === 'recorded' && allRosterView && selfPaced ? <SelfPacedPanel data={selfPaced} search={searchQuery} /> : <ScrollFadeTable>
                   <table style={{ width: '100%', minWidth: 1000, tableLayout: 'fixed', borderCollapse: 'collapse' }}>
                     <colgroup>
                       <col style={{ width: `${32 + (showPaymentColumns ? 0 : 22) + (showAttendanceColumn ? 0 : 9) + (showHomeworkColumn ? 0 : 7) + (showTestColumn ? 0 : 7) + (showTrialColumn ? 0 : 10)}%` }} />
@@ -3165,7 +3180,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
                       })}
                     </tbody>
                   </table>
-                </ScrollFadeTable>
+                </ScrollFadeTable>}
               </Card>
             </motion.div>
           )}

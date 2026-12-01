@@ -38,16 +38,23 @@ export type CourseJoinLink = {
   id: string
   course_id: string
   token: string
+  label: string
   enabled: boolean
   access_mode: LinkAccessMode
   max_seats: number | null
   expires_at: string | null
   needs_approval: boolean
+  created_at: string
+  /** Из сводки: состояние и сколько пришло / ждёт по этой ссылке. */
+  state?: LinkState
+  learners?: number
+  waiting?: number
 }
 
-export type CourseLinkLearner = { entitlement_id: string; student_id: string; name: string; email: string | null; granted_at: string; access_mode: string | null }
-export type CourseLinkRequest = { id: string; student_id: string; name: string; email: string | null; created_at: string }
-export type CourseLinkOverview = { link: CourseJoinLink | null; state: LinkState | null; learners: CourseLinkLearner[]; requests: CourseLinkRequest[] }
+type Person = { student_id: string; name: string; email: string | null; phone: string | null; link_id: string | null; link_label: string | null }
+export type CourseLinkLearner = Person & { entitlement_id: string; granted_at: string; access_mode: string | null }
+export type CourseLinkRequest = Person & { id: string; created_at: string }
+export type CourseLinkOverview = { links: CourseJoinLink[]; learners: CourseLinkLearner[]; requests: CourseLinkRequest[] }
 
 /** Хэш-маршрут страницы записи: #/c/<token>. */
 export const COURSE_LINK_ROUTE = /^#\/c\/([A-Za-z0-9]{10,40})(?:[?/].*)?$/
@@ -87,30 +94,45 @@ export async function fetchCourseLinkInfo(token: string): Promise<CourseLinkInfo
   return (data ?? { state: 'not_found' }) as CourseLinkInfo
 }
 
-export async function joinCourseByLink(token: string, name?: string): Promise<CourseLinkJoinResult> {
+export async function joinCourseByLink(token: string, person: { name?: string; phone?: string } = {}): Promise<CourseLinkJoinResult> {
   const { data, error } = await supabase.rpc('course_link_join', {
-    p_token: token, p_pd_version: PD_CONSENT_VERSION, p_name: name?.trim() || null,
+    p_token: token, p_pd_version: PD_CONSENT_VERSION, p_name: person.name?.trim() || null, p_phone: person.phone?.trim() || null,
   })
   if (error) throw new Error(courseLinkErrorRu(error.message))
   return data as CourseLinkJoinResult
 }
 
 export async function fetchCourseLinkOverview(courseId: string): Promise<CourseLinkOverview> {
-  const { data, error } = await supabase.rpc('course_link_overview', { p_course: courseId })
+  const { data, error } = await supabase.rpc('course_links_overview', { p_course: courseId })
   if (error) throw new Error(courseLinkErrorRu(error.message))
   const v = (data ?? {}) as Partial<CourseLinkOverview>
-  return { link: v.link ?? null, state: v.state ?? null, learners: v.learners ?? [], requests: v.requests ?? [] }
+  return { links: v.links ?? [], learners: v.learners ?? [], requests: v.requests ?? [] }
 }
 
-export type CourseLinkSettings = Pick<CourseJoinLink, 'enabled' | 'access_mode' | 'max_seats' | 'expires_at' | 'needs_approval'>
+export type CourseLinkSettings = Pick<CourseJoinLink, 'label' | 'enabled' | 'access_mode' | 'max_seats' | 'expires_at' | 'needs_approval'>
 
-export async function saveCourseLink(courseId: string, s: CourseLinkSettings, rotate = false): Promise<CourseJoinLink> {
-  const { data, error } = await supabase.rpc('course_link_save', {
-    p_course: courseId, p_enabled: s.enabled, p_access_mode: s.access_mode,
-    p_max_seats: s.max_seats, p_expires_at: s.expires_at, p_needs_approval: s.needs_approval, p_rotate: rotate,
+export async function createCourseLink(courseId: string, s: CourseLinkSettings): Promise<CourseJoinLink> {
+  const { data, error } = await supabase.rpc('course_link_create', {
+    p_course: courseId, p_label: s.label, p_access_mode: s.access_mode,
+    p_max_seats: s.max_seats, p_expires_at: s.expires_at, p_needs_approval: s.needs_approval,
   })
   if (error) throw new Error(courseLinkErrorRu(error.message))
   return data as CourseJoinLink
+}
+
+export async function updateCourseLink(linkId: string, s: CourseLinkSettings): Promise<CourseJoinLink> {
+  const { data, error } = await supabase.rpc('course_link_update', {
+    p_link: linkId, p_label: s.label, p_enabled: s.enabled, p_access_mode: s.access_mode,
+    p_max_seats: s.max_seats, p_expires_at: s.expires_at, p_needs_approval: s.needs_approval,
+  })
+  if (error) throw new Error(courseLinkErrorRu(error.message))
+  return data as CourseJoinLink
+}
+
+/** Удалить ссылку: она перестаёт работать, пришедшие по ней остаются. */
+export async function archiveCourseLink(linkId: string): Promise<void> {
+  const { error } = await supabase.rpc('course_link_archive', { p_link: linkId })
+  if (error) throw new Error(courseLinkErrorRu(error.message))
 }
 
 export async function decideCourseLinkRequest(requestId: string, decision: 'accepted' | 'declined'): Promise<void> {
@@ -149,6 +171,7 @@ export function courseLinkErrorRu(message: string): string {
   if (/LINK_OWN_COURSE/.test(message)) return 'Это ваш курс: записываться на него не нужно.'
   if (/LINK_REVOKED/.test(message)) return 'Автор закрыл вам доступ к курсу. Напишите ему, если это ошибка.'
   if (/LINK_DECLINED/.test(message)) return 'Автор отклонил заявку. Напишите ему, если это ошибка.'
+  if (/LINK_TOO_MANY/.test(message)) return 'У курса уже 50 ссылок. Удалите ненужные.'
   if (/LINK_FORBIDDEN|CATALOG_FORBIDDEN|42501/.test(message)) return 'Недостаточно прав.'
   if (/course_link_|Could not find the function|PGRST202/.test(message)) return 'Запись по ссылке ещё не включена на сервере.'
   return 'Не получилось. Попробуйте ещё раз.'

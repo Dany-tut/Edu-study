@@ -22,6 +22,7 @@ const ICON_MAP: Record<NotifType, React.ReactNode> = {
   homework_graded:      <CheckCircle2  size={16} />,
   homework_submitted:   <FileText      size={16} />,
   lesson_unlocked:      <BookOpen      size={16} />,
+  course_nudge:         <BookOpen      size={16} />,
   quiz_available:       <Brain         size={16} />,
   student_joined:       <UserPlus      size={16} />,
   deadline_approaching: <Clock         size={16} />,

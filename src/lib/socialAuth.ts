@@ -115,16 +115,16 @@ function endOAuthAttempt(event: 'auth_completed' | 'auth_cancelled' | 'auth_fail
 }
 
 /** Запомнить ссылку на курс перед соц-входом со страницы записи (#/c/<token>). */
-export function setCourseLinkJoin(token: string | null) {
-  if (token) localStorage.setItem(COURSE_LINK_KEY, JSON.stringify({ token, at: Date.now() }))
+export function setCourseLinkJoin(token: string | null, person: { name?: string; phone?: string } = {}) {
+  if (token) localStorage.setItem(COURSE_LINK_KEY, JSON.stringify({ token, name: person.name, phone: person.phone, at: Date.now() }))
   else localStorage.removeItem(COURSE_LINK_KEY)
 }
 /** Ссылка этой попытки входа. Старше 20 минут — забытая попытка, не считаем:
  *  иначе обычный вход через сутки молча записал бы человека на курс. */
-function pendingCourseLink(): string | null {
+function pendingCourseLink(): { token: string; name?: string; phone?: string } | null {
   try {
-    const v = JSON.parse(localStorage.getItem(COURSE_LINK_KEY) || 'null') as { token?: string; at?: number } | null
-    if (v?.token && typeof v.at === 'number' && Date.now() - v.at < 20 * 60 * 1000) return v.token
+    const v = JSON.parse(localStorage.getItem(COURSE_LINK_KEY) || 'null') as { token?: string; name?: string; phone?: string; at?: number } | null
+    if (v?.token && typeof v.at === 'number' && Date.now() - v.at < 20 * 60 * 1000) return { token: v.token, name: v.name, phone: v.phone }
   } catch { /* no-op */ }
   localStorage.removeItem(COURSE_LINK_KEY)
   return null
@@ -376,7 +376,7 @@ export async function completeCustomOAuthFromUrl(): Promise<CustomOAuthOutcome> 
   const role = localStorage.getItem(OAUTH_ROLE_KEY)
   const courseLink = role === 'student' ? pendingCourseLink() : null
   const { data, error } = await supabase.functions.invoke('social-oauth', {
-    body: { action: 'resolve', provider, code, code_verifier: pending.verifier, device_id: deviceId, redirect_uri: pending.redirectUri, role, ...(courseLink ? { course_link: courseLink } : {}) },
+    body: { action: 'resolve', provider, code, code_verifier: pending.verifier, device_id: deviceId, redirect_uri: pending.redirectUri, role, ...(courseLink ? { course_link: courseLink.token } : {}) },
   })
   if (error) {
     endOAuthAttempt('auth_failed')
@@ -544,7 +544,7 @@ async function finishSocialLoginImpl() {
     if (courseLink) {
       localStorage.removeItem(COURSE_LINK_KEY)
       let joined
-      try { joined = await joinCourseByLink(courseLink, (user.user_metadata?.name as string) || undefined) }
+      try { joined = await joinCourseByLink(courseLink.token, { name: courseLink.name || (user.user_metadata?.name as string) || undefined, phone: courseLink.phone }) }
       catch (e) {
         endOAuthAttempt('auth_failed')
         localStorage.removeItem(OAUTH_ROLE_KEY)
@@ -562,7 +562,7 @@ async function finishSocialLoginImpl() {
         window.location.hash = '#/'
       } else {
         // Заявка у автора — вернуть на страницу ссылки, там статус заявки.
-        window.location.hash = `#/c/${courseLink}`
+        window.location.hash = `#/c/${courseLink.token}`
       }
       window.location.reload()
       return true
