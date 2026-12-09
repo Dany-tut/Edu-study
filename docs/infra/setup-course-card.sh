@@ -57,15 +57,24 @@ UNIT
 # nginx: фрагмент + include в server-блоке iskra-study.ru (443) перед SPA-fallback.
 install -m 644 /opt/iskra-course-card/nginx.conf /etc/nginx/snippets/iskra-course-card.conf
 F=$(readlink -f /etc/nginx/sites-enabled/iskra-study.ru)
+CHANGED=0
 if ! grep -q "snippets/iskra-course-card.conf" "$F"; then
   grep -q "# SPA-fallback" "$F" || { echo "В $F нет строки '# SPA-fallback' — добавьте include вручную перед location /"; exit 1; }
   cp "$F" "$F.bak-course-card"
   sed -i "s|^    # SPA-fallback|    include /etc/nginx/snippets/iskra-course-card.conf;\n\n    # SPA-fallback|" "$F"
+  CHANGED=1
+fi
+# Конфиг не принят — вернуть прежний server-блок и выйти с ошибкой (nginx не трогаем).
+if ! nginx -t -q 2>/tmp/iskra-course-card-nginx.err; then
+  cat /tmp/iskra-course-card-nginx.err
+  if [ "$CHANGED" = 1 ]; then cp "$F.bak-course-card" "$F"; echo "nginx -t не прошёл: server-блок возвращён из $F.bak-course-card"; fi
+  nginx -t -q || echo "ВНИМАНИЕ: nginx -t всё ещё падает — проверьте конфиг вручную"
+  exit 1
 fi
 systemctl daemon-reload
 systemctl enable -q iskra-course-card
 systemctl restart iskra-course-card
-nginx -t -q && systemctl reload nginx
+systemctl reload nginx
 sleep 2
 systemctl is-active iskra-course-card
 curl -s http://127.0.0.1:8788/health; echo

@@ -296,6 +296,46 @@ export function diagFig(title: string, stages: DiagStage[], opts: { note?: strin
   return toDataUri(sheet(W, y + 10, title, parts.join('')))
 }
 
+/** Столбиковая диаграмма: горизонтальные полосы с подписью значения.
+ *  Одна шкала (без второй оси); выделенная строка — акцент, остальные — серые,
+ *  значения подписаны текстом, а не только цветом. `ref` — вертикальная линия
+ *  отсчёта (например 50 % = «на равных»). Группы — подзаголовки без второй шкалы. */
+export interface BarRow { label: string; value: number; text: string; strong?: boolean }
+export function barChart(title: string, groups: Array<{ name?: string; rows: BarRow[] }>, opts: { max: number; min?: number; ref?: { value: number; label: string }; note?: string } = { max: 100 }): string {
+  const parts: string[] = []
+  const labelW = 170, valW = 64, x0 = 16 + labelW, plotW = W - 32 - labelW - valW
+  // min > 0 — полосы от отметки (например от 50 % «на равных»), чтобы была видна разница.
+  const lo = opts.min ?? 0
+  const xOf = (v: number) => x0 + (plotW * (Math.max(lo, Math.min(v, opts.max)) - lo)) / (opts.max - lo)
+  let y = 44
+  const top = y
+  for (const g of groups) {
+    if (g.name) { parts.push(`<text x="16" y="${y + 12}" font-size="12" font-weight="700" fill="${MUTED}">${esc(g.name.toUpperCase())}</text>`); y += 22 }
+    for (const r of g.rows) {
+      const lines = wrapLines(r.label, labelW - 10, 12)
+      const h = Math.max(24, lines.length * 15 + 8)
+      lines.forEach((l, j) => parts.push(`<text x="${x0 - 10}" y="${y + h / 2 + 4 - ((lines.length - 1) * 15) / 2 + j * 15}" text-anchor="end" font-size="12" font-weight="${r.strong ? 700 : 400}" fill="${INK}">${esc(l)}</text>`))
+      parts.push(`<rect x="${x0}" y="${y + h / 2 - 7}" width="${plotW}" height="14" rx="7" fill="${TILE}"/>`)
+      parts.push(`<rect x="${x0}" y="${y + h / 2 - 7}" width="${Math.max(6, xOf(r.value) - x0)}" height="14" rx="7" fill="${r.strong ? ACCENT : '#A9AEBB'}"/>`)
+      parts.push(`<text x="${x0 + plotW + 8}" y="${y + h / 2 + 4}" font-size="12" font-weight="700" fill="${r.strong ? ACCENT : INK}">${esc(r.text)}</text>`)
+      y += h + 4
+    }
+    y += 8
+  }
+  if (opts.ref) {
+    const rx = xOf(opts.ref.value)
+    parts.push(`<path d="M ${rx} ${top} L ${rx} ${y - 8}" stroke="${MUTED}" stroke-width="1" stroke-dasharray="3 3"/>`)
+    parts.push(`<text x="${rx}" y="${y + 6}" text-anchor="${rx - x0 < 40 ? 'start' : 'middle'}" font-size="11" fill="${MUTED}">${esc(opts.ref.label)}</text>`)
+    y += 14
+  }
+  if (opts.note) {
+    const n = noteLines(opts.note, W, y + 12)
+    parts.push(n.svg)
+    y += n.h + 12
+  }
+  return toDataUri(sheet(W, y + 10, title, parts.join('')))
+}
+
 /** Лист Excel: буквы столбцов, номера строк, строка формул, выделенная ячейка. */
 export interface ExcelSheetOpts { formula?: string; selected?: [number, number]; result?: Array<[number, number]>; note?: string; firstRow?: number }
 
