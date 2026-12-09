@@ -336,6 +336,31 @@ export function barChart(title: string, groups: Array<{ name?: string; rows: Bar
   return toDataUri(sheet(W, y + 10, title, parts.join('')))
 }
 
+/** «Перетягивание каната»: одна полоса на пару — слева доля первого, справа
+ *  второго, обе подписаны словами («ChatGPT 73 %», «YandexGPT 27 %»). Читается
+ *  без легенды и без пояснений под картинкой: чья часть длиннее, тот и лучше. */
+export function versusBars(title: string, lead: string, pairs: Array<{ a: string; b: string; aPct: number }>, opts: { note?: string } = {}): string {
+  const parts: string[] = []
+  const x0 = 16, plotW = W - 32
+  let y = 40
+  const ll = wrapLines(lead, W - 40, 12)
+  ll.forEach((l, i) => parts.push(`<text x="${W / 2}" y="${y + i * 16}" text-anchor="middle" font-size="12" fill="${MUTED}">${esc(l)}</text>`))
+  y += ll.length * 16 + 12
+  for (const p of pairs) {
+    const aw = Math.round((plotW * p.aPct) / 100)
+    parts.push(`<rect x="${x0}" y="${y}" width="${aw - 1}" height="30" rx="8" fill="${ACCENT}"/>`)
+    parts.push(`<rect x="${x0 + aw + 1}" y="${y}" width="${plotW - aw - 1}" height="30" rx="8" fill="#C9CDD6"/>`)
+    parts.push(`<text x="${x0 + 10}" y="${y + 20}" font-size="13" font-weight="700" fill="#FFFFFF">${esc(`${p.a} ${Math.round(p.aPct)} %`)}</text>`)
+    parts.push(`<text x="${x0 + plotW - 10}" y="${y + 20}" text-anchor="end" font-size="13" font-weight="700" fill="${INK}">${esc(`${p.b} ${100 - Math.round(p.aPct)} %`)}</text>`)
+    y += 40
+  }
+  parts.push(`<path d="M ${x0 + plotW / 2} ${y - 4 - pairs.length * 40 + 2} L ${x0 + plotW / 2} ${y - 6}" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.9"/>`)
+  parts.push(`<text x="${x0 + plotW / 2}" y="${y + 6}" text-anchor="middle" font-size="11" fill="${MUTED}">середина — на равных</text>`)
+  y += 14
+  if (opts.note) { const n = noteLines(opts.note, W, y + 12); parts.push(n.svg); y += n.h + 12 }
+  return toDataUri(sheet(W, y + 10, title, parts.join('')))
+}
+
 /** Лист Excel: буквы столбцов, номера строк, строка формул, выделенная ячейка. */
 export interface ExcelSheetOpts { formula?: string; selected?: [number, number]; result?: Array<[number, number]>; note?: string; firstRow?: number }
 
