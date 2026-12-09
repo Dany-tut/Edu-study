@@ -14,10 +14,10 @@
 // падает «Cannot access 'useDashboard' before initialization» (dev-flow тоже).
 import type React from 'react'
 import { Clock, Target, Monitor, CalendarDays, Download } from './components/icons/appIcons'
-import KonspektPara from './components/konspekt/KonspektBlocks'
+import KonspektPara, { KonspektLeadSection } from './components/konspekt/KonspektBlocks'
 import KonspektToc from './components/konspekt/KonspektToc'
 import KonspektNav from './components/konspekt/KonspektNav'
-import { parseKonspekt, konspektToc } from './lib/konspekt'
+import { parseKonspekt, konspektToc, leadSection, headingId, type LeadStyle } from './lib/konspekt'
 import './lib/platform'
 import { accLessonFiles } from './data/accounting/accFiles'
 import './store/studentDataStore'
@@ -78,7 +78,10 @@ function Stand() {
   const standScale = Number(new URLSearchParams(location.search).get('scale') ?? 1) || 1
   const { lesson, module } = cur
   const service = splitServiceParas(lesson.content.paragraphs)
-  const toc = konspektToc(service.notes)
+  // ?lead=inline|headings|cards — сравнить оформление (Figma стр. 45); по умолчанию как у курса — A.
+  const leadStyle = (new URLSearchParams(location.search).get('lead') as LeadStyle | null) ?? 'headings'
+  const toc = konspektToc(service.notes, leadStyle)
+  const leadNo = new Map(toc.map((x, i) => [x.id, i + 1]))
   // Тот же вид текста, что в уроке (LessonPage renderNoteText), без разбора слов.
   const standText = (text: string, key: string, style?: React.CSSProperties) => (
     <div key={key} style={{ fontSize: '1em', lineHeight: 1.6, fontWeight: 500, color: 'var(--color-text)', ...style }}>
@@ -163,6 +166,8 @@ function Stand() {
             </figure>
           ) : parseKonspekt(par.text) ? (
             <KonspektPara key={par.id} pid={par.id} blocks={parseKonspekt(par.text)!} rt={standText} />
+          ) : leadStyle !== 'inline' && leadSection(par.text) ? (
+            <KonspektLeadSection key={par.id} pid={par.id} {...leadSection(par.text)!} style={leadStyle} n={leadNo.get(headingId(par.id, 0))} rt={standText} />
           ) : standText(par.text, par.id)} />
           {service.askSection !== null && <LessonAskCard section={service.askSection} scale={standScale} />}
           </div>

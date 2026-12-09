@@ -259,14 +259,36 @@ function splitPrompt(rest: string): [string, string] | null {
   return null
 }
 
+/** Оформление абзацев с жирным началом («**Как это работает.** …») — Figma стр. 45.
+ *  inline — как раньше, жирное слово в строке; headings (A) — заголовок над
+ *  абзацем; cards (B) — абзац в карточке с номером. В headings/cards такие
+ *  абзацы попадают в оглавление «В уроке». Текст уроков не меняется. */
+export type LeadStyle = 'inline' | 'headings' | 'cards'
+
+/** Абзац «**Заголовок.** текст», у которого нет своего типа блока, → смысловой
+ *  блок. Лид без точки/двоеточия считается заголовком, только если текст идёт
+ *  с новой строки, иначе это жирное начало фразы. */
+export function leadSection(text: string): { title: string; body: string } | null {
+  const m = LEAD.exec(text)
+  if (!m) return null
+  const label = m[1].trim(), rest = text.slice(m[0].length)
+  if (!label || label.length > 90 || !rest.trim()) return null
+  if (!/[.:]$/.test(label) && !rest.startsWith('\n')) return null
+  if (parseKonspekt(text)) return null
+  return { title: label.replace(/[.:]+$/, ''), body: trimKonspektChunk(rest.replace(/^\n+/, '')) }
+}
+
 export type TocItem = { id: string; text: string; subs?: { id: string; text: string }[] }
 
 /** Заголовки разделов для оглавления: разделы (##) и их подразделы (###).
  *  Подраздел до первого раздела урока в оглавление не попадает. */
-export function konspektToc(paragraphs: { id: string; text: string; image?: string }[]): TocItem[] {
+export function konspektToc(paragraphs: { id: string; text: string; image?: string; reactionId?: string }[], leads: LeadStyle = 'inline'): TocItem[] {
   const out: TocItem[] = []
   for (const p of paragraphs) {
     if (p.image) continue
+    // Смысловые блоки (стр. 45) — пункты оглавления наравне с разделами.
+    const lead = leads !== 'inline' && !p.reactionId ? leadSection(p.text) : null
+    if (lead) { out.push({ id: headingId(p.id, 0), text: lead.title }); continue }
     const blocks = parseKonspekt(p.text)
     blocks?.forEach((b, i) => {
       if (b.k === 'h2') out.push({ id: headingId(p.id, i), text: b.text })

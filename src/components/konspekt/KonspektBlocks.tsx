@@ -304,6 +304,27 @@ function PromptCard({ text, note, rt, k }: { text: string; note: string; rt: Ren
   )
 }
 
+/** Смысловой блок из абзаца с жирным началом (Figma стр. 45): A — заголовок
+ *  над абзацем, B — карточка с номером. Заголовок — якорь оглавления. */
+export function KonspektLeadSection({ pid, title, body, style, n, rt }: { pid: string; title: string; body: string; style: 'headings' | 'cards'; n?: number; rt: RenderText }) {
+  const anchor = headingId(pid, 0)
+  if (style === 'cards') return (
+    <section className="k-lead k-lead-card" style={{ ...CARD, padding: '0.875em 1.125em 1em', display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
+      <h3 id={anchor} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.625em', fontSize: '1.0625em', lineHeight: 1.4, fontWeight: 700, color: 'var(--color-text)' }}>
+        {n != null && <span aria-hidden style={{ flex: 'none', display: 'grid', placeItems: 'center', width: '1.625em', height: '1.625em', borderRadius: '0.5em', background: 'var(--color-accent-soft)', color: 'var(--color-accent)', fontSize: '0.75em', fontWeight: 700 }}>{n}</span>}
+        <span>{title}</span>
+      </h3>
+      {rt(body, `${pid}-lb`, { fontSize: '0.96875em' })}
+    </section>
+  )
+  return (
+    <section className="k-lead" style={{ display: 'flex', flexDirection: 'column', gap: '0.375em', marginTop: '0.5em' }}>
+      <h3 id={anchor} style={{ margin: 0, fontSize: '1.1875em', lineHeight: 1.35, fontWeight: 700, color: 'var(--color-text)' }}>{title}</h3>
+      {rt(body, `${pid}-lb`)}
+    </section>
+  )
+}
+
 /** Абзац конспекта, разобранный на блоки. Заголовки получают якорь для оглавления. */
 export default function KonspektPara({ pid, blocks, rt }: { pid: string; blocks: KBlock[]; rt: RenderText }) {
   return <>{blocks.map((b, i) => <Block key={i} b={b} rt={rt} k={`${pid}-${i}`} anchor={b.k === 'h2' || b.k === 'h3' ? headingId(pid, i) : undefined} />)}</>

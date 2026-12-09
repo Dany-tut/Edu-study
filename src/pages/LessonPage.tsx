@@ -46,11 +46,12 @@ import { EMOJI_STEPS } from '../components/homeworkSteps'
 import { useT, useTc } from '../lib/i18n'
 import { tidyProse, proseWrap, proseLines, balancedWrap } from '../lib/typography'
 import Prose from '../components/Prose'
-import KonspektPara from '../components/konspekt/KonspektBlocks'
+import KonspektPara, { KonspektLeadSection } from '../components/konspekt/KonspektBlocks'
 import KonspektToc from '../components/konspekt/KonspektToc'
 import KonspektNav from '../components/konspekt/KonspektNav'
 import { PLATFORM } from '../lib/platform'
-import { parseKonspekt, konspektToc } from '../lib/konspekt'
+import { parseKonspekt, konspektToc, leadSection, headingId } from '../lib/konspekt'
+import { courseLeadStyle } from '../lib/konspektLeadStyle'
 import ImageZoom from '../components/ImageZoom'
 import Model3DFigure from '../components/Model3DFigure'
 import { isModelRef } from '../lib/models3d/registry'
@@ -975,7 +976,10 @@ export default function LessonPage() {
   // под конспектом (lib/lessonServiceParas, LessonAskCard).
   const { notes, askSection } = splitServiceParas(detail.paragraphs.filter(p => p.origin !== 'recap'))
   const recapParas = detail.paragraphs.filter(p => p.origin === 'recap')
-  const toc = konspektToc(notes)
+  // Смысловые блоки по жирному началу абзаца — оформление курса (Figma стр. 45).
+  const leadStyle = courseLeadStyle(lesson.subject, lesson.id)
+  const toc = konspektToc(notes, leadStyle)
+  const leadNo = new Map(toc.map((x, i) => [x.id, i + 1]))
   // Колонка «В уроке» — только ПК; на айпаде оглавление в капсуле справа.
   const showToc = isDesktop && PLATFORM !== 'ipad' && toc.length >= 3
   // Первый абзац без лид-слова — вводный (лид): чуть крупнее и мягче.
@@ -1326,6 +1330,8 @@ export default function LessonPage() {
                 if (p.image) return <div key={p.id} className="k-wide"><TheoryFigure src={p.image} caption={p.text} scale={scale} /></div>
                 const blocks = p.reactionId ? null : parseKonspekt(p.text)
                 if (blocks) return <KonspektPara key={p.id} pid={p.id} blocks={blocks} rt={renderNoteText} />
+                const sec = leadStyle !== 'inline' && !p.reactionId ? leadSection(p.text) : null
+                if (sec && leadStyle !== 'inline') return <KonspektLeadSection key={p.id} pid={p.id} title={sec.title} body={sec.body} style={leadStyle} n={leadNo.get(headingId(p.id, 0))} rt={renderNoteText} />
                 const lead = p.id === leadParaId
                 return (
                   <div key={p.id} ref={el => { if (p.reactionId) paragraphRefs.current[p.reactionId] = el }}>
