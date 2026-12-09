@@ -306,21 +306,29 @@ function PromptCard({ text, note, rt, k }: { text: string; note: string; rt: Ren
 
 /** Смысловой блок из абзаца с жирным началом (Figma стр. 45): A — заголовок
  *  над абзацем, B — карточка с номером. Заголовок — якорь оглавления. */
-export function KonspektLeadSection({ pid, title, body, style, n, rt }: { pid: string; title: string; body: string; style: 'headings' | 'cards'; n?: number; rt: RenderText }) {
+export function KonspektLeadSection({ pid, title, body, subs = [], style, n, rt }: { pid: string; title: string; body: string; subs?: { title: string; body: string }[]; style: 'headings' | 'cards'; n?: number; rt: RenderText }) {
   const anchor = headingId(pid, 0)
+  const subParts = subs.map((x, j) => (
+    <div key={j} style={{ display: 'flex', flexDirection: 'column', gap: '0.25em', marginTop: '0.5em' }}>
+      <h4 id={headingId(pid, j + 1)} style={{ margin: 0, fontSize: '1.03125em', lineHeight: 1.4, fontWeight: 700, color: 'var(--color-text)' }}>{x.title}</h4>
+      {rt(x.body, `${pid}-ls${j}`, style === 'cards' ? { fontSize: '0.96875em' } : undefined)}
+    </div>
+  ))
   if (style === 'cards') return (
     <section className="k-lead k-lead-card" style={{ ...CARD, padding: '0.875em 1.125em 1em', display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
       <h3 id={anchor} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.625em', fontSize: '1.0625em', lineHeight: 1.4, fontWeight: 700, color: 'var(--color-text)' }}>
         {n != null && <span aria-hidden style={{ flex: 'none', display: 'grid', placeItems: 'center', width: '1.625em', height: '1.625em', borderRadius: '0.5em', background: 'var(--color-accent-soft)', color: 'var(--color-accent)', fontSize: '0.75em', fontWeight: 700 }}>{n}</span>}
         <span>{title}</span>
       </h3>
-      {rt(body, `${pid}-lb`, { fontSize: '0.96875em' })}
+      {body && rt(body, `${pid}-lb`, { fontSize: '0.96875em' })}
+      {subParts}
     </section>
   )
   return (
     <section className="k-lead" style={{ display: 'flex', flexDirection: 'column', gap: '0.375em', marginTop: '0.5em' }}>
       <h3 id={anchor} style={{ margin: 0, fontSize: '1.1875em', lineHeight: 1.35, fontWeight: 700, color: 'var(--color-text)' }}>{title}</h3>
-      {rt(body, `${pid}-lb`)}
+      {body && rt(body, `${pid}-lb`)}
+      {subParts}
     </section>
   )
 }

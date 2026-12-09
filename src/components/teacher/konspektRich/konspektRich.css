@@ -213,3 +213,4 @@ button.kx-tile { cursor: pointer; }
 /* Служебные абзацы (источники, вопрос по уроку): свёрнуты, пока не нажали «Показать». */
 .kx-service:not(.is-open) .kx-fold-body { display: none; }
 .kx-service:not(.is-open) .kx-fold-head { padding-bottom: 0.75em; }
+.kx-under { text-decoration: underline; text-decoration-color: var(--color-accent); text-decoration-thickness: 0.08em; text-underline-offset: 0.22em; }

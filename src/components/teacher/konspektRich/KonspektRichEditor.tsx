@@ -17,7 +17,7 @@
 // Чанк ленивый: TipTap едет только в конструктор, бандл ученика не растёт.
 // ─────────────────────────────────────────────────────────────────────────────
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Node as TNode, Extension, InputRule } from '@tiptap/core'
+import { Node as TNode, Mark as TMark, Extension, InputRule } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
@@ -129,6 +129,14 @@ const KFormula = TNode.create({
 })
 
 // ─── Абзацы верхнего уровня ──────────────────────────────────────────────────
+
+/** Подчёркивание «++термин++» — термин в момент определения (у ученика линия цвета акцента). */
+const Underline = TMark.create({
+  name: 'underline',
+  parseHTML: () => [{ tag: 'u' }],
+  renderHTML: () => ['u', { class: 'kx-under' }, 0],
+  addKeyboardShortcuts() { return { 'Mod-u': () => this.editor.commands.toggleMark(this.name) } },
+})
 
 const top = { group: 'kTop', defining: true, isolating: true }
 const srcAttr = { src: { default: null, rendered: false } }
@@ -578,6 +586,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
       // нетронутый кусок сохранялся теми же знаками.
       Italic.extend({ addAttributes: () => ({ delim: { default: '_', rendered: false } }) }),
       Highlight.configure({ multicolor: false }),
+      Underline,
       Link.configure({ openOnClick: false, autolink: false, linkOnPaste: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } }),
       Placeholder.configure({
         includeChildren: true,
@@ -763,6 +772,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
             <button type="button" className={editor.isActive('bold') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleBold().run()} title="⌘B"><b>Ж</b></button>
             <button type="button" className={editor.isActive('italic') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleItalic().run()} title="⌘I"><i style={{ fontFamily: 'Georgia, serif' }}>К</i></button>
             <button type="button" className={editor.isActive('highlight') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleHighlight().run()} title={t('Выделение маркером')}><span className="kx-bubble-mark">М</span></button>
+            <button type="button" className={editor.isActive('underline') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleMark('underline').run()} title={t('Подчеркнуть термин') + ' · ⌘U'}><u className="kx-under">Ч</u></button>
             <button type="button" className={editor.isActive('code') ? 'is-on' : ''} onClick={() => editor.chain().focus().toggleCode().run()} title={t('Формула в строке')}><span className="kx-bubble-mono">fx</span></button>
             <button type="button" className={editor.isActive('link') ? 'is-on' : ''} onClick={() => {
               if (editor.isActive('link')) { editor.chain().focus().extendMarkRange('link').unsetLink().run(); return }

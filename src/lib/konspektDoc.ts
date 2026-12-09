@@ -17,7 +17,7 @@ import { parseKonspekt, trimKonspektChunk, type KBlock } from './konspekt'
 import { revealKind } from './answerReveal'
 import { tokenizeInline, type InlineKind } from './markup'
 
-export type JMark = { type: 'bold' | 'code' | 'italic' | 'highlight' | 'link'; attrs?: Record<string, unknown> }
+export type JMark = { type: 'bold' | 'code' | 'italic' | 'highlight' | 'underline' | 'link'; attrs?: Record<string, unknown> }
 export type JNode = { type: string; attrs?: Record<string, unknown>; content?: JNode[]; text?: string; marks?: JMark[] }
 
 export { trimKonspektChunk } from './konspekt'
@@ -28,7 +28,7 @@ const FIGURE = /^!\[([^\]]*)\]\(\s*(img:\S+)\s*\)$/
 
 // ─── Строка ⇄ инлайн ─────────────────────────────────────────────────────────
 
-const MARK_OF: Record<InlineKind, JMark['type']> = { bold: 'bold', italic: 'italic', mark: 'highlight', link: 'link' }
+const MARK_OF: Record<InlineKind, JMark['type']> = { bold: 'bold', italic: 'italic', mark: 'highlight', under: 'underline', link: 'link' }
 
 /** Строка с разметкой (жирный, курсив, маркер, ссылка, `код`) → текстовые узлы. */
 export function inlineToJSON(s: string): JNode[] {
@@ -67,6 +67,7 @@ function wrap(text: string, marks: JMark[]): string {
   if (!core) return text
   const it = has('italic')
   if (it) { const d = it.attrs?.delim === '*' ? '*' : '_'; core = d + core + d }
+  if (has('underline')) core = '++' + core + '++'
   if (has('highlight')) core = '==' + core + '=='
   if (has('bold')) core = '**' + core + '**'
   const link = has('link')

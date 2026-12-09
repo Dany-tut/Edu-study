@@ -53,18 +53,18 @@ export const BOLD_WEIGHT = 750
 // ─── Курсив, маркер, ссылка (Дани 29.11: «как в Telegram») ───────────────────
 //
 // `_курсив_` (и старое `*курсив*` — им уже размечены английские уроки),
-// `==маркер==`, `[текст](https://…)`, `**жирный**`. Отметки можно вкладывать:
+// `==маркер==`, `++подчёркивание++`, `[текст](https://…)`, `**жирный**`. Отметки можно вкладывать:
 // `**_жирный курсив_**`. Одиночные `_`/`*` считаются отметкой только на
 // границе слова и не у пробела: «__;__» (пропуск в формуле), «snake_case» и
 // «2 * 3» остаются как есть. Без lookbehind в регулярках — его нет в Safari
 // до 16.4, а старые iOS у учеников живы (project-old-ios-support).
 
-export type InlineKind = 'bold' | 'italic' | 'mark' | 'link'
+export type InlineKind = 'bold' | 'italic' | 'mark' | 'link' | 'under'
 export type InlineSeg = { text: string; kinds: InlineKind[]; href?: string; delim?: '*' | '_' }
 
 // Адрес ссылки берём любым и проверяем уже после: типографика (tidyProse)
 // вставляет в него невидимые склейки U+2060, и строгий шаблон его бы не узнал.
-const INLINE = /\*\*([^*]+?)\*\*|\[([^\]\n]+)\]\(([^\s)]+)\)|==([^=\s][^=\n]*?)==|\*([^*\s][^*\n]*?)\*|_([^_\s][^_\n]*?)_/g
+const INLINE = /\*\*([^*]+?)\*\*|\[([^\]\n]+)\]\(([^\s)]+)\)|==([^=\s][^=\n]*?)==|\*([^*\s][^*\n]*?)\*|_([^_\s][^_\n]*?)_|\+\+([^+\s][^+\n]*?)\+\+/g
 const WORDISH = /[\p{L}\p{N}_*]/u
 
 /** Строка → куски с отметками (вложенность раскрыта). */
@@ -80,7 +80,7 @@ export function tokenizeInline(s: string, kinds: InlineKind[] = [], href?: strin
   let last = 0
   let m: RegExpExecArray | null
   while ((m = re.exec(s))) {
-    const [all, bold, linkText, rawHref, mark, star, under] = m
+    const [all, bold, linkText, rawHref, mark, star, under, ins] = m
     const linkHref = rawHref?.replace(/\u2060/g, '')
     // Только http(s): «[1](2)» в тексте урока и javascript: ссылкой не станут.
     if (linkText !== undefined && !/^https?:\/\/\S+$/.test(linkHref ?? '')) { re.lastIndex = m.index + 1; continue }
@@ -100,6 +100,7 @@ export function tokenizeInline(s: string, kinds: InlineKind[] = [], href?: strin
     if (bold !== undefined) out.push(...tokenizeInline(bold, [...kinds, 'bold'], href, delim))
     else if (linkText !== undefined) out.push(...tokenizeInline(linkText, [...kinds, 'link'], linkHref, delim))
     else if (mark !== undefined) out.push(...tokenizeInline(mark, [...kinds, 'mark'], href, delim))
+    else if (ins !== undefined) out.push(...tokenizeInline(ins, [...kinds, 'under'], href, delim))
     else out.push(...tokenizeInline(star ?? under ?? '', [...kinds, 'italic'], href, star !== undefined ? '*' : '_'))
     last = m.index + all.length
   }
@@ -112,7 +113,7 @@ export type InlineRun = { start: number; end: number; kinds: InlineKind[]; href?
 
 /** Убрать все отметки и запомнить, где какая была (для показа у ученика). */
 export function parseInline(text: string): { text: string; runs: InlineRun[] } {
-  if (!/[*_=[]/.test(text)) return { text, runs: [] }
+  if (!/[*_=[+]/.test(text)) return { text, runs: [] }
   let out = ''
   const runs: InlineRun[] = []
   for (const seg of tokenizeInline(text)) {
@@ -134,6 +135,9 @@ export function inlineStyle(kinds: InlineKind[]): CSSProperties {
   if (kinds.includes('bold')) st.fontWeight = BOLD_WEIGHT
   if (kinds.includes('italic')) st.fontStyle = 'italic'
   if (kinds.includes('mark')) { st.background = 'var(--color-yellow-soft)'; st.borderRadius = '0.25em'; st.padding = '0 0.12em'; st.boxDecorationBreak = 'clone'; st.WebkitBoxDecorationBreak = 'clone' }
+  // Подчёркивание — термин в момент определения: линия цвета акцента, текст
+  // своего цвета, чтобы не путать со ссылкой (у неё акцентный и текст).
+  if (kinds.includes('under')) { st.textDecoration = 'underline'; st.textDecorationColor = 'var(--color-accent)'; st.textDecorationThickness = '0.08em'; st.textUnderlineOffset = '0.22em' }
   if (kinds.includes('link')) { st.color = 'var(--color-accent)'; st.textDecoration = 'underline'; st.textUnderlineOffset = '0.18em' }
   return st
 }

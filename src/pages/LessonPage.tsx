@@ -1331,7 +1331,7 @@ export default function LessonPage() {
                 const blocks = p.reactionId ? null : parseKonspekt(p.text)
                 if (blocks) return <KonspektPara key={p.id} pid={p.id} blocks={blocks} rt={renderNoteText} />
                 const sec = leadStyle !== 'inline' && !p.reactionId ? leadSection(p.text) : null
-                if (sec && leadStyle !== 'inline') return <KonspektLeadSection key={p.id} pid={p.id} title={sec.title} body={sec.body} style={leadStyle} n={leadNo.get(headingId(p.id, 0))} rt={renderNoteText} />
+                if (sec && leadStyle !== 'inline') return <KonspektLeadSection key={p.id} pid={p.id} title={sec.title} body={sec.body} subs={sec.subs} style={leadStyle} n={leadNo.get(headingId(p.id, 0))} rt={renderNoteText} />
                 const lead = p.id === leadParaId
                 return (
                   <div key={p.id} ref={el => { if (p.reactionId) paragraphRefs.current[p.reactionId] = el }}>

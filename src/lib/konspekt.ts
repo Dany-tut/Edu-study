@@ -268,14 +268,23 @@ export type LeadStyle = 'inline' | 'headings' | 'cards'
 /** Абзац «**Заголовок.** текст», у которого нет своего типа блока, → смысловой
  *  блок. Лид без точки/двоеточия считается заголовком, только если текст идёт
  *  с новой строки, иначе это жирное начало фразы. */
-export function leadSection(text: string): { title: string; body: string } | null {
+export type LeadPart = { title: string; body: string }
+export function leadSection(text: string): (LeadPart & { subs: LeadPart[] }) | null {
   const m = LEAD.exec(text)
   if (!m) return null
   const label = m[1].trim(), rest = text.slice(m[0].length)
   if (!label || label.length > 90 || !rest.trim()) return null
   if (!/[.:]$/.test(label) && !rest.startsWith('\n')) return null
   if (parseKonspekt(text)) return null
-  return { title: label.replace(/[.:]+$/, ''), body: trimKonspektChunk(rest.replace(/^\n+/, '')) }
+  // Строка внутри абзаца, начатая «**Подзаголовок.** …», — подраздел блока:
+  // иначе он прилипает к тексту выше («Откуда взять ID…» в №113).
+  // Подзаголовок и посреди строки, сразу после конца фразы: «…свой. **Откуда взять ID.** Если…».
+  const pieces = rest.replace(/^\n+/, '').replace(/([.!?»)])[ \t]+(\*\*[^*\n]{2,90}?[.:]\*\*[ \t])/g, '$1\n$2').split(/\n(?=\*\*[^*\n]{2,90}?[.:]\*\*[ \t])/)
+  const subs = pieces.slice(1).map(p => {
+    const sm = LEAD.exec(p)!
+    return { title: sm[1].trim().replace(/[.:]+$/, ''), body: trimKonspektChunk(p.slice(sm[0].length)) }
+  }).filter(x => x.body)
+  return { title: label.replace(/[.:]+$/, ''), body: trimKonspektChunk(pieces[0]), subs }
 }
 
 export type TocItem = { id: string; text: string; subs?: { id: string; text: string }[] }
@@ -288,7 +297,10 @@ export function konspektToc(paragraphs: { id: string; text: string; image?: stri
     if (p.image) continue
     // Смысловые блоки (стр. 45) — пункты оглавления наравне с разделами.
     const lead = leads !== 'inline' && !p.reactionId ? leadSection(p.text) : null
-    if (lead) { out.push({ id: headingId(p.id, 0), text: lead.title }); continue }
+    if (lead) {
+      out.push({ id: headingId(p.id, 0), text: lead.title, ...(lead.subs.length ? { subs: lead.subs.map((x, j) => ({ id: headingId(p.id, j + 1), text: x.title })) } : {}) })
+      continue
+    }
     const blocks = parseKonspekt(p.text)
     blocks?.forEach((b, i) => {
       if (b.k === 'h2') out.push({ id: headingId(p.id, i), text: b.text })
