@@ -122,3 +122,22 @@
 @media (any-pointer: coarse) {
   .lesson-row { min-height: 60px; }
 }
+
+/* Список уроков и модулей Конструктора на ПК с мышью (решение Дани 09.12.2026):
+   без наведения строке — вся ширина под название. Пустые служебные колонки
+   (облачко без записи, точки без статусов, замок закрытого урока) места не
+   занимают; глазик и облачко модуля — только при наведении на строку. Иконки
+   с состоянием видны всегда: скрыто от учеников (data-hidden), у модуля
+   подключена папка записей (tone ≠ idle), у урока есть запись (облачко рисуется).
+   На тач-экранах (iPad, телефоны) наведения нет — там всё как было. */
+@media (hover: hover) and (pointer: fine) {
+  .lesson-row .lesson-row-recording:empty,
+  .lesson-row .lesson-row-status-space:empty,
+  .lesson-row .lesson-row-lock-space { display: none; }
+  .course-visibility-row > .course-visibility-control:not(:has([data-hidden])),
+  .course-visibility-row > .rec-module-button[data-tone="idle"] { display: none; }
+  .course-visibility-row:hover > .course-visibility-control,
+  .course-visibility-row:focus-within > .course-visibility-control { display: inline-flex; }
+  .course-visibility-row:hover > .rec-module-button,
+  .course-visibility-row:focus-within > .rec-module-button { display: grid; }
+}
