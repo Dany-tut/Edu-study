@@ -36,7 +36,7 @@ import { BlockMenu } from '../KonspektBlockEditor'
 import { FIELD } from '../../../lib/fieldStyle'
 import { useT } from '../../../lib/i18n'
 import {
-  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, Lightbulb, Link2, Lock, Plus, Quote, Sparkles, X, Info, Maximize2, LayoutList, ChevronRight,
+  AlertCircle, AlertTriangle, Atom, ChevronDown, ChevronUp, Copy, Eye, FileText, Lightbulb, Link2, Lock, MessageCircleQuestion, Plus, Quote, Sparkles, X, Info, Maximize2, LayoutList, ChevronRight,
 } from '../../icons/appIcons'
 import './konspektRich.css'
 import './konspektWritingModes.css'
@@ -138,6 +138,36 @@ const KGeneric = TNode.create({
   addAttributes: () => srcAttr,
   parseHTML: () => [{ tag: 'div.kx-generic' }],
   renderHTML: () => ['div', { class: 'kx-top kx-generic' }, 0],
+})
+
+/** Служебные абзацы урока: «Источники: …» (ученик не видит) и «Вопрос или
+ *  комментарий к уроку» (ученик видит карточкой «Задать вопрос»). В редакторе —
+ *  свёрнутой строкой: по тексту урока они не нужны, но править их можно,
+ *  раскрыв. Текст абзаца сохраняется как есть (nodeToChunk → partsToText). */
+function ServiceView({ node }: NodeViewProps) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  const ask = node.attrs.kind === 'ask'
+  const Icon = ask ? MessageCircleQuestion : FileText
+  return (
+    <NodeViewWrapper className={`kx-top kx-card kx-fold kx-service${open ? ' is-open' : ''}`}>
+      <div className="kx-fold-head" contentEditable={false}>
+        <span className="kx-tile"><Icon size="1.0625em" /></span>
+        <span className="kx-fold-note">{ask ? t('Вопрос по уроку — ученик видит карточку «Задать вопрос»') : t('Источники — ученик не видит')}</span>
+        <button type="button" className="kx-pill" onMouseDown={e => e.preventDefault()} onClick={() => setOpen(v => !v)} aria-expanded={open}>
+          {open ? t('Скрыть') : t('Показать')}<ChevronDown size="1.1em" style={{ transform: open ? 'rotate(180deg)' : 'none' }} />
+        </button>
+      </div>
+      <NodeViewContent className="kx-fold-body" />
+    </NodeViewWrapper>
+  )
+}
+const KService = TNode.create({
+  name: 'kService', ...top, content: 'kPart+',
+  addAttributes: () => ({ ...srcAttr, kind: { default: 'sources', rendered: false } }),
+  parseHTML: () => [{ tag: 'div.kx-service-block' }],
+  renderHTML: () => ['div', { class: 'kx-service-block' }, 0],
+  addNodeView: () => ReactNodeViewRenderer(ServiceView),
 })
 
 const KHero = TNode.create({
@@ -457,7 +487,7 @@ export default function KonspektRichEditor(props: KonspektRichProps) {
       }),
       structureExtension,
       Doc, KText, KTitle, KHeading, KQuote, KSteps, KStep, KErr, KFormula,
-      KGeneric, KHero, KMeta, KCallout, KDetails, KReveal, KPrompt, KErrors, KFigure,
+      KGeneric, KService, KHero, KMeta, KCallout, KDetails, KReveal, KPrompt, KErrors, KFigure,
       Shortcuts,
       Extension.create({
         name: 'emptyBlockInsert',

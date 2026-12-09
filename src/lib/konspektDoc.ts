@@ -141,6 +141,11 @@ export function chunkToJSON(chunk: string): JNode {
   const fig = FIGURE.exec(chunk.trim())
   if (fig) return { type: 'kFigure', attrs: { src, key: fig[2].slice(4), caption: trimKonspektChunk(fig[1]) } }
 
+  // Служебные абзацы: источники норм и «Вопрос или комментарий к уроку» — в
+  // редакторе свёрнутой строкой (KService), текст тот же, что у обычного абзаца.
+  if (/^Источники:/.test(chunk.trim()) || /^\*\*Вопрос или комментарий к уроку\.\*\*/.test(chunk.trim())) {
+    return { type: 'kService', attrs: { src, kind: /^Источники:/.test(chunk.trim()) ? 'sources' : 'ask' }, content: linesToParts(chunk) }
+  }
   const lead = LEAD.exec(chunk)
   const reveal = revealKind(chunk)
   if (reveal && lead) {

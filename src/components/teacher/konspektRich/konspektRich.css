@@ -209,3 +209,7 @@ button.kx-tile { cursor: pointer; }
   .kx-inline-add { transition: none; }
   .kx-inline-anchor:hover .kx-inline-add, .kx-inline-add:focus-visible { transform: none; }
 }
+
+/* Служебные абзацы (источники, вопрос по уроку): свёрнуты, пока не нажали «Показать». */
+.kx-service:not(.is-open) .kx-fold-body { display: none; }
+.kx-service:not(.is-open) .kx-fold-head { padding-bottom: 0.75em; }
