@@ -124,7 +124,7 @@ export default function HeroSection({ onLogin, newYear = false }: HeroProps) {
       </div>
       {newYear && <NyHeroDecor />}
 
-      <div className="relative mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pt-[112px] sm:px-8 lg:h-[960px] lg:pt-[130px]">
+      <div data-hero-stage className="relative mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pt-[112px] sm:px-8 lg:h-[960px] lg:pt-[130px]">
         <div className="flex w-full max-w-[900px] flex-col items-center gap-[22px] text-center">
           <h1 className="text-[38px] font-bold leading-[1.04] tracking-[-1px] text-[var(--color-text)] sm:text-[52px] lg:text-[68px] lg:tracking-[-1.7px]">
             {t('Учите с огоньком —')}

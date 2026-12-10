@@ -1,20 +1,31 @@
 /* Новогоднее оформление сайта. Всё под префиксом lpny- и классом .lpny на корне
    страницы: нет класса — нет ни одного правила в деле. См. LandingNewYear.tsx. */
 
-/* ── Снег ───────────────────────────────────────────────────────────────── */
+/* ── Снег: три плана глубины ────────────────────────────────────────────── */
 /* Под шапкой сайта (z-30) и окнами входа/заявки, поверх содержимого. */
 .lpny-snow { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
-.lpny-snow > i {
-  position: absolute; top: -12px; border-radius: 50%; background: #fff;
+.lpny-snow > i { position: absolute; top: -32px; animation: lpny-fall linear infinite; will-change: translate; }
+.lpny-snow > i > b {
+  display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff;
   /* белые хлопья на светлом фоне держит мягкая сиреневая кайма */
   box-shadow: 0 0 0 0.5px rgba(150, 130, 230, 0.28), 0 0 7px rgba(130, 110, 220, 0.42);
-  animation: lpny-fall linear infinite; will-change: translate;
+  animation: lpny-sway var(--lpny-sway-dur) ease-in-out infinite alternate;
 }
-@keyframes lpny-fall { from { translate: 0 0; } to { translate: var(--lpny-drift) calc(100dvh + 24px); } }
+.lpny-snow > .lpny-snow__far > b { box-shadow: 0 0 5px rgba(130, 110, 220, 0.5); }
+/* ближний план — снежинки-звёздочки: шесть лучей, слегка не в фокусе, вращаются */
+.lpny-snow > .lpny-snow__near > b {
+  border-radius: 0; box-shadow: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M12 5.2 9.6 3.4M12 5.2l2.4-1.8M12 18.8l-2.4 1.8M12 18.8l2.4 1.8M6.1 8.6 5.7 5.6M6.1 8.6 3.3 9.8M17.9 15.4l.4 3M17.9 15.4l2.8-1.2M6.1 15.4l-.4 3M6.1 15.4 3.3 14.2M17.9 8.6l.4-3M17.9 8.6l2.8 1.2'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 0 2.5px rgba(120, 100, 220, 0.75)) blur(0.4px);
+  animation: lpny-sway-spin var(--lpny-sway-dur) ease-in-out infinite alternate;
+}
+@keyframes lpny-fall { from { translate: 0 0; } to { translate: 0 calc(100dvh + 64px); } }
+@keyframes lpny-sway { from { translate: calc(var(--lpny-sway) * -1) 0; } to { translate: var(--lpny-sway) 0; } }
+@keyframes lpny-sway-spin { from { translate: calc(var(--lpny-sway) * -1) 0; rotate: -40deg; } to { translate: var(--lpny-sway) 0; rotate: 50deg; } }
 @media (max-width: 767px) {
-  /* на телефоне хлопьев вдвое меньше — не мешают читать */
+  /* на телефоне снега вдвое меньше и он мельче — не мешает читать */
   .lpny-snow > i:nth-child(2n) { display: none; }
-  .lpny-snow > i { scale: 0.62; }
+  .lpny-snow > i { scale: 0.7; }
 }
 
 /* ── Гирлянда ───────────────────────────────────────────────────────────── */
@@ -44,28 +55,74 @@
   .lpny-garland__strip { scale: 0.72; transform-origin: 50% 0; }
 }
 
-/* ── Сугроб и наклейки первого экрана ───────────────────────────────────── */
-.lpny-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; }
+/* ── Зимняя сцена первого экрана ────────────────────────────────────────── */
+/* Под сцену первый экран на ПК становится выше на 80 px: внизу появляется
+   полоса снега, где стоят ёлка со снеговиком и оленёнок с санями. */
+@media (min-width: 1024px) {
+  .lpny [data-hero-stage] { height: 1040px; }
+}
+.lpny-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 220px; pointer-events: none; }
 .lpny-drift { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lpny-st { position: absolute; width: auto; max-width: none; filter: drop-shadow(0 8px 12px rgba(60, 40, 140, 0.2)); }
-/* Сцена первого экрана — 1440 по центру: наклейки стоят от её краёв, в углах
-   под карточками, середина под Огоньком свободна. */
-.lpny-st--firs { left: max(8px, calc(50% - 700px)); bottom: 34px; height: 118px; }
-.lpny-st--snowman { left: max(118px, calc(50% - 590px)); bottom: 22px; height: 92px; }
-.lpny-st--gifts { right: max(8px, calc(50% - 690px)); bottom: 28px; height: 104px; }
-.lpny-st--sled { right: max(112px, calc(50% - 586px)); bottom: 20px; height: 70px; }
+.lpny-sc { position: absolute; width: auto; max-width: none; filter: drop-shadow(0 10px 14px rgba(60, 40, 140, 0.22)); }
+/* Сцена первого экрана — 1440 по центру: предметы стоят от её краёв, в углах
+   под карточками; середина под Огоньком свободна. */
+.lpny-sc--tree { left: max(4px, calc(50% - 714px)); bottom: 56px; height: 250px; }
+.lpny-sc--snowman { left: calc(50% - 524px); bottom: 20px; height: 128px; }
+.lpny-sc--sleigh { right: max(6px, calc(50% - 704px)); bottom: 26px; height: 150px; }
+/* оленёнок развёрнут к саням спиной — везёт их влево, к Огоньку */
+.lpny-sc--deer { right: max(200px, calc(50% - 506px)); bottom: 22px; height: 150px; transform: scaleX(-1); filter: drop-shadow(0 10px 14px rgba(60, 40, 140, 0.22)); }
+.lpny-sc--tree { animation: lpny-twinkle 3.2s ease-in-out infinite; }
+@keyframes lpny-twinkle {
+  0%, 100% { filter: drop-shadow(0 10px 14px rgba(60, 40, 140, 0.22)) brightness(1); }
+  50% { filter: drop-shadow(0 10px 14px rgba(60, 40, 140, 0.22)) drop-shadow(0 0 14px rgba(255, 200, 90, 0.45)) brightness(1.06); }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  /* айпад в ландшафте: сцена уже — снеговик уступает место ёлке, ёлка ниже */
+  .lpny-sc--snowman { display: none; }
+  .lpny-sc--tree { height: 190px; bottom: 30px; }
+  .lpny-sc--sleigh, .lpny-sc--deer { height: 124px; }
+  .lpny-sc--deer { right: 170px; }
+}
 @media (max-width: 1023px) {
-  .lpny-ground { height: 72px; }
-  .lpny-st--firs { left: 6px; bottom: 2px; height: 58px; }
-  .lpny-st--gifts { right: 8px; bottom: 2px; height: 52px; }
-  .lpny-st--snowman, .lpny-st--sled { display: none; }
+  /* телефон и айпад в портрете: под карточками — полоса снега со сценой */
+  .lpny [data-hero-stage] { padding-bottom: 76px; }
+  .lpny-ground { height: 170px; }
+  .lpny-sc--tree { left: 4px; bottom: 12px; height: 124px; }
+  .lpny-sc--sleigh { right: 6px; bottom: 14px; height: 78px; }
+  .lpny-sc--deer { right: 108px; bottom: 12px; height: 80px; }
+  .lpny-sc--snowman { display: none; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .lpny-sc--snowman { display: block; left: 120px; bottom: 12px; height: 92px; }
 }
 
-/* ── Колпак Огонька ─────────────────────────────────────────────────────── */
-.lpny-hat {
-  position: absolute; left: 31.5%; top: -2.5%; width: 48%; height: auto; overflow: visible;
-  rotate: 9deg; filter: drop-shadow(0 6px 8px rgba(60, 30, 120, 0.28));
+/* ── Новогодний Огонёк ──────────────────────────────────────────────────── */
+/* Стоит в том же месте, что обычный; чуть шире из-за колпака и бенгальского огня. */
+.lpny-og { position: absolute; left: 50%; bottom: 0; height: 104%; aspect-ratio: 626 / 920; translate: -50% 0; animation: lpny-breathe 3.8s ease-in-out infinite; transform-origin: 50% 100%; }
+.lpny-og > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; user-select: none; pointer-events: none; }
+@keyframes lpny-breathe { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-5px) scale(0.992, 1.012); } }
+/* Искры бенгальского огня: три звёздочки вспыхивают по очереди и разлетаются. */
+.lpny-sparkler { position: absolute; left: 93.5%; top: 52.6%; width: 0; height: 0; }
+.lpny-sparkler::before {
+  content: ''; position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 236, 170, 0.95), rgba(255, 190, 80, 0.45) 45%, rgba(255, 190, 80, 0));
+  animation: lpny-flare 0.9s ease-in-out infinite alternate;
 }
+.lpny-sparkler > i {
+  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px;
+  background: #FFE9A6; filter: drop-shadow(0 0 4px #FFB640);
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+  animation: lpny-spark 1.4s ease-out infinite; opacity: 0;
+}
+.lpny-sparkler > i:nth-child(1) { --lpny-sx: -22px; --lpny-sy: -26px; }
+.lpny-sparkler > i:nth-child(2) { --lpny-sx: 24px; --lpny-sy: -18px; animation-delay: 0.45s; }
+.lpny-sparkler > i:nth-child(3) { --lpny-sx: 4px; --lpny-sy: 26px; animation-delay: 0.9s; }
+@keyframes lpny-spark {
+  0% { transform: translate(0, 0) scale(0.3) rotate(0deg); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(var(--lpny-sx), var(--lpny-sy)) scale(1) rotate(90deg); opacity: 0; }
+}
+@keyframes lpny-flare { from { transform: scale(0.8); opacity: 0.7; } to { transform: scale(1.15); opacity: 1; } }
 
 /* ── Снежные шапки на карточках первого экрана ──────────────────────────── */
 .lpny #top .lp-tilt { position: relative; }
@@ -101,5 +158,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lpny-snow > i { animation: none; top: var(--lpny-y); }
-  .lpny-garland__strip > i { animation: none; }
+  .lpny-snow > i > b, .lpny-garland__strip > i, .lpny-og, .lpny-sc--tree, .lpny-sparkler::before { animation: none; }
+  .lpny-sparkler > i { animation: none; opacity: 0; }
 }

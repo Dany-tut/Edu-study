@@ -19,26 +19,38 @@ const rnd = (i: number, salt: number) => {
 
 // ── снег по всей странице ───────────────────────────────────────────────
 
-const FLAKES = Array.from({ length: 30 }, (_, i) => ({
-  left: rnd(i, 1) * 100,
-  y: rnd(i, 2) * 100,
-  size: Math.round(4 + rnd(i, 3) * 6),
-  dur: 11 + rnd(i, 4) * 10,
-  delay: -rnd(i, 5) * 21,
-  drift: Math.round((rnd(i, 6) - 0.5) * 70),
-  o: 0.5 + rnd(i, 7) * 0.45,
-}))
+/** Три плана глубины: дальний — мелкая медленная крупа, средний — хлопья,
+ *  ближний — редкие крупные снежинки-звёздочки, слегка не в фокусе. Каждая
+ *  падает и при этом покачивается из стороны в сторону в своём ритме. */
+type Flake = { layer: 'far' | 'mid' | 'near'; left: number; y: number; size: number; dur: number; delay: number; sway: number; swayDur: number; o: number }
+const layer = (name: Flake['layer'], count: number, salt: number, size: [number, number], dur: [number, number], sway: number, o: [number, number]): Flake[] =>
+  Array.from({ length: count }, (_, i) => ({
+    layer: name,
+    left: rnd(i, salt + 1) * 100,
+    y: rnd(i, salt + 2) * 100,
+    size: Math.round(size[0] + rnd(i, salt + 3) * (size[1] - size[0])),
+    dur: dur[0] + rnd(i, salt + 4) * (dur[1] - dur[0]),
+    delay: -rnd(i, salt + 5) * dur[1],
+    sway: Math.round((0.5 + rnd(i, salt + 6) * 0.5) * sway) * (rnd(i, salt + 8) > 0.5 ? 1 : -1),
+    swayDur: 3.2 + rnd(i, salt + 7) * 3.4,
+    o: o[0] + rnd(i, salt + 9) * (o[1] - o[0]),
+  }))
+const FLAKES: Flake[] = [
+  ...layer('far', 26, 10, [3, 5], [18, 28], 14, [0.45, 0.8]),
+  ...layer('mid', 18, 30, [6, 9], [12, 18], 26, [0.6, 0.95]),
+  ...layer('near', 9, 50, [16, 26], [9, 13], 40, [0.7, 0.95]),
+]
 
-/** Редкие хлопья поверх страницы. Не ловят клики и стоят под шапкой сайта. */
+/** Снег поверх страницы. Не ловит клики и стоит под шапкой сайта. */
 export function NySnow() {
   return (
     <div aria-hidden className="lpny-snow">
       {FLAKES.map((f, i) => (
-        <i key={i} style={{
+        <i key={i} className={`lpny-snow__${f.layer}`} style={{
           left: `${f.left}%`, width: f.size, height: f.size, opacity: f.o,
           animationDuration: `${f.dur}s`, animationDelay: `${f.delay}s`,
-          '--lpny-y': `${f.y}%`, '--lpny-drift': `${f.drift}px`,
-        } as CSSProperties} />
+          '--lpny-y': `${f.y}%`, '--lpny-sway': `${f.sway}px`, '--lpny-sway-dur': `${f.swayDur}s`,
+        } as CSSProperties}><b /></i>
       ))}
     </div>
   )
@@ -80,67 +92,56 @@ function Garland() {
   )
 }
 
-// ── первый экран: гирлянда, сугроб и наклейки на снегу ──────────────────
+// ── первый экран: гирлянда и зимняя сцена внизу ─────────────────────────
+
+/** Картинки сцены — 3D в стиле Огонька (исходники: design/new-year-2027/landing). */
+const scene = (name: string) => `/season/new-year/landing/${name}.webp`
 
 export function NyHeroDecor() {
   return (
     <>
       <Garland />
       <div aria-hidden className="lpny-ground">
-        <svg className="lpny-drift" viewBox="0 0 1440 120" preserveAspectRatio="none">
+        <svg className="lpny-drift" viewBox="0 0 1440 220" preserveAspectRatio="none">
           <defs>
+            <linearGradient id="lpny-far" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#DCD4FF" />
+              <stop offset="1" stopColor="#DCD4FF" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="lpny-mid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#EFEBFF" />
+              <stop offset="0.7" stopColor="#EFEBFF" />
+              <stop offset="1" stopColor="#EFEBFF" stopOpacity="0" />
+            </linearGradient>
             <linearGradient id="lpny-near" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#fff" />
-              <stop offset="0.55" stopColor="#fff" />
+              <stop offset="0.6" stopColor="#fff" />
               <stop offset="1" stopColor="#fff" stopOpacity="0" />
             </linearGradient>
-            <linearGradient id="lpny-far" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#E2DBFF" />
-              <stop offset="1" stopColor="#E2DBFF" stopOpacity="0" />
-            </linearGradient>
           </defs>
-          <path fill="url(#lpny-far)" d="M0 46 C160 6 330 14 520 40 C700 64 860 18 1040 22 C1200 26 1330 52 1440 30 V120 H0 Z" />
-          <path fill="url(#lpny-near)" d="M0 70 C140 40 300 78 470 62 C650 44 800 84 980 66 C1150 50 1300 36 1440 62 V120 H0 Z" />
+          <path fill="url(#lpny-far)" d="M0 70 C140 20 300 24 470 62 C640 98 800 30 980 34 C1160 38 1310 80 1440 44 V220 H0 Z" />
+          <path fill="url(#lpny-mid)" d="M0 112 C120 74 270 70 430 104 C600 138 760 92 930 100 C1110 108 1280 70 1440 98 V220 H0 Z" />
+          <path fill="url(#lpny-near)" d="M0 150 C150 118 310 152 480 138 C660 122 810 158 990 142 C1160 128 1310 114 1440 140 V220 H0 Z" />
         </svg>
-        <img src={img('firs')} alt="" className="lpny-st lpny-st--firs" />
-        <img src={img('snowman-lab')} alt="" className="lpny-st lpny-st--snowman" />
-        <img src={img('sled')} alt="" className="lpny-st lpny-st--sled" />
-        <img src={img('gifts')} alt="" className="lpny-st lpny-st--gifts" />
+        <img src={scene('tree')} alt="" className="lpny-sc lpny-sc--tree" />
+        <img src={scene('snowman')} alt="" className="lpny-sc lpny-sc--snowman" />
+        <img src={scene('deer')} alt="" className="lpny-sc lpny-sc--deer" />
+        <img src={scene('sleigh')} alt="" className="lpny-sc lpny-sc--sleigh" />
       </div>
     </>
   )
 }
 
-// ── колпак Огонька ──────────────────────────────────────────────────────
+// ── новогодний Огонёк ───────────────────────────────────────────────────
 
-/** Колпак сидит на кончике пламени. Размеры и место — в долях картинки Огонька
- *  (ogonek-wave.webp), поэтому колпак держится на месте при любом размере. */
-export function NyHat() {
+/** Огонёк в колпаке и шарфе с бенгальским огнём — вместо обычного на первом
+ *  экране. Искры на кончике бенгальского огня живые: место задано в долях
+ *  картинки, поэтому держатся на месте при любом размере. */
+export function NyOgonek() {
   return (
-    <svg aria-hidden className="lpny-hat" viewBox="0 0 140 120">
-      <defs>
-        <linearGradient id="lpny-hat-red" x1="0.15" y1="0" x2="0.85" y2="1">
-          <stop offset="0" stopColor="#FF7A7A" />
-          <stop offset="0.45" stopColor="#F0364F" />
-          <stop offset="1" stopColor="#B8173A" />
-        </linearGradient>
-        <linearGradient id="lpny-hat-fur" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" />
-          <stop offset="1" stopColor="#DCD3FF" />
-        </linearGradient>
-        <radialGradient id="lpny-hat-pom" cx="0.38" cy="0.32" r="0.75">
-          <stop offset="0" stopColor="#fff" />
-          <stop offset="1" stopColor="#D6CCFF" />
-        </radialGradient>
-      </defs>
-      {/* колпак: широкое основание, кончик заваливается вправо */}
-      <path fill="url(#lpny-hat-red)" d="M22 88 C24 50 46 12 84 12 C106 12 122 28 124 50 C116 46 108 46 102 50 C100 40 92 36 86 40 C98 54 106 70 108 88 Z" />
-      {/* блик */}
-      <path fill="#fff" opacity="0.28" d="M38 70 C40 46 54 26 74 20 C58 30 48 48 46 72 Z" />
-      {/* помпон */}
-      <circle cx="114" cy="58" r="13" fill="url(#lpny-hat-pom)" />
-      {/* меховая опушка */}
-      <rect x="10" y="78" width="110" height="26" rx="13" fill="url(#lpny-hat-fur)" />
-    </svg>
+    <div className="lpny-og">
+      <img src={scene('og')} alt="" draggable={false} decoding="async" />
+      <span aria-hidden className="lpny-sparkler"><i /><i /><i /></span>
+    </div>
   )
 }
