@@ -23,9 +23,9 @@ function ih(h: number, rh: number) { return h * rh + (h - 1) * GAP }
 function toGridDX(px: number, cw: number, cols: number) { return Math.round(px / (colW(cw, cols) + GAP)) }
 function toGridDY(py: number, rh: number) { return Math.round(py / (rh + GAP)) }
 // ── WidgetShell ─────────────────────────────────────────────────────────
-type ShellProps = { item: LayoutItem; editMode: boolean; onRemove: (id: string) => void }
+type ShellProps = { item: LayoutItem; editMode: boolean; separatePreparation: boolean; onRemove: (id: string) => void }
 
-function WidgetShell({ item, editMode, onRemove }: ShellProps) {
+function WidgetShell({ item, editMode, separatePreparation, onRemove }: ShellProps) {
   const t = useT()
   const def = getWidgetDef(item.type)
   const shellRef = useRef<HTMLDivElement>(null)
@@ -56,7 +56,10 @@ function WidgetShell({ item, editMode, onRemove }: ShellProps) {
             <Skeleton.Text lines={2} style={{ marginTop: 'auto' }} />
           </div>
         }>
-          <Comp />
+          <Comp
+            separatePreparation={item.type === 'today-schedule' ? separatePreparation : undefined}
+            compactPreparation={item.type === 'lesson-readiness' && item.h === 2 ? true : undefined}
+          />
         </Suspense>
       </WidgetBoundary>
 
@@ -271,6 +274,8 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
     return maxY > 0 ? ih(maxY, rowH) : 0
   }, [liveItems, rowH])
 
+  const separatePreparation = liveItems.some(item => item.type === 'lesson-readiness')
+
   return (
     <div className="desk-scroll-region" ref={scrollRef} data-desk-scroll style={editMode ? {
       // Fixed overlay so it escapes dashboard-root's overflow:hidden → free scroll
@@ -346,7 +351,7 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
                   touchAction: 'none',
                 }}
               >
-                <WidgetShell item={item} editMode={editMode} onRemove={id => onUpdateItems([...viewItems.filter(item => item.i !== id), ...desk.items.filter(item => hiddenWidgets?.includes(item.type))])} />
+                <WidgetShell item={item} editMode={editMode} separatePreparation={separatePreparation} onRemove={id => onUpdateItems([...viewItems.filter(item => item.i !== id), ...desk.items.filter(item => hiddenWidgets?.includes(item.type))])} />
 
                 {editMode && (
                   <>

@@ -10,7 +10,7 @@ import TeacherLessonReadiness from './TeacherLessonReadiness'
 // (на ПК правая кнопка) — меню переноса. Отдельной вкладки «Расписание» больше
 // нет, перенос делается прямо отсюда. Кнопка в шапке переключает виджет на
 // сетку недели — растяни виджет, и это полный календарь.
-export default function WidgetTodaySchedule({ useWeek, readOnly }: { useWeek?: typeof useTeacherWeek; readOnly?: boolean } = {}) {
+export default function WidgetTodaySchedule({ useWeek, readOnly, separatePreparation }: { useWeek?: typeof useTeacherWeek; readOnly?: boolean; separatePreparation?: boolean } = {}) {
   const teacherGuides = useTeacherGuides()
   const openLessonEditor = useTeacher(s => s.openLessonEditor)
   const openGradebook = useTeacher(s => s.openGradebook)
@@ -35,7 +35,7 @@ export default function WidgetTodaySchedule({ useWeek, readOnly }: { useWeek?: t
           onAttendance={item => openGradebook(item.id)}
           gridToggle
         />
-        {!readOnly && <TeacherLessonReadiness embedded />}
+        {!readOnly && !separatePreparation && <TeacherLessonReadiness embedded />}
       </div>
     </div>
   )

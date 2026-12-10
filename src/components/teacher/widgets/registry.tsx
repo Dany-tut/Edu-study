@@ -1,6 +1,6 @@
 import { lazy, type ComponentType } from 'react'
 import { WIDGET_LAYOUTS, type WidgetCellSize } from '../../../lib/widgetLayouts'
-import { CreditCard, Users, Wallet, AlertCircle, LayoutList, Clock, Bell, CheckCircle2, TrendingUp, Layers, Sparkles, Send, FileText } from '../../icons/appIcons'
+import { CalendarCheck, CreditCard, Users, Wallet, AlertCircle, LayoutList, Clock, Bell, CheckCircle2, TrendingUp, Layers, Sparkles, Send, FileText } from '../../icons/appIcons'
 import type { FeatureKey } from '../../../lib/teacherFeatures'
 import type { LucideIcon } from '../../icons/appIcons'
 import { retryImport } from '../../../lib/chunkError'
@@ -13,6 +13,7 @@ const WidgetGroupsList        = lazy(() => retryImport(() => import('./WidgetGro
 const WidgetAttentionStudents = lazy(() => retryImport(() => import('./WidgetAttentionStudents')))
 const WidgetTodayStats        = lazy(() => retryImport(() => import('./WidgetTodayStats')))
 const WidgetTodaySchedule     = lazy(() => retryImport(() => import('./WidgetTodaySchedule')))
+const WidgetLessonReadiness = lazy(() => retryImport(() => import('./WidgetLessonReadiness')))
 const WidgetTodayReminders    = lazy(() => retryImport(() => import('./WidgetTodayReminders')))
 const WidgetTodayTasks        = lazy(() => retryImport(() => import('./WidgetTodayTasks')))
 // Individual stat widgets
@@ -58,7 +59,7 @@ export type WidgetDef = {
   /** Виджет функции-автоматизации: виден на столе и в «Добавить виджет»,
    *  только пока функция выдана и включена (teacherFeatures). */
   feature?: FeatureKey
-  component: ComponentType
+  component: ComponentType<{ separatePreparation?: boolean; compactPreparation?: boolean }>
 }
 
 export const WIDGET_REGISTRY: WidgetDef[] = [
@@ -181,6 +182,17 @@ export const WIDGET_REGISTRY: WidgetDef[] = [
     defaultW: 3, defaultH: 3,
     minW: 1, minH: 1, minWidthPx: 320, minHeightPx: 240,
     component: WidgetTodaySchedule,
+  },
+  {
+    type: 'lesson-readiness',
+    label: 'Подготовка к урокам',
+    icon: CalendarCheck,
+    iconBg: 'var(--color-purple-soft)',
+    iconColor: 'var(--color-accent)',
+    description: 'Видео, презентации и конспекты на сегодня и завтра',
+    defaultW: 3, defaultH: 3,
+    minW: 2, minH: 2, minWidthPx: 270, minHeightPx: 176,
+    component: WidgetLessonReadiness,
   },
   {
     type: 'today-reminders',
