@@ -10,6 +10,8 @@ import { submitLead } from '../lib/leads'
 import { useLang, useT } from '../lib/i18n'
 import { Alert } from '../components/Alert'
 import HeroSection, { LandingHeader } from '../components/landing/b/HeroSection'
+import { NySnow } from '../components/landing/ny/LandingNewYear'
+import { useLandingNewYear } from '../lib/landingSeason'
 
 // Лендинг B · «Огонёк-проводник» (Figma «Искра», стр. «11 · Сайт — редизайн»).
 // Первый экран — в главном куске, всё ниже — лениво (BelowFold): заголовок и
@@ -28,6 +30,9 @@ export default function LandingPage() {
   // кусок) — сюда приходят только события. Тариф можно передать через data-plan.
   const openLead = (plan = '') => window.dispatchEvent(new CustomEvent('iskra:lead', { detail: { plan } }))
   const openLogin = () => window.dispatchEvent(new Event('iskra:login'))
+  // Новогоднее оформление — отдельный блок (components/landing/ny), выключается
+  // в админке: «Праздничная тема» → Новый год → «Новогоднее оформление сайта».
+  const newYear = useLandingNewYear()
 
   // Сайт — только в светлой теме (решение Дани 10.12): тёмная давала артефакты.
   // Атрибут ставим лишь на время лендинга; выбор темы кабинета не трогаем.
@@ -56,9 +61,10 @@ export default function LandingPage() {
   }, [])
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[var(--color-bg)] text-[var(--color-text)]">
+    <div className={`min-h-screen overflow-x-clip bg-[var(--color-bg)] text-[var(--color-text)]${newYear ? ' lpny' : ''}`}>
+      {newYear && <NySnow />}
       <LandingHeader onLogin={openLogin} />
-      <HeroSection onLogin={openLogin} />
+      <HeroSection onLogin={openLogin} newYear={newYear} />
       <Suspense fallback={<div style={{ minHeight: '100vh' }} />}>
         <BelowFold />
       </Suspense>

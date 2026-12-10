@@ -1,0 +1,105 @@
+/* Новогоднее оформление сайта. Всё под префиксом lpny- и классом .lpny на корне
+   страницы: нет класса — нет ни одного правила в деле. См. LandingNewYear.tsx. */
+
+/* ── Снег ───────────────────────────────────────────────────────────────── */
+/* Под шапкой сайта (z-30) и окнами входа/заявки, поверх содержимого. */
+.lpny-snow { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+.lpny-snow > i {
+  position: absolute; top: -12px; border-radius: 50%; background: #fff;
+  /* белые хлопья на светлом фоне держит мягкая сиреневая кайма */
+  box-shadow: 0 0 0 0.5px rgba(150, 130, 230, 0.28), 0 0 7px rgba(130, 110, 220, 0.42);
+  animation: lpny-fall linear infinite; will-change: translate;
+}
+@keyframes lpny-fall { from { translate: 0 0; } to { translate: var(--lpny-drift) calc(100dvh + 24px); } }
+@media (max-width: 767px) {
+  /* на телефоне хлопьев вдвое меньше — не мешают читать */
+  .lpny-snow > i:nth-child(2n) { display: none; }
+  .lpny-snow > i { scale: 0.62; }
+}
+
+/* ── Гирлянда ───────────────────────────────────────────────────────────── */
+.lpny-garland {
+  position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 70px);
+  height: 64px; overflow: hidden; pointer-events: none;
+}
+.lpny-garland__strip { position: absolute; left: 50%; top: 0; height: 100%; translate: -50% 0; }
+.lpny-garland__strip > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.lpny-garland__strip path { fill: none; stroke: #6B5FB0; stroke-width: 1.6; opacity: 0.75; }
+.lpny-garland__strip > i {
+  position: absolute; width: 10px; height: 14px; margin-left: -5px; margin-top: 2px;
+  border-radius: 50% 50% 46% 46%; background: var(--lpny-bulb);
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--lpny-bulb) 70%, transparent);
+  animation: lpny-blink 2.1s ease-in-out infinite;
+}
+.lpny-garland__strip > i::before {
+  content: ''; position: absolute; left: 2.5px; right: 2.5px; top: -3px; height: 4px; border-radius: 1px; background: #5A4FA0;
+}
+@keyframes lpny-blink {
+  0%, 100% { opacity: 1; box-shadow: 0 0 12px 3px color-mix(in srgb, var(--lpny-bulb) 70%, transparent); }
+  50% { opacity: 0.45; box-shadow: 0 0 3px 0 color-mix(in srgb, var(--lpny-bulb) 60%, transparent); }
+}
+@media (max-width: 1023px) {
+  /* на телефоне и айпаде в портрете заголовок ближе к шапке — гирлянда мельче */
+  .lpny-garland { top: calc(env(safe-area-inset-top, 0px) + 66px); height: 48px; }
+  .lpny-garland__strip { scale: 0.72; transform-origin: 50% 0; }
+}
+
+/* ── Сугроб и наклейки первого экрана ───────────────────────────────────── */
+.lpny-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; }
+.lpny-drift { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lpny-st { position: absolute; width: auto; max-width: none; filter: drop-shadow(0 8px 12px rgba(60, 40, 140, 0.2)); }
+/* Сцена первого экрана — 1440 по центру: наклейки стоят от её краёв, в углах
+   под карточками, середина под Огоньком свободна. */
+.lpny-st--firs { left: max(8px, calc(50% - 700px)); bottom: 34px; height: 118px; }
+.lpny-st--snowman { left: max(118px, calc(50% - 590px)); bottom: 22px; height: 92px; }
+.lpny-st--gifts { right: max(8px, calc(50% - 690px)); bottom: 28px; height: 104px; }
+.lpny-st--sled { right: max(112px, calc(50% - 586px)); bottom: 20px; height: 70px; }
+@media (max-width: 1023px) {
+  .lpny-ground { height: 72px; }
+  .lpny-st--firs { left: 6px; bottom: 2px; height: 58px; }
+  .lpny-st--gifts { right: 8px; bottom: 2px; height: 52px; }
+  .lpny-st--snowman, .lpny-st--sled { display: none; }
+}
+
+/* ── Колпак Огонька ─────────────────────────────────────────────────────── */
+.lpny-hat {
+  position: absolute; left: 31.5%; top: -2.5%; width: 48%; height: auto; overflow: visible;
+  rotate: 9deg; filter: drop-shadow(0 6px 8px rgba(60, 30, 120, 0.28));
+}
+
+/* ── Снежные шапки на карточках первого экрана ──────────────────────────── */
+.lpny #top .lp-tilt { position: relative; }
+.lpny #top .lp-tilt::before {
+  content: ''; position: absolute; left: 22px; right: 22px; top: -7px; height: 15px; pointer-events: none;
+  background:
+    linear-gradient(#fff, #fff) top / 100% 7px no-repeat,
+    radial-gradient(circle 6px at 50% 6px, #fff 96%, transparent) 0 0 / 22px 13px repeat-x,
+    radial-gradient(circle 4px at 50% 7px, #fff 96%, transparent) 11px 2px / 22px 13px repeat-x;
+  border-radius: 7px 7px 0 0;
+  filter: drop-shadow(0 1.5px 1.5px rgba(110, 90, 200, 0.32));
+}
+
+/* ── Наклейки у заголовков секций (только широкий экран: по бокам от
+      заголовка там пусто; на айпаде и телефоне места для них нет) ─────────── */
+@media (min-width: 1280px) {
+  .lpny :is(#how, #features, #student, #modes, #courses, #pricing, #faq, #lead)::after {
+    content: ''; position: absolute; top: var(--lpny-top, 96px); width: 96px; height: 96px; pointer-events: none;
+    background: var(--lpny-img) center / contain no-repeat;
+    filter: drop-shadow(0 8px 12px rgba(60, 40, 140, 0.2));
+  }
+  .lpny :is(#how, #student, #courses, #faq)::after { left: calc(50% - 600px); rotate: -9deg; }
+  .lpny :is(#features, #modes, #pricing, #lead)::after { right: calc(50% - 600px); rotate: 8deg; }
+  .lpny #how { --lpny-img: url(/season/new-year/s-bell.webp); }
+  .lpny #features { --lpny-img: url(/season/new-year/s-tree.webp); }
+  .lpny #student { --lpny-img: url(/season/new-year/s-penguin.webp); --lpny-top: 40px; }
+  .lpny #modes { --lpny-img: url(/season/new-year/s-flask.webp); }
+  .lpny #courses { --lpny-img: url(/season/new-year/s-dna.webp); }
+  .lpny #pricing { --lpny-img: url(/season/new-year/s-tangerine.webp); --lpny-top: -24px; }
+  .lpny #faq { --lpny-img: url(/season/new-year/s-deer.webp); }
+  .lpny #lead { --lpny-img: url(/season/new-year/s-sparkler.webp); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lpny-snow > i { animation: none; top: var(--lpny-y); }
+  .lpny-garland__strip > i { animation: none; }
+}

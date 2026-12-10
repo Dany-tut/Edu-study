@@ -9,8 +9,11 @@ import IskraMark from '../IskraMark'
 import { asset, PrimaryButton, SecondaryButton } from './kit'
 import './landing-motion.css'
 import HeroOgonek from './HeroOgonek'
+import { NyHeroDecor } from '../ny/LandingNewYear'
 
 type Actions = { onLogin: () => void }
+/** newYear — новогоднее оформление сайта (отдельный блок components/landing/ny). */
+type HeroProps = Actions & { newYear?: boolean }
 
 // Регистрация преподавателя — экран входа учителя: вход через Яндекс или VK сам
 // создаёт кабинет (самрег). Заявка осталась только для платных тарифов.
@@ -99,7 +102,7 @@ export function LandingHeader({ onLogin }: Actions) {
   )
 }
 
-export default function HeroSection({ onLogin }: Actions) {
+export default function HeroSection({ onLogin, newYear = false }: HeroProps) {
   const t = useT()
   return (
     <section id="top" className="relative w-full overflow-x-clip">
@@ -119,6 +122,7 @@ export default function HeroSection({ onLogin }: Actions) {
           />
         ))}
       </div>
+      {newYear && <NyHeroDecor />}
 
       <div className="relative mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pt-[112px] sm:px-8 lg:h-[960px] lg:pt-[130px]">
         <div className="flex w-full max-w-[900px] flex-col items-center gap-[22px] text-center">
@@ -137,7 +141,7 @@ export default function HeroSection({ onLogin }: Actions) {
         </div>
 
         {/* Огонёк на стеклянной подставке — живой (HeroOgonek). */}
-        <HeroOgonek />
+        <HeroOgonek newYear={newYear} />
 
         {/* ПК: карточки на своих местах сцены 1440. */}
         <div className="pointer-events-none absolute left-1/2 top-0 hidden h-[960px] w-[1440px] -translate-x-1/2 lg:block">

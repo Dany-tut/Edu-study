@@ -25,7 +25,7 @@ export type NewYearVariant = 'yolka' | 'polnoch' | 'shar'
 export type SeasonVariant = HalloweenVariant | NewYearVariant
 /** stickers и video — только у нового года: коллекция стикеров с подарками учителя
  *  и новогоднее оформление видеоурока. Хэллоуину их не показываем. */
-export type SeasonPart = 'hero' | 'decor' | 'track' | 'empty' | 'stickers' | 'video' | 'teacher'
+export type SeasonPart = 'hero' | 'decor' | 'track' | 'empty' | 'stickers' | 'video' | 'teacher' | 'landing'
 export type SeasonParts = Record<SeasonPart, boolean>
 /** ask — спрашивать ли ученика окном «Сейчас Хэллоуин — выбери тему» (иначе всем сразу
  *  включается variant). В базе лежит в parts.ask: отдельной колонки под флаг не заводили.
@@ -64,11 +64,13 @@ const NEW_YEAR_PARTS: { key: SeasonPart; title: string }[] = [
   { key: 'stickers', title: 'Стикеры за учёбу и подарки учителя' },
   { key: 'video', title: 'Новогодний видеоурок' },
   { key: 'teacher', title: 'Снег и гирлянда у преподавателей' },
+  // Сайт (лендинг) читает эту часть сам — lib/landingSeason.ts.
+  { key: 'landing', title: 'Новогоднее оформление сайта' },
 ]
 /** Части, которые есть у сезона, — для админки. */
 export const partsFor = (key: SeasonKey | undefined | null) => (key === 'new-year' ? NEW_YEAR_PARTS : PARTS)
 
-const ALL_ON: SeasonParts = { hero: true, decor: true, track: true, empty: true, stickers: true, video: true, teacher: true }
+const ALL_ON: SeasonParts = { hero: true, decor: true, track: true, empty: true, stickers: true, video: true, teacher: true, landing: true }
 
 const PREVIEW_KEY = 'season.preview'
 const personalKey = (key: SeasonKey | undefined) => `season.personal-${key ?? 'halloween'}`
