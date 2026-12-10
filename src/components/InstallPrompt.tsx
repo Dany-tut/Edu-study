@@ -32,7 +32,7 @@ const DISMISS_KEY = 'pwa_install_dismissed_v1'
 function dismissed(): boolean { try { return localStorage.getItem(DISMISS_KEY) === '1' } catch { return false } }
 function markDismissed() { try { localStorage.setItem(DISMISS_KEY, '1') } catch { /**/ } }
 
-export default function InstallPrompt() {
+export default function InstallPrompt({ manualOnly = false }: { manualOnly?: boolean }) {
   const [canPrompt, setCanPrompt] = useState(hasInstallPrompt())
   const [hidden, setHidden] = useState(() => dismissed() || isStandalone())
   // Открыли строкой в профиле: показываем, даже если сами бы не предложили.
@@ -49,9 +49,13 @@ export default function InstallPrompt() {
   // Android — когда браузер дал системное окно. ПК — только по строке в профиле.
   const autoEligible = (PLATFORM === 'iphone' || PLATFORM === 'ipad')
     || (PLATFORM === 'android' && support === 'native')
-  const open = !hidden && !isStandalone() && (forced || autoEligible)
+  const open = !hidden && !isStandalone() && (forced || (!manualOnly && autoEligible))
 
-  const onClose = useCallback(() => { setHidden(true); setForced(false); markDismissed() }, [])
+  const onClose = useCallback(() => {
+    setHidden(true)
+    setForced(false)
+    if (!manualOnly) markDismissed()
+  }, [manualOnly])
   const onInstall = useCallback(async () => {
     if (await promptInstall()) setHidden(true)
   }, [])

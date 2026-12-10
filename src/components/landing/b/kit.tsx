@@ -7,8 +7,13 @@
 // поверх с теми же отступами наружу, что в макете.
 
 import type { CSSProperties, ReactNode } from 'react'
+import { trackEvent } from '../../../lib/analytics'
 
 export const asset = (name: string) => `/landing/b/${name}`
+
+export function trackLandingAction(action: 'register' | 'install' | 'demo' | 'lead', placement: 'header' | 'hero' | 'platforms' | 'pricing' | 'footer') {
+  trackEvent('landing_cta', { action, placement }, '#/landing')
+}
 
 type DeviceProps = {
   /** Снимок экрана. */
@@ -88,23 +93,24 @@ type BtnProps = {
   size?: 'lg' | 'sm'
   href?: string
   onClick?: () => void
+  plan?: string
   className?: string
 }
 
 const btnSize = { lg: 'px-7 py-4', sm: 'px-[18px] py-2.5' }
 
-export function PrimaryButton({ children, size = 'lg', href, onClick, className = '' }: BtnProps) {
+export function PrimaryButton({ children, size = 'lg', href, onClick, plan, className = '' }: BtnProps) {
   const cls = `inline-flex items-center justify-center whitespace-nowrap rounded-[14px] bg-gradient-to-r from-[#786bd6] to-[#6f3fbf] text-[16px] font-semibold text-white transition-transform hover:-translate-y-px active:translate-y-0 ${btnSize[size]} ${className}`
   const style = { filter: 'drop-shadow(0px 12px 15px rgba(120,107,214,0.45))' }
   return href
-    ? <a href={href} className={cls} style={style}>{children}</a>
+    ? <a href={href} data-plan={plan} onClick={onClick} className={cls} style={style}>{children}</a>
     : <button type="button" onClick={onClick} className={cls} style={style}>{children}</button>
 }
 
-export function SecondaryButton({ children, size = 'lg', href, onClick, className = '' }: BtnProps) {
+export function SecondaryButton({ children, size = 'lg', href, onClick, plan, className = '' }: BtnProps) {
   const cls = `inline-flex items-center justify-center whitespace-nowrap rounded-[14px] border border-[var(--color-border-soft)] text-[16px] font-semibold text-[var(--color-text)] transition-colors hover:bg-[var(--color-accent-soft)] ${btnSize[size]} ${className}`
   return href
-    ? <a href={href} className={cls}>{children}</a>
+    ? <a href={href} data-plan={plan} onClick={onClick} className={cls}>{children}</a>
     : <button type="button" onClick={onClick} className={cls}>{children}</button>
 }
 
@@ -114,7 +120,7 @@ export function SectionHead({ eyebrow, title, lead, className = '', width = 680 
   return (
     <div className={`mx-auto flex flex-col items-center gap-3 text-center ${className}`} style={{ maxWidth: width }}>
       <p className="text-[13px] font-bold uppercase tracking-[1.04px] text-[var(--color-accent)]">{eyebrow}</p>
-      <h2 className="text-[32px] font-bold leading-tight tracking-[-0.66px] text-[var(--color-text)] sm:text-[44px] sm:leading-normal">{title}</h2>
+      <h2 className="text-balance text-[32px] font-bold leading-tight tracking-[-0.66px] text-[var(--color-text)] sm:text-[44px] sm:leading-normal">{title}</h2>
       {lead && <p className="text-[16px] leading-[1.5] text-[var(--color-muted)] sm:text-[18px]">{lead}</p>}
     </div>
   )
@@ -123,7 +129,7 @@ export function SectionHead({ eyebrow, title, lead, className = '', width = 680 
 /** Обёртка секции: фон страницы, ширина макета 1440, поля 120 (на телефоне — 16). */
 export function Section({ id, children, className = '', style }: { id?: string; children: ReactNode; className?: string; style?: CSSProperties }) {
   return (
-    <section id={id} className={`relative w-full overflow-x-clip ${className}`} style={style}>
+    <section id={id} tabIndex={id ? -1 : undefined} className={`relative w-full scroll-mt-20 overflow-x-clip ${className}`} style={style}>
       <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-10 xl:px-[120px]">{children}</div>
     </section>
   )

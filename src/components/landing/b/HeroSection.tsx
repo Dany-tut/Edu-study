@@ -6,14 +6,15 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useT } from '../../../lib/i18n'
 import IskraMark from '../IskraMark'
-import { asset, PrimaryButton, SecondaryButton } from './kit'
+import { asset, PrimaryButton, SecondaryButton, trackLandingAction } from './kit'
+import { isStandalone, requestShowInstall } from '../../../lib/pwaInstall'
 import './landing-motion.css'
 import HeroOgonek from './HeroOgonek'
 import { NyHeroDecor } from '../ny/LandingNewYear'
 
 type Actions = { onLogin: () => void }
 /** newYear — новогоднее оформление сайта (отдельный блок components/landing/ny). */
-type HeroProps = Actions & { newYear?: boolean }
+type HeroProps = { newYear?: boolean }
 
 // Регистрация преподавателя — экран входа учителя: вход через Яндекс или VK сам
 // создаёт кабинет (самрег). Заявка осталась только для платных тарифов.
@@ -95,17 +96,17 @@ export function LandingHeader({ onLogin, catalogVisible = false }: Actions & { c
             <span className="hidden sm:inline">{t('Личный кабинет')}</span>
             <span className="sm:hidden">{t('Войти')}</span>
           </SecondaryButton>
-          <PrimaryButton size="sm" href={SIGNUP_HREF} className="hidden h-[46px] md:inline-flex">{t('Зарегистрироваться')}</PrimaryButton>
+          <PrimaryButton size="sm" href={SIGNUP_HREF} onClick={() => trackLandingAction('register', 'header')} className="hidden h-[46px] md:inline-flex">{t('Зарегистрироваться')}</PrimaryButton>
         </div>
       </div>
     </header>
   )
 }
 
-export default function HeroSection({ onLogin, newYear = false }: HeroProps) {
+export default function HeroSection({ newYear = false }: HeroProps) {
   const t = useT()
   return (
-    <section id="top" className="relative w-full overflow-x-clip">
+    <section id="top" tabIndex={-1} className="relative w-full overflow-x-clip">
       {/* Декор сцены 1440: свечения и искорки стоят там же, где в макете. */}
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 h-[960px] w-[1440px] -translate-x-1/2">
         {/* Верхнее свечение приглушено: под заголовком оно делало градиент грязным. */}
@@ -124,19 +125,30 @@ export default function HeroSection({ onLogin, newYear = false }: HeroProps) {
       </div>
       {newYear && <NyHeroDecor />}
 
-      <div data-hero-stage className="relative mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pt-[112px] sm:px-8 lg:min-h-[960px] lg:pb-12 lg:pt-[130px]">
+      <div data-hero-stage className="relative mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pt-[112px] sm:px-8 lg:pt-[130px] xl:min-h-[960px] xl:pb-12">
         <div className="flex w-full max-w-[900px] flex-col items-center gap-[22px] text-center">
-          <h1 className="text-[38px] font-bold leading-[1.04] tracking-[-1px] text-[var(--color-text)] sm:text-[52px] lg:text-[68px] lg:tracking-[-1.7px]">
+          <h1 className="text-balance text-[clamp(27px,8.3vw,38px)] font-bold leading-[1.04] tracking-[-1px] text-[var(--color-text)] sm:text-[52px] lg:text-[68px] lg:tracking-[-1.7px]">
             {t('Учите с огоньком —')}
             <br />
             <span className="bg-gradient-to-r from-[#7a5cff] via-[#c35cf2] to-[#ff9a3c] bg-clip-text text-transparent">{t('рутину возьмёт Искра')}</span>
           </h1>
-          <p className="max-w-[640px] text-[17px] leading-[1.5] text-[var(--color-muted)] sm:text-[20px]">
-            {t('Расписание, домашки с проверкой, журнал и оплаты — вокруг вас, а не в пяти чатах. Огонёк покажет, как всё устроено.')}
+          <p className="max-w-[720px] text-[17px] leading-[1.5] text-[var(--color-muted)] sm:text-[20px]">
+            <span className="block text-balance">{t('Расписание, домашки с проверкой, журнал и оплаты — вокруг вас,')}</span>
+            <span className="block whitespace-nowrap">{t('а не в пяти чатах.')}</span>
+            <a href="#demo" onClick={() => trackLandingAction('demo', 'hero')} className="mt-1 block text-balance underline decoration-[var(--color-border)] underline-offset-4 hover:text-[var(--color-text)]">
+              {t('Огонёк покажет, как всё устроено.')}
+            </a>
           </p>
-          <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-start">
-            <PrimaryButton href={SIGNUP_HREF}>{t('Зарегистрироваться')}</PrimaryButton>
-            <SecondaryButton onClick={onLogin}>{t('Войти в кабинет')}</SecondaryButton>
+          <div className="flex w-full flex-col items-center gap-2.5">
+            <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row">
+              <PrimaryButton href={SIGNUP_HREF} onClick={() => trackLandingAction('register', 'hero')}>{t('Начать бесплатно')}</PrimaryButton>
+              {!isStandalone() && (
+                <SecondaryButton onClick={() => { trackLandingAction('install', 'hero'); requestShowInstall() }}>
+                  {t('Установить приложение')}
+                </SecondaryButton>
+              )}
+            </div>
+            <p className="text-balance text-[14px] text-[var(--color-muted)]">{t('Кабинет преподавателя. До двух учеников бесплатно.')}</p>
           </div>
         </div>
 
@@ -144,7 +156,7 @@ export default function HeroSection({ onLogin, newYear = false }: HeroProps) {
         <HeroOgonek newYear={newYear} />
 
         {/* ПК: карточки на своих местах сцены 1440. */}
-        <div className="pointer-events-none absolute left-1/2 top-0 hidden h-[960px] w-[1440px] -translate-x-1/2 lg:block">
+        <div className="pointer-events-none absolute left-1/2 top-0 hidden h-[960px] w-[1440px] -translate-x-1/2 xl:block">
           {CARDS.map(c => (
             <div key={c.key} className="lp-drift pointer-events-auto absolute" style={{ left: c.x, top: c.y, '--lp-dur': `${c.dur}s`, '--lp-delay': `${c.delay}s` } as CSSProperties}>
               <HintCard img={c.img} eyebrow={c.eyebrow} title={c.title} sub={c.sub} ry={c.ry} />
@@ -153,7 +165,7 @@ export default function HeroSection({ onLogin, newYear = false }: HeroProps) {
         </div>
 
         {/* Планшет и телефон: те же карточки сеткой под Огоньком. */}
-        <div className="relative mb-16 mt-6 grid w-full max-w-[720px] grid-cols-1 gap-3 sm:grid-cols-2 lg:hidden">
+        <div className="relative mb-16 mt-6 grid w-full max-w-[720px] grid-cols-1 gap-3 sm:grid-cols-2 xl:hidden">
           {CARDS.map(c => <HintCard key={c.key} img={c.img} eyebrow={c.eyebrow} title={c.title} sub={c.sub} />)}
         </div>
       </div>

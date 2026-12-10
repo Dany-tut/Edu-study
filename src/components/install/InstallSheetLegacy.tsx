@@ -1,8 +1,10 @@
 import OpticalText from '../OpticalText'
 import { motion } from 'framer-motion'
-import { Share, X, Plus, Sparkles, WifiOff, Rocket } from '../icons/appIcons'
+import { useEffect, useRef } from 'react'
+import { X, Plus, Sparkles, WifiOff, Rocket } from '../icons/appIcons'
 import { useT } from '../../lib/i18n'
-import type { InstallViewProps } from './InstallParts'
+import { OpenInBrowserNote, type InstallViewProps } from './InstallParts'
+import { getPlatform, isInAppBrowser } from '../../lib/pwaInstall'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Прежний лист установки — временно для Android и ПК, пока их чаты не добавят
@@ -13,6 +15,22 @@ import type { InstallViewProps } from './InstallParts'
 
 export default function InstallSheetLegacy({ open, onClose, support, onInstall }: InstallViewProps) {
   const t = useT()
+  const title = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const previous = document.activeElement
+    title.current?.focus()
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', escape)
+    return () => {
+      window.removeEventListener('keydown', escape)
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
+    }
+  }, [open, onClose])
+
+  const browser = navigator.userAgent
+  const canUseMenu = !isInAppBrowser() && /(?:Chrome|CriOS|EdgA?)\//i.test(browser)
+  const safariMac = !isInAppBrowser() && /Macintosh.*Version\/[^ ]+.*Safari\//i.test(browser)
   return (
     <>
       {open && (
@@ -33,6 +51,9 @@ export default function InstallSheetLegacy({ open, onClose, support, onInstall }
       {open && (
           <motion.div
             key="sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('Установить «Искру»')}
             initial={{ y: '110%' }}
             animate={{ y: 0 }}
             transition={{ type: 'spring', stiffness: 380, damping: 36, mass: 0.9 }}
@@ -83,7 +104,7 @@ export default function InstallSheetLegacy({ open, onClose, support, onInstall }
             <div style={{ position: 'relative', padding: '14px 22px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <PhoneMockup />
 
-              <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text)', marginTop: 18, letterSpacing: '-0.01em' }}>
+              <div ref={title} tabIndex={-1} style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text)', marginTop: 18, letterSpacing: '-0.01em' }}>
                 {t('Установить «Искру»')}
               </div>
               <div style={{ fontSize: 14, color: 'var(--color-text-2)', lineHeight: 1.4, textAlign: 'center', marginTop: 6, maxWidth: 300 }}>
@@ -120,17 +141,15 @@ export default function InstallSheetLegacy({ open, onClose, support, onInstall }
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-3)', letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 12 }}>
                   {t('Как установить')}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <Step n={1}>
-                    {t('Нажмите')} <Glyph><Share size={14} strokeWidth={2} /></Glyph> {t('«Поделиться» внизу Safari')}
-                  </Step>
-                  <Step n={2}>
-                    {t('Выберите')} <b style={{ color: 'var(--color-text)' }}>{t('«На экран Домой»')}</b> <Glyph><Plus size={14} strokeWidth={2.5} /></Glyph>
-                  </Step>
-                  <Step n={3}>
-                    {t('Нажмите')} <b style={{ color: 'var(--color-text)' }}>{t('«Добавить»')}</b> {t('— иконка «Искры» появится на экране')}
-                  </Step>
-                </div>
+                {safariMac ? (
+                  <Step n={1}>{t('В Safari откройте «Файл» → «В Dock».')}</Step>
+                ) : canUseMenu ? (
+                  <Step n={1}>{getPlatform() === 'android'
+                    ? t('Откройте меню браузера и выберите «Установить приложение» или «Добавить на главный экран».')
+                    : t('Откройте меню браузера и выберите установку сайта как приложения.')}</Step>
+                ) : (
+                  <OpenInBrowserNote browser="Chrome" />
+                )}
               </div>
             )}
           </motion.div>
@@ -184,18 +203,6 @@ function Perk({ icon: Icon, label }: { icon: typeof Rocket; label: string }) {
       <Icon size={17} style={{ color: 'var(--color-accent)' }} />
       <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-2)', textAlign: 'center', lineHeight: 1.2 }}>{label}</span>
     </div>
-  )
-}
-
-function Glyph({ children }: { children: React.ReactNode }) {
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', verticalAlign: 'middle',
-      width: 22, height: 22, borderRadius: 7, margin: '0 4px',
-      background: 'var(--color-purple-soft, rgba(120,106,215,0.15))', color: 'var(--color-accent)',
-    }}>
-      {children}
-    </span>
   )
 }
 

@@ -2,17 +2,18 @@
 // Названия, цены и лимиты в макете совпадают с PLAN_TIERS — рисуем из данных,
 // чтобы витрина не разошлась с кабинетом. Огонёк в макете один для обеих тем.
 
-import { useLang, useT } from '../../../lib/i18n'
+import { useLang, useT, type Lang } from '../../../lib/i18n'
 import { PLAN_TIERS, planPrice, type PlanTier } from '../../../lib/plan'
-import { PrimaryButton, SecondaryButton, Section, SectionHead, asset } from './kit'
+import { PrimaryButton, SecondaryButton, Section, SectionHead, asset, trackLandingAction } from './kit'
 import OgonekImage from './OgonekImage'
 
 const btn = 'w-full !px-2 !py-3'
 
-function Cta({ tier, t }: { tier: PlanTier; t: (s: string) => string }) {
-  if (tier.code === 'pro') return <PrimaryButton href="#lead" className={btn}>{t('Оставить заявку')}</PrimaryButton>
-  if (tier.code === 'free') return <SecondaryButton href="#/teacher" className={btn}>{t('Начать бесплатно')}</SecondaryButton>
-  return <SecondaryButton href="#login" className={btn}>{t('Войти в кабинет')}</SecondaryButton>
+function Cta({ tier, lang, t }: { tier: PlanTier; lang: Lang; t: (s: string) => string }) {
+  if (tier.code === 'free') return <SecondaryButton href="#/teacher" onClick={() => trackLandingAction('register', 'pricing')} className={btn}>{t('Начать бесплатно')}</SecondaryButton>
+  const Button = tier.code === 'pro' ? PrimaryButton : SecondaryButton
+  const plan = `${tier.name} · ${planPrice(tier, lang)}`
+  return <Button href="#lead" plan={plan} onClick={() => trackLandingAction('lead', 'pricing')} className={btn}>{t('Оставить заявку')}</Button>
 }
 
 export default function PricingSection() {
@@ -53,7 +54,7 @@ export default function PricingSection() {
                 <p className="text-[14px] text-[var(--color-muted)]">
                   {tier.maxStudents == null ? t('без лимита') : `${t('До').toLowerCase()} ${tier.maxStudents} ${t('учеников')}`}
                 </p>
-                <Cta tier={tier} t={t} />
+                <Cta tier={tier} lang={lang} t={t} />
                 {tier.code === 'free' && (
                   <img
                     src={asset('price-ogonek-coin.webp')}

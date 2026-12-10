@@ -18,7 +18,7 @@ import { submitLead } from '../../../lib/leads'
 import { Alert } from '../../Alert'
 import ScrollFade from '../../ScrollFade'
 import { GraduationCap, User, X } from '../../icons/appIcons'
-import { PrimaryButton, Section, asset } from './kit'
+import { PrimaryButton, Section, asset, trackLandingAction } from './kit'
 import OgonekImage from './OgonekImage'
 
 const LEAD_EVENT = 'iskra:lead'
@@ -56,9 +56,10 @@ export default function FinalCtaSection() {
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             <a
               href="#/teacher"
+              onClick={() => trackLandingAction('register', 'footer')}
               className="inline-flex items-center justify-center whitespace-nowrap rounded-[14px] bg-white px-7 py-4 text-[16px] font-semibold text-[#6f3fbf] shadow-[0_14px_34px_-12px_rgba(0,0,0,0.4)] transition-transform hover:-translate-y-px active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              {t('Зарегистрироваться')}
+              {t('Начать бесплатно')}
             </a>
             <button
               type="button"

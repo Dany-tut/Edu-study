@@ -4,11 +4,10 @@
 // В каждой карточке снизу выглядывает своё устройство с настоящим снимком
 // Искры (обрезается карточкой); при наведении на карточку приподнимается.
 
-import OpticalText from '../../OpticalText'
 import type { ReactNode } from 'react'
 import { useT } from '../../../lib/i18n'
-import { useTheme } from '../../../store/themeStore'
-import { IPad, IPhone, Mac, Section, SectionHead, asset } from './kit'
+import { isStandalone, requestShowInstall } from '../../../lib/pwaInstall'
+import { IPad, IPhone, Mac, SecondaryButton, Section, SectionHead, asset, trackLandingAction } from './kit'
 
 type Device = 'mac' | 'iphone' | 'ipad' | 'android' | 'duo'
 type Version = { name: string; status: string; note: string; tone: 'green' | 'accent'; device: Device }
@@ -114,9 +113,6 @@ const card = 'rounded-[24px] border border-[var(--color-border-soft)] bg-[var(--
 
 export default function PlatformsSection() {
   const t = useT()
-  const dark = useTheme(s => s.dark)
-  const toggle = useTheme(s => s.toggle)
-  const setDark = (next: boolean) => { if (next !== dark) toggle() }
 
   return (
     <Section className="pb-[10px] pt-16 sm:pt-[110px]">
@@ -134,9 +130,9 @@ export default function PlatformsSection() {
               <span
                 aria-hidden
                 className="lp-plat-glow pointer-events-none absolute inset-x-0 bottom-0 h-[70%]"
-                style={{ background: `radial-gradient(ellipse 75% 62% at 50% 92%, rgba(${dark ? '142,120,255,0.34' : '120,107,214,0.2'}) 0%, rgba(${dark ? '142,120,255,0.1' : '120,107,214,0.07'}) 45%, transparent 75%)` }}
+                style={{ background: `radial-gradient(ellipse 75% 62% at 50% 92%, rgba(120,107,214,0.2) 0%, rgba(120,107,214,0.07) 45%, transparent 75%)` }}
               />
-              <DeviceArt device={v.device} dark={dark} />
+              <DeviceArt device={v.device} dark={false} />
               <h3 className="relative text-[20px] font-bold text-[var(--color-text)]">{v.name === 'Компьютер' ? t(v.name) : v.name}</h3>
               <span
                 className={`relative rounded-[99px] px-2.5 py-1 text-[12px] font-bold ${
@@ -152,31 +148,16 @@ export default function PlatformsSection() {
           ))}
         </div>
 
-        <div className="flex w-full max-w-[1200px] flex-col items-start gap-3 rounded-[20px] border border-[var(--color-border-soft)] bg-[var(--color-bg-card)] px-5 py-4 sm:min-h-[60px] sm:flex-row sm:items-center sm:gap-4 sm:py-2 sm:pl-6 sm:pr-[18px]">
-          <p className="min-w-0 flex-1 text-[16px] text-[var(--color-text)]">
-            {t('Светлая и тёмная тема во всех версиях — попробуйте прямо здесь.')}
-          </p>
-          <div role="group" aria-label={t('Тема')} className="flex shrink-0 gap-1 rounded-[99px] bg-[var(--color-accent-soft)] p-1">
-            {[false, true].map(isDark => {
-              const active = dark === isDark
-              return (
-                <button
-                  key={String(isDark)}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setDark(isDark)}
-                  className={`rounded-[99px] px-4 py-2 text-[14px] font-semibold transition-colors ${
-                    active
-                      ? 'bg-[var(--color-bg-card)] text-[var(--color-text)]'
-                      : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
-                  }`}
-                >
-                  <OpticalText as="iskra-button-label">{isDark ? t('Тёмная') : t('Светлая')}</OpticalText>
-                </button>
-              )
-            })}
+        {!isStandalone() && (
+          <div className="flex w-full max-w-[1200px] flex-col items-start gap-3 rounded-[20px] border border-[var(--color-border-soft)] bg-[var(--color-bg-card)] px-5 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-6">
+            <p className="min-w-0 flex-1 text-[16px] text-[var(--color-text)]">
+              {t('Добавьте Искру на главный экран прямо из браузера.')}
+            </p>
+            <SecondaryButton onClick={() => { trackLandingAction('install', 'platforms'); requestShowInstall() }}>
+              {t('Установить приложение')}
+            </SecondaryButton>
           </div>
-        </div>
+        )}
       </div>
     </Section>
   )

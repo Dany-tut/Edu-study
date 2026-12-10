@@ -1,5 +1,5 @@
 import OpticalText from '../components/OpticalText'
-import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react'
 import { useTheme } from '../store/themeStore'
 import { setThemeColor } from '../lib/themeColor'
 import { retryImport } from '../lib/chunkError'
@@ -13,6 +13,8 @@ import HeroSection, { LandingHeader } from '../components/landing/b/HeroSection'
 import { NySnow } from '../components/landing/ny/LandingNewYear'
 import { useLandingCatalog } from '../lib/landingCatalog'
 import { useLandingNewYear } from '../lib/landingSeason'
+import InstallPrompt from '../components/InstallPrompt'
+import { trackEvent } from '../lib/analytics'
 
 // Лендинг B · «Огонёк-проводник» (Figma «Искра», стр. «11 · Сайт — редизайн»).
 // Первый экран — в главном куске, всё ниже — лениво (BelowFold): заголовок и
@@ -27,10 +29,36 @@ const ACCENT_2 = '#6F3FBF'        // глубокий фиолет для гра
 const OK = '#4FBF9A'              // только семантика «принято/готово», не бренд
 
 export default function LandingPage() {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const pendingSection = useRef('')
+  const pendingDialog = useRef<Event | null>(null)
+  const belowFoldReady = useRef(false)
+  const dispatchDialog = useCallback((event: Event) => {
+    if (belowFoldReady.current) window.dispatchEvent(event)
+    else pendingDialog.current = event
+  }, [])
+  const scrollToSection = useCallback((id: string) => {
+    const section = document.getElementById(id)
+    if (!section || !rootRef.current?.contains(section)) {
+      pendingSection.current = id
+      return
+    }
+    pendingSection.current = ''
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    section.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth' })
+    section.focus({ preventScroll: true })
+  }, [])
+  const onBelowFoldReady = useCallback(() => {
+    belowFoldReady.current = true
+    if (pendingSection.current) scrollToSection(pendingSection.current)
+    const dialog = pendingDialog.current
+    pendingDialog.current = null
+    if (dialog) window.dispatchEvent(dialog)
+  }, [scrollToSection])
   // Окна заявки и входа рисует финальная секция (FinalCtaSection, ленивый
   // кусок) — сюда приходят только события. Тариф можно передать через data-plan.
-  const openLead = (plan = '') => window.dispatchEvent(new CustomEvent('iskra:lead', { detail: { plan } }))
-  const openLogin = () => window.dispatchEvent(new Event('iskra:login'))
+  const openLead = useCallback((plan = '') => dispatchDialog(new CustomEvent('iskra:lead', { detail: { plan } })), [dispatchDialog])
+  const openLogin = useCallback(() => dispatchDialog(new Event('iskra:login')), [dispatchDialog])
   // Новогоднее оформление — отдельный блок (components/landing/ny), выключается
   // в админке: «Праздничная тема» → Новый год → «Новогоднее оформление сайта».
   const newYear = useLandingNewYear()
@@ -51,24 +79,38 @@ export default function LandingPage() {
   }, [])
 
   useEffect(() => {
+    const onInstalled = () => trackEvent('landing_install_completed', {}, '#/landing')
+    window.addEventListener('appinstalled', onInstalled)
+    return () => window.removeEventListener('appinstalled', onInstalled)
+  }, [])
+
+  useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      const a = (e.target as HTMLElement | null)?.closest?.('a[href="#lead"], a[href="#login"]') as HTMLAnchorElement | null
-      if (!a) return
-      e.preventDefault()
-      if (a.getAttribute('href') === '#login') openLogin()
-      else openLead(a.dataset.plan ?? '')
+      if (e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href^="#"]')
+      if (!a || !rootRef.current?.contains(a)) return
+      const href = a.getAttribute('href') ?? ''
+      if (href === '#login' || href === '#lead') {
+        e.preventDefault()
+        if (href === '#login') openLogin()
+        else openLead(a.dataset.plan ?? '')
+      } else if (['#top', '#how', '#demo', '#features', '#student', '#courses', '#pricing', '#faq'].includes(href)) {
+        e.preventDefault()
+        scrollToSection(href.slice(1))
+      }
     }
     document.addEventListener('click', onClick)
     return () => document.removeEventListener('click', onClick)
-  }, [])
+  }, [openLead, openLogin, scrollToSection])
 
   return (
-    <div className={`min-h-screen overflow-x-clip bg-[var(--color-bg)] text-[var(--color-text)]${newYear ? ' lpny' : ''}`}>
+    <div ref={rootRef} className={`min-h-screen overflow-x-clip text-pretty bg-[var(--color-bg)] text-[var(--color-text)]${newYear ? ' lpny' : ''}`}>
       {newYear && <NySnow />}
       <LandingHeader onLogin={openLogin} catalogVisible={catalogVisible} />
-      <HeroSection onLogin={openLogin} newYear={newYear} />
+      <HeroSection newYear={newYear} />
+      <InstallPrompt manualOnly />
       <Suspense fallback={<div style={{ minHeight: '100vh' }} />}>
-        <BelowFold catalogVisible={catalogVisible} />
+        <BelowFold onReady={onBelowFoldReady} catalogVisible={catalogVisible} />
       </Suspense>
     </div>
   )

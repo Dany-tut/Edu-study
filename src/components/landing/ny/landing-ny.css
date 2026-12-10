@@ -59,8 +59,8 @@
 /* ── Зимняя сцена первого экрана ────────────────────────────────────────── */
 /* Под сцену первый экран на ПК становится выше на 80 px: внизу появляется
    полоса снега, где стоят ёлка со снеговиком и оленёнок с санями. */
-@media (min-width: 1024px) {
-  .lpny [data-hero-stage] { height: 1040px; }
+@media (min-width: 1280px) {
+  .lpny [data-hero-stage] { min-height: 1040px; }
 }
 .lpny-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 220px; pointer-events: none; }
 .lpny-drift { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -84,8 +84,8 @@
   .lpny-sc--sleigh, .lpny-sc--deer { height: 124px; }
   .lpny-sc--deer { right: 170px; }
 }
-@media (max-width: 1023px) {
-  /* телефон и айпад в портрете: под карточками — полоса снега со сценой */
+@media (max-width: 1279px) {
+  /* Под сеткой карточек оставляем место для снежной сцены. */
   .lpny [data-hero-stage] { padding-bottom: 76px; }
   .lpny-ground { height: 170px; }
   .lpny-sc--tree { left: 4px; bottom: 12px; height: 124px; }

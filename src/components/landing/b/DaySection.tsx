@@ -368,7 +368,7 @@ export default function DaySection() {
   const layer = 'flex flex-col items-start gap-4 [grid-area:1/1]'
 
   return (
-    <Section className="pb-[10px] pt-20 sm:pt-[110px]">
+    <Section id="demo" className="pb-[10px] pt-20 sm:pt-[110px]">
       <SectionHead
         eyebrow={t('НАСТОЯЩИЕ ЭКРАНЫ')}
         title={t('Один день в Искре')}
