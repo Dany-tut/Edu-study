@@ -5,13 +5,13 @@ import { baseLessonRef } from './extraHomework'
 // Load the course that owns a lesson, then open it in the course editor so the
 // teacher can re-review / tweak that lesson. Mirrors the constructor's
 // goToCourseEditor edData shape.
-export async function openLessonInCourseEditor(lessonId: string, openCourseEditor: (json: string) => void): Promise<boolean | 'superseded'> {
+export async function openLessonInCourseEditor(lessonId: string, openCourseEditor: (json: string) => void, mode: 'lesson' | 'recording' = 'lesson'): Promise<boolean | 'superseded'> {
   const current = beginCourseNavigation()
   const { data: lessonRow } = await supabase
     .from('lessons').select('course_id, short_id').eq('id', lessonId).single()
   if (!current()) return 'superseded'
   if (!lessonRow?.course_id || !lessonRow.short_id) return false
-  return loadCourseTarget('id', lessonRow.course_id, lessonRow.short_id, openCourseEditor, current)
+  return loadCourseTarget('id', lessonRow.course_id, lessonRow.short_id, openCourseEditor, current, mode)
 }
 
 /** Где в Конструкторе живёт занятие расписания: курс и (если нашёлся) его урок. */
@@ -60,7 +60,7 @@ export function openCourseByShortRefs(courseRef: string, lessonRef: string, open
 }
 
 async function loadCourseTarget(column: 'id' | 'short_id', courseId: string, lessonShortId: string | null,
-  openCourseEditor: (json: string) => void, current: () => boolean): Promise<boolean | 'superseded'> {
+  openCourseEditor: (json: string) => void, current: () => boolean, mode: 'lesson' | 'recording' = 'lesson'): Promise<boolean | 'superseded'> {
   const { data: course } = await supabase
     .from('courses')
     .select('short_id, title, subject, level, status, color, bg, description, group_ids, student_ids, lessons(short_id, title)')
@@ -74,7 +74,7 @@ async function loadCourseTarget(column: 'id' | 'short_id', courseId: string, les
   // Keep the intended selection while the editor reads the authoritative course.
   if (lessonShortId && !lessons.some(lesson => lesson.id === lessonShortId)) return false
   if (lessonShortId) {
-    try { sessionStorage.setItem(`ce-pos:${course.short_id}`, JSON.stringify({ lessonId: lessonShortId, mode: 'lesson' })) } catch { /* non-fatal */ }
+    try { sessionStorage.setItem(`ce-pos:${course.short_id}`, JSON.stringify({ lessonId: lessonShortId, mode })) } catch { /* non-fatal */ }
   } else {
     try { sessionStorage.removeItem(`ce-pos:${course.short_id}`) } catch { /* non-fatal */ }
   }

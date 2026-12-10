@@ -21,6 +21,7 @@ export type NotifType =
   | 'test_completed'
   | 'payment_due'
   | 'fill_journal'
+  | 'lesson_readiness'
   // перенос и отмена занятия (0121_schedule_reschedule.sql)
   | 'lesson_moved'
   | 'lesson_cancelled'
@@ -91,6 +92,7 @@ function teacherTarget(row: NotifRow): NotifAction | undefined {
   const link = row.link
   const open = t('Открыть')
   if (row.type === 'course_save_failure') return { label: open, page: '#/teacher/admin', tab: 'requests' }
+  if (row.type === 'lesson_readiness') return { label: t('Посмотреть уроки'), page: '#/teacher', tab: link?.tab === 'evening' ? 'preparation-tomorrow' : 'preparation-today' }
   if (row.type === 'fill_journal')
     return { label: t('Заполнить'), page: '#/teacher/gradebook', scheduleId: link?.scheduleId }
   if ((row.type === 'student_joined' || row.type === 'payment_due') && link?.studentId)
@@ -118,7 +120,10 @@ export function followNotifAction(action: NotifAction | undefined): boolean {
     try { sessionStorage.setItem(JOURNAL_SCHEDULE_KEY, action.scheduleId) } catch {}
     window.dispatchEvent(new CustomEvent(JOURNAL_SCHEDULE_EVENT, { detail: action.scheduleId }))
   }
-  if (action.page === '#/teacher/admin' && action.tab === 'requests') {
+  if (action.page === '#/teacher' && action.tab?.startsWith('preparation-')) {
+    try { sessionStorage.setItem('teacher-lesson-readiness-day', action.tab === 'preparation-tomorrow' ? 'tomorrow' : 'today') } catch {}
+    window.dispatchEvent(new Event('iskra:lesson-readiness'))
+  } else if (action.page === '#/teacher/admin' && action.tab === 'requests') {
     try { sessionStorage.setItem('admin_tab', 'requests'); sessionStorage.setItem('feedback_view', 'requests') } catch {}
     window.dispatchEvent(new Event('iskra:open-admin-requests'))
   } else if (action.tab && action.page.startsWith('#/teacher/profile')) {

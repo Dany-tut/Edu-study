@@ -62,6 +62,14 @@ Deno.serve(async (req: Request) => {
   if (!msg || !chat) return new Response("ok");
   let text: string = (msg.text ?? msg.caption ?? "[вложение]").toString().slice(0, 4000);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const teacherStart = update.message && chat.type === "private" ? /^\/start\s+t_([a-f0-9]{32})$/i.exec(text.trim()) : null;
+  if (teacherStart) {
+    const { data } = await sb.rpc("teacher_lesson_telegram_claim", { p_code: teacherStart[1].toLowerCase(), p_chat: chat.id });
+    await reply(chat.id, data
+      ? "Готово. Утром пришлю список уроков на сегодня, вечером — на завтра."
+      : "Ссылка устарела. Возьмите новую в виджете «Подготовка к урокам» в Искре.");
+    return new Response("ok");
+  }
   const group = update.message && chat.type === "private" ? GROUP.exec(text.trim()) : null;
   if (group) {
     const token = group[1].toLowerCase();
@@ -69,13 +77,15 @@ Deno.serve(async (req: Request) => {
     await groupInvite(chat.id, token, typeof name === "string" ? name : null);
     text = name ? "/start · ссылка группы" : "/start · ссылка группы устарела";
   }
-  // /stop гасит обе подписки чата: родительские отчёты и напоминания ученику.
+  // /stop гасит подписки чата.
   if (update.message && STOP.test(text.trim())) {
-    const [{ data: p }, { data: s }] = await Promise.all([
+    const [{ data: p }, { data: s }, { data: teacher }] = await Promise.all([
       sb.rpc("parent_contact_stop_chat", { p_chat: chat.id }),
       sb.rpc("tg_unlink_chat", { p_chat: chat.id }),
+      sb.rpc("teacher_lesson_telegram_stop", { p_chat: chat.id }),
     ]);
     const parent = Number(p) > 0, student = Number(s) > 0;
+    if (teacher) await reply(chat.id, "Сводки преподавателю отключены.");
     if (parent || student) {
       await reply(chat.id, parent && student
         ? "Готово: отчёты и напоминания больше не придут. Чтобы подключиться снова, попросите новую ссылку."
@@ -84,7 +94,7 @@ Deno.serve(async (req: Request) => {
           : "Уведомления отключены. Подключить снова можно в Искре: Профиль → Настройки.");
     }
     // Команда родителя в обращения не пишется; ученика — пишется, как раньше.
-    if (parent && !student) return new Response("ok");
+    if ((parent || teacher) && !student) return new Response("ok");
   } else if (!group && await handleParentCommand(sb, msg, Deno.env.get("TELEGRAM_BOT_TOKEN"))) {
     // Родитель: /start p_<код>. Не попадает в обращения.
     return new Response("ok");

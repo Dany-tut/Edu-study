@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
   const { data: rows, error } = await sb.rpc("reminders_claim", { p_limit: 50 });
   if (error) return new Response(JSON.stringify({ error: "claim_failed" }), { status: 500 });
   let sent = 0, failed = 0;
-  for (const r of (rows ?? []) as { id: string; chat_id: number; title: string; body: string }[]) {
+  for (const r of (rows ?? []) as { id: string; chat_id: number; title: string; body: string; phase: string }[]) {
     let result: SendResult;
     try {
       const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -63,9 +63,39 @@ Deno.serve(async (req: Request) => {
     if (result.ok) sent++; else failed++;
     await sb.rpc("reminders_mark", result.ok
       ? { p_id: r.id, p_ok: true }
-      : { p_id: r.id, p_ok: false, p_error: result.error, p_blocked: result.blocked, p_retry: result.retry });
+      : { p_id: r.id, p_ok: false, p_error: result.error, p_blocked: !result.ok && result.blocked, p_retry: result.retry });
     // Telegram: не больше ~30 сообщений в секунду на бота.
     await new Promise(resolve => setTimeout(resolve, 40));
   }
-  return new Response(JSON.stringify({ sent, failed }), { headers: { "Content-Type": "application/json" } });
+  const { data: digests, error: digestError } = await sb.rpc("teacher_lesson_digest_claim", { p_limit: 20 });
+  if (digestError) return new Response(JSON.stringify({ sent, failed, error: "teacher_claim_failed" }), { status: 500 });
+  let teacherSent = 0;
+  for (const digest of (digests ?? []) as { id: string; chat_id: number; title: string; body: string; phase: string }[]) {
+    let result: SendResult;
+    let rateLimited = false;
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: digest.chat_id,
+          text: digest.title + "\n\n" + digest.body,
+          reply_markup: { inline_keyboard: [[{ text: "Открыть Искру", url: new URL(digest.phase === "evening" ? "/?lessonPreparation=tomorrow#/teacher" : "/?lessonPreparation=today#/teacher", appUrl).href }]] },
+        }),
+        signal: AbortSignal.timeout(6000),
+      });
+      const body = await res.json().catch(() => null);
+      result = classify(res.ok && body?.ok !== true ? 502 : res.status, String(body?.description ?? ""));
+      rateLimited = res.status === 429;
+    } catch {
+      result = { ok: false, error: "network", blocked: false, retry: false };
+    }
+    const { error: markError } = await sb.rpc("teacher_lesson_digest_mark", {
+      p_id: digest.id, p_chat: digest.chat_id, p_ok: result.ok, p_rate_limited: rateLimited, p_blocked: !result.ok && result.blocked,
+    });
+    if (markError) console.error("teacher_digest_mark_failed", markError.code);
+    if (result.ok) teacherSent++;
+    await new Promise(resolve => setTimeout(resolve, 40));
+  }
+  return new Response(JSON.stringify({ sent, failed, teacherSent }), { headers: { "Content-Type": "application/json" } });
 });

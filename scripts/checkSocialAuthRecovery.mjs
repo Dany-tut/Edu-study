@@ -22,7 +22,7 @@ globalThis.__oauthQA={
  clearStudentSession:()=>{},setStudentSession:()=>{},authErrorRu:()=> 'Ошибка входа',
 }
 const mockExports={ '@capacitor/app':['App'],'@capacitor/browser':['Browser'],'@capacitor/core':['Capacitor','registerPlugin'], './supabase':['supabase','SUPABASE_URL','SUPABASE_KEY'],'./analytics':['trackEvent','trackNow'],'./studentSession':['clearStudentSession','setStudentSession'],'./authErrors':['authErrorRu'] }
-const out=await build({entryPoints:['src/lib/socialAuth.ts'],bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'mocks',setup(b){b.onResolve({filter:/.*/},a=>mockExports[a.path]?{path:a.path,namespace:'mock'}:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mockExports[a.path].map(n=>`export const ${n}=globalThis.__oauthQA.${n};`).join('\n'),loader:'js'}))}}]})
+const out=await build({entryPoints:['src/lib/socialAuth.ts'],bundle:true,platform:'node',format:'esm',write:false,define:{'import.meta.env':'{}'},plugins:[{name:'mocks',setup(b){b.onResolve({filter:/.*/},a=>mockExports[a.path]?{path:a.path,namespace:'mock'}:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mockExports[a.path].map(n=>`export const ${n}=globalThis.__oauthQA.${n};`).join('\n'),loader:'js'}))}}]})
 writeFileSync('node_modules/.cache/socialAuthRecovery.mjs',out.outputFiles[0].text)
 const m=await import('../node_modules/.cache/socialAuthRecovery.mjs')
 const errors=[];let cancelled=0;win.addEventListener('iskra:auth-cancelled',()=>cancelled++)

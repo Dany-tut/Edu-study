@@ -34,6 +34,7 @@ const ICON_MAP: Record<NotifType, React.ReactNode> = {
   test_completed:       <CheckCircle2  size={16} />,
   payment_due:          <Banknote      size={16} />,
   fill_journal:         <NotebookPen   size={16} />,
+  lesson_readiness:    <NotebookPen   size={16} />,
   module_update:        <AudioLines    size={16} />,
   lesson_moved:         <CalendarClock size={16} />,
   lesson_cancelled:     <CalendarX     size={16} />,
@@ -74,7 +75,7 @@ export function NotifRow({ n, onActivate }: { n: Notification; onActivate: (n: N
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <FadeText lines={2} style={{ fontSize: 13, fontWeight: n.read ? 500 : 700, color: 'var(--color-text)', lineHeight: 1.3, overflowWrap: 'anywhere' }}>{n.title}</FadeText>
-        <FadeText lines={3} style={{ fontSize: 11, color: 'var(--color-muted)', marginTop: 2, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{n.body}</FadeText>
+        <FadeText lines={3} style={{ fontSize: 11, color: 'var(--color-muted)', marginTop: 2, lineHeight: 1.4, overflowWrap: 'anywhere', whiteSpace: n.type === 'lesson_readiness' ? 'pre-line' : undefined }}>{n.body}</FadeText>
         <div style={{ fontSize: 10, color: 'var(--color-text-3)', marginTop: 4 }}>
           {timeAgo(n.createdAt)}
         </div>

@@ -50,7 +50,11 @@ export function NySnow() {
           left: `${f.left}%`, width: f.size, height: f.size, opacity: f.o,
           animationDuration: `${f.dur}s`, animationDelay: `${f.delay}s`,
           '--lpny-y': `${f.y}%`, '--lpny-sway': `${f.sway}px`, '--lpny-sway-dur': `${f.swayDur}s`,
-        } as CSSProperties}><b /></i>
+        } as CSSProperties}><b>{f.layer === 'near' && (
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.9" strokeLinecap="round">
+            <path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M12 5.2 9.6 3.4M12 5.2l2.4-1.8M12 18.8l-2.4 1.8M12 18.8l2.4 1.8M6.1 8.6 5.7 5.6M6.1 8.6 3.3 9.8M17.9 15.4l.4 3M17.9 15.4l2.8-1.2M6.1 15.4l-.4 3M6.1 15.4 3.3 14.2M17.9 8.6l.4-3M17.9 8.6l2.8 1.2" />
+          </svg>
+        )}</b></i>
       ))}
     </div>
   )

@@ -402,6 +402,7 @@ const NOTIF_ICON: Record<string, React.ReactNode> = {
   test_completed:       <CheckCircle2  size={18} />,
   payment_due:          <Banknote      size={18} />,
   fill_journal:         <NotebookPen   size={18} />,
+  lesson_readiness:    <NotebookPen   size={18} />,
   lesson_moved:         <CalendarClock size={18} />,
   lesson_cancelled:     <CalendarX     size={18} />,
 }

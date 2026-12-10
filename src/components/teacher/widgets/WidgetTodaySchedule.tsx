@@ -3,6 +3,7 @@ import { useTeacherGuides } from '../guides/TeacherGuides'
 import TeacherSchedule from '../schedule/TeacherSchedule'
 import { useTeacher } from '../../../store/teacherStore'
 import './calendarWidget.css'
+import TeacherLessonReadiness from './TeacherLessonReadiness'
 
 // Виджет «Расписание» на Главной — та же живая лента, что была отдельной
 // вкладкой: неделя в шапке, занятие зажал-и-перетащил на день, зажал-и-отпустил
@@ -34,6 +35,7 @@ export default function WidgetTodaySchedule({ useWeek, readOnly }: { useWeek?: t
           onAttendance={item => openGradebook(item.id)}
           gridToggle
         />
+        {!readOnly && <TeacherLessonReadiness embedded />}
       </div>
     </div>
   )

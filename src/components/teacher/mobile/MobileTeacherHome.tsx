@@ -2,6 +2,7 @@ import OpticalText from '../../OpticalText'
 import FadeText from '../../FadeText'
 import { useState, useEffect, useMemo } from 'react'
 import TeacherSchedule from '../schedule/TeacherSchedule'
+import TeacherLessonReadiness from '../widgets/TeacherLessonReadiness'
 import { motion } from 'framer-motion'
 import {
   ClipboardCheck, Users, ChevronRight, BookOpen, Link2, Copy, Check,
@@ -454,6 +455,7 @@ export default function MobileTeacherHome({ onNavigate }: { onNavigate: (tab: MT
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <SectionLabel>{t('Расписание')}</SectionLabel>
           <TeacherSchedule mobile onAttendance={() => onNavigate('gradebook')} />
+          {!useDemo && <TeacherLessonReadiness />}
         </div>
 
         {/* журнал не заполнен */}
