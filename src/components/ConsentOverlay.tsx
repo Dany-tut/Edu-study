@@ -1,5 +1,6 @@
 import OpticalText from './OpticalText'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
 import { MODAL_BACKDROP, MODAL_CARD } from './Modal'
 import Checkbox from './Checkbox'
 import { useT } from '../lib/i18n'
@@ -34,9 +35,32 @@ export default function ConsentOverlay({ onAccept }: { onAccept: () => void }) {
   const t = useT()
   const [checked, setChecked] = useState(false)
   const session = getStudentSession()
+  // Согласие могло быть дано на другом устройстве или записано сервером при
+  // записи на курс (user_consents). Пока сверяемся, окно не рисуем (≤3 с).
+  const [serverCheck, setServerCheck] = useState(true)
+  useEffect(() => {
+    if (!session) return
+    let alive = true
+    const stop = window.setTimeout(() => { if (alive) setServerCheck(false) }, 3000)
+    void (async () => {
+      try {
+        const { data: { session: auth } } = await supabase.auth.getSession()
+        if (!auth || auth.user.is_anonymous) return
+        const { data } = await supabase.from('user_consents').select('id')
+          .eq('auth_user_id', auth.user.id).eq('kind', 'pd_processing').is('withdrawn_at', null).limit(1)
+        if (alive && data?.length) {
+          try { localStorage.setItem(consentKey(session.id), '1') } catch { /**/ }
+          onAccept()
+        }
+      } catch { /* нет сети — спросим как обычно */ } finally {
+        if (alive) { window.clearTimeout(stop); setServerCheck(false) }
+      }
+    })()
+    return () => { alive = false; window.clearTimeout(stop) }
+  }, [session?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Нативные вкладки iPhone лежат над WebView — пока окно согласия на экране, их прячем.
-  useNativeOverlay(!!session)
-  if (!session) return null
+  useNativeOverlay(!!session && !serverCheck)
+  if (!session || serverCheck) return null
 
   function accept() {
     if (!checked) return
