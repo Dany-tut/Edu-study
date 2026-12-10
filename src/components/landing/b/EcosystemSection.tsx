@@ -93,11 +93,19 @@ function PreviewBody({ p }: { p: Product }) {
   const t = useT()
   return (
     <>
-      <img
-        src={asset(p.id === 'taskli' || p.id === 'onix' ? `eco-promo-${p.id}-20261210.webp` : `eco-promo-${p.id}.webp`)}
-        alt=""
-        className="block aspect-[460/288] w-full rounded-[14px] border border-[rgba(0,0,0,0.06)] object-cover"
-      />
+      <a
+        href={p.preview!.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`${t('Открыть сайт')} ${t(p.name)}`}
+        className="block rounded-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+      >
+        <img
+          src={asset(p.id === 'taskli' || p.id === 'onix' ? `eco-promo-${p.id}-20261210.webp` : `eco-promo-${p.id}.webp`)}
+          alt=""
+          className="block aspect-[460/288] w-full rounded-[14px] border border-[rgba(0,0,0,0.06)] object-cover"
+        />
+      </a>
       <div className="flex items-center gap-3 pl-1.5 pr-1">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-fade text-[17px] font-bold text-[var(--color-text)]">{t(p.name)}</span>
@@ -259,9 +267,11 @@ function Stage({ dark }: { dark: boolean }) {
             )
           }
           return (
-            <button
+            <a
               key={p.id}
-              type="button"
+              href={p.preview.href}
+              target="_blank"
+              rel="noopener noreferrer"
               data-eco-trigger
               aria-expanded={isActive}
               aria-controls={isActive ? `eco-pop-${p.id}` : undefined}
@@ -276,7 +286,7 @@ function Stage({ dark }: { dark: boolean }) {
               style={pos}
             >
               <span className={inner}><CaptionText p={p} /></span>
-            </button>
+            </a>
           )
         })}
 
@@ -333,14 +343,15 @@ function MobileList({ dark }: { dark: boolean }) {
               <Device src={screenSrc(p.id, dark)} width={width} />
             )}
             {p.preview ? (
-              <button
-                type="button"
-                aria-haspopup="dialog"
+              <a
+                href={p.preview.href}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => setSheet(p.id)}
                 className="rounded-[18px] px-3.5 py-2 active:bg-[rgba(120,107,214,0.08)]"
               >
                 {caption}
-              </button>
+              </a>
             ) : (
               <div className="px-3.5 py-2">{caption}</div>
             )}
