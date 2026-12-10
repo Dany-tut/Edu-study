@@ -11,7 +11,8 @@ import './teacherLessonReadiness.css'
 type Day = 'today' | 'tomorrow'
 type Readiness = {
   schedule_id: string
-  lesson_id: string
+  lesson_id: string | null
+  is_test?: boolean
   starts_at: string
   title: string
   recording_lesson: boolean
@@ -38,6 +39,7 @@ export default function TeacherLessonReadiness({ embedded = false }: { embedded?
   const t = useT()
   const timezone = useTeacherTz(s => s.tz)
   const openCourseEditor = useTeacher(s => s.openCourseEditor)
+  const openLessonEditor = useTeacher(s => s.openLessonEditor)
   const [day, setDay] = useState<Day>(() => requestedDay() ?? 'today')
   const [expanded, setExpanded] = useState(true)
   const [revision, setRevision] = useState(0)
@@ -116,6 +118,7 @@ export default function TeacherLessonReadiness({ embedded = false }: { embedded?
   }
 
   async function toggleOptional(row: Readiness, item: 'materials' | 'recording') {
+    if (!row.lesson_id) return
     setBusy(true)
     setActionError('')
     try {
@@ -130,6 +133,7 @@ export default function TeacherLessonReadiness({ embedded = false }: { embedded?
 
   async function openLesson(row: Readiness, recording: boolean) {
     setActionError('')
+    if (!row.lesson_id) { openLessonEditor(row.schedule_id); return }
     const result = await openLessonInCourseEditor(row.lesson_id, openCourseEditor, recording ? 'recording' : 'lesson')
     if (result === false) setActionError(t('Не удалось открыть урок.'))
   }
@@ -156,13 +160,15 @@ export default function TeacherLessonReadiness({ embedded = false }: { embedded?
               <time dateTime={row.starts_at}>{time(row.starts_at)}</time>
               <div>
                 <strong>{row.title}</strong>
+                {!row.lesson_id && <div>{t('Без привязки к уроку курса')}</div>}
+                {row.is_test && <div>{t('Тест')}</div>}
                 {ready.length > 0 && <div className="teacher-preparation-ready">{ready.join(' · ')}</div>}
                 <div className="teacher-preparation-actions">
                   {row.materials_missing && <button type="button" data-missing onClick={() => void openLesson(row, false)}>{t('Добавить материалы')}</button>}
                   {(row.recording_missing || row.recording_after) && <button type="button" data-missing={row.recording_missing || undefined} onClick={() => void openLesson(row, true)}>
                     {t(row.recording_after ? 'Запись после урока' : 'Добавить запись')}
                   </button>}
-                  {!row.materials_missing && !row.recording_missing && !row.recording_after && <button type="button" onClick={() => void openLesson(row, row.recording_lesson)}>{t('Открыть урок')}</button>}
+                  {!row.materials_missing && !row.recording_missing && !row.recording_after && <button type="button" onClick={() => void openLesson(row, row.recording_lesson)}>{t(!row.lesson_id ? 'Открыть в расписании' : row.is_test ? 'Открыть тест' : 'Открыть урок')}</button>}
                   {!row.recording_lesson && (row.recording_missing || row.recording_after || row.recording_optional) && <button type="button" disabled={busy} onClick={() => void toggleOptional(row, 'recording')}>
                     {t(row.recording_optional ? 'Снова напоминать о записи' : 'Запись не требуется')}
                   </button>}

@@ -10,6 +10,9 @@
 // поправить надо и там.
 
 export const EN: Record<string, string> = {
+  "Открыть тест": "Open test",
+  "Открыть в расписании": "Open in schedule",
+  "Без привязки к уроку курса": "No course lesson linked",
   "Подключите уведомления Искры в Telegram": "Turn on Iskra notifications in Telegram",
   "Сбросить ссылку?": "Reset the link?",
   "Старая ссылка перестанет работать. Уже подключённые ученики останутся.": "The old link will stop working. Students who already connected will stay connected.",
