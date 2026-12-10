@@ -57,7 +57,7 @@ function HintCard({ img, eyebrow, title, sub, ry = -9 }: { img: string; eyebrow:
 }
 
 /** Фиксированная шапка «Сайт / Шапка»: при прокрутке получает стеклянную подложку. */
-export function LandingHeader({ onLogin }: Actions) {
+export function LandingHeader({ onLogin, catalogVisible = false }: Actions & { catalogVisible?: boolean }) {
   const t = useT()
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
@@ -86,7 +86,7 @@ export function LandingHeader({ onLogin }: Actions) {
           {t('Искра')}
         </a>
         <nav className="hidden items-center gap-[22px] text-[14px] font-medium text-[var(--color-muted)] xl:flex">
-          {links.map(([href, label]) => (
+          {links.filter(([href]) => href !== '#courses' || catalogVisible).map(([href, label]) => (
             <a key={href} href={href} data-hover="link" className="whitespace-nowrap transition-colors hover:text-[var(--color-text)]">{t(label)}</a>
           ))}
         </nav>

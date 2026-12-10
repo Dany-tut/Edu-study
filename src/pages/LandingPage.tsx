@@ -11,6 +11,7 @@ import { useLang, useT } from '../lib/i18n'
 import { Alert } from '../components/Alert'
 import HeroSection, { LandingHeader } from '../components/landing/b/HeroSection'
 import { NySnow } from '../components/landing/ny/LandingNewYear'
+import { useLandingCatalog } from '../lib/landingCatalog'
 import { useLandingNewYear } from '../lib/landingSeason'
 
 // Лендинг B · «Огонёк-проводник» (Figma «Искра», стр. «11 · Сайт — редизайн»).
@@ -33,6 +34,7 @@ export default function LandingPage() {
   // Новогоднее оформление — отдельный блок (components/landing/ny), выключается
   // в админке: «Праздничная тема» → Новый год → «Новогоднее оформление сайта».
   const newYear = useLandingNewYear()
+  const catalogVisible = useLandingCatalog()
 
   // Сайт — только в светлой теме (решение Дани 10.12): тёмная давала артефакты.
   // Атрибут ставим лишь на время лендинга; выбор темы кабинета не трогаем.
@@ -63,10 +65,10 @@ export default function LandingPage() {
   return (
     <div className={`min-h-screen overflow-x-clip bg-[var(--color-bg)] text-[var(--color-text)]${newYear ? ' lpny' : ''}`}>
       {newYear && <NySnow />}
-      <LandingHeader onLogin={openLogin} />
+      <LandingHeader onLogin={openLogin} catalogVisible={catalogVisible} />
       <HeroSection onLogin={openLogin} newYear={newYear} />
       <Suspense fallback={<div style={{ minHeight: '100vh' }} />}>
-        <BelowFold />
+        <BelowFold catalogVisible={catalogVisible} />
       </Suspense>
     </div>
   )

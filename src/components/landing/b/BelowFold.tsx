@@ -16,14 +16,14 @@ import FinalCtaSection from './FinalCtaSection'
 import FooterSection from './FooterSection'
 import './landing-motion.css'
 
-export default function BelowFold() {
+export default function BelowFold({ catalogVisible = false }: { catalogVisible?: boolean }) {
   return (
     <>
       <PainSection />
       <DaySection />
       <FeaturesSection />
       <StudentSection />
-      <CatalogSection />
+      {catalogVisible && <CatalogSection />}
       <EcosystemSection />
       <ModesSection />
       <PlatformsSection />

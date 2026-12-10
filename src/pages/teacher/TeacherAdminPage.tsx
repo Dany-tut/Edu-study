@@ -22,6 +22,7 @@ import AdminFeatureAccess from '../../components/teacher/AdminFeatureAccess'
 import Checkbox from '../../components/Checkbox'
 import Switch from '../../components/Switch'
 import { fetchAppFlags, setAppFlag } from '../../lib/cardGroups'
+import { LANDING_CATALOG_FLAG, LANDING_CATALOG_ABOUT } from '../../lib/landingCatalog'
 import TeacherSelect from '../../components/teacher/TeacherSelect'
 import { useT, t as tGlobal, useTc } from '../../lib/i18n'
 import { getAuthUser } from '../../lib/owner'
@@ -222,7 +223,16 @@ function FeatureFlags() {
     let alive = true
     // Рубильники ИИ отсюда убраны намеренно: у них свой блок выше. Здесь —
     // «что показывать ученику», там — «на что тратить деньги».
-    fetchAppFlags().then(list => { if (alive) { setRows(list.filter(r => !r.key.startsWith('ai_'))); setLoading(false) } })
+    fetchAppFlags().then(list => {
+      if (!alive) return
+      const flags = list.filter(r => !r.key.startsWith('ai_'))
+      // Показываем выключенный рубильник и до первой записи в БД: миграция не нужна.
+      if (!flags.some(r => r.key === LANDING_CATALOG_FLAG)) {
+        flags.push({ key: LANDING_CATALOG_FLAG, enabled: false, about: LANDING_CATALOG_ABOUT })
+      }
+      setRows(flags.map(r => r.key === LANDING_CATALOG_FLAG ? { ...r, about: LANDING_CATALOG_ABOUT } : r))
+      setLoading(false)
+    })
     return () => { alive = false }
   }, [])
 
