@@ -40,7 +40,7 @@ function since(iso: string | null, _t: (s: string) => string): string {
 }
 
 /** Короткие слова и последнее слово не остаются одни в конце/начале строки. */
-function nb(s: string): string {
+export function nb(s: string): string {
   return s.replace(/(?<=^|[\s(«])([а-яёА-ЯЁ]{1,2})\s+/g, '$1 ').replace(/\s+(\S+)$/, ' $1')
 }
 

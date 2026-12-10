@@ -2,12 +2,13 @@
 //
 // ЗАЧЕМ. Карточка и шторка живут в профиле, а он открывается только вошедшему
 // ученику. Здесь — те же компоненты с подменённым сервером:
-//   ?state=unlinked (по умолчанию) | linked | blocked; ?view=card | row;
+//   ?state=unlinked (по умолчанию) | linked | blocked; ?view=card | row | ask;
 //   ?theme=dark; ?p=pc|ipad|iphone|android.
 import './lib/platform'
 import { createRoot } from 'react-dom/client'
 import { supabase } from './lib/supabase'
 import { StudentTelegramCard, StudentTelegramRow } from './components/StudentTelegram'
+import TelegramAsk from './components/TelegramAsk'
 import './index.css'
 
 const q = new URLSearchParams(location.search)
@@ -27,7 +28,10 @@ sb.rpc = async (name: string) => {
 }
 Object.getPrototypeOf(supabase.functions).invoke = async () => ({ data: { url: 'https://t.me/iskra_bot?start=0123456789abcdef0123456789abcdef', expires_at: new Date(Date.now() + 9e5).toISOString() }, error: null })
 
+if (view === 'ask') localStorage.removeItem('iskra:tgAsk:v1')
+
 function App() {
+  if (view === 'ask') return <TelegramAsk />
   if (view === 'row') return (
     <div style={{ maxWidth: 402, margin: '0 auto', padding: 16 }}>
       <div style={{ background: 'var(--color-bg-2)', borderRadius: 16, overflow: 'hidden' }}>

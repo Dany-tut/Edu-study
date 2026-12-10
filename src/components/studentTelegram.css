@@ -50,3 +50,13 @@
 .stg-label { margin: 4px 0 -6px; font-size: 13px; color: var(--color-text-3); }
 .stg-sheet .stg-prefs { padding: 0 16px; border-radius: 16px; background: var(--color-bg-2); }
 .profile-settings-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* Окно «Уведомления в Telegram» на главной (TelegramAsk). */
+.stg-ask-banner { display: flex; align-items: flex-end; justify-content: flex-end; padding: 14px; background-position: 50% 42%; }
+/* Огонёк слева (картинка отзеркалена), справа сверху — ×, подпись — справа снизу. */
+.stg-ask-banner::after { background: linear-gradient(270deg, rgba(20, 12, 60, 0.45), rgba(20, 12, 60, 0) 45%); }
+.stg-ask-chip { position: relative; }
+.stg-ask-chips { justify-content: flex-start; margin-top: 14px; }
+.stg-ask-qr { margin-top: 16px; }
+.stg-ask-note { margin-top: 12px; }
+.stg-ask-main { flex: 1; }
