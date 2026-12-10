@@ -5,6 +5,7 @@ import Modal from './Modal'
 import FadeText from './FadeText'
 import HScrollFade from './HScrollFade'
 import ProfileChips from './ProfileChips'
+import { StudentTelegramCard } from './StudentTelegram'
 import { FriendsContent } from './DesktopFriends'
 import type { FriendsModel } from '../lib/desktopFriends'
 import { useT } from '../lib/i18n'
@@ -56,7 +57,7 @@ export default function StudentProfile({ section, onChange, onClose, name, avata
   }>
     <div ref={root} className="teacher-profile-page student-profile-dialog">
       <div className="profile-section-heading"><h2>{t(section === 'main' ? 'Личные данные' : section === 'friends' ? 'Друзья' : 'Настройки')}</h2>
-        <p>{t(section === 'main' ? 'Твой профиль в Искре.' : section === 'friends' ? 'Поиск людей, заявки и твой ник.' : 'Ник, видимость и способы входа.')}</p></div>
+        <p>{t(section === 'main' ? 'Твой профиль в Искре.' : section === 'friends' ? 'Поиск людей, заявки и твой ник.' : 'Ник, видимость, способы входа и Telegram.')}</p></div>
       {section === 'main' && <div className="profile-main-grid">
         <section className="profile-card profile-avatar-card"><h3>{t('Аватар')}</h3><div className="student-profile-avatar">{avatar}</div>{avatarControls}</section>
         <section className="profile-card profile-details-card"><h3>{t('Личные данные')}</h3>
@@ -78,7 +79,10 @@ export default function StudentProfile({ section, onChange, onClose, name, avata
       </div>}
       {section === 'settings' && <div className="profile-social-grid profile-settings-grid">
         <div className="profile-settings-main"><LoginMethods student /></div>
-        <aside className="profile-card profile-social-identity" aria-label={t('Ник и видимость')}><h3>{t('Ник и видимость')}</h3><FriendsContent model={{...model,tab:'profile'}} /></aside>
+        <div className="profile-settings-side">
+          <aside className="profile-card profile-social-identity" aria-label={t('Ник и видимость')}><h3>{t('Ник и видимость')}</h3><FriendsContent model={{...model,tab:'profile'}} /></aside>
+          <StudentTelegramCard />
+        </div>
       </div>}
     </div>
   </Modal>

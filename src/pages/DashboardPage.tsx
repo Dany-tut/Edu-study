@@ -11,6 +11,7 @@ import StudentHome from '../components/StudentHome'
 import MobileBottomNav from '../components/MobileBottomNav'
 import MobileHomeworkViewport from '../components/MobileHomeworkViewport'
 import MobileProfilePage from '../components/MobileProfilePage'
+import { useTelegramDeepLink } from '../lib/studentTelegram'
 import { rememberCardCourse } from '../components/SubjectSwitcher'
 import CoursesPage from './CoursesPage'
 import type { DiaryTab } from './StudentDiaryPage'
@@ -115,6 +116,8 @@ const TRAINER_HASH_RE = /^#\/trainer\//
 export default function DashboardPage() {
   useStudentPrefsSync()
   useDiaryRemindersInit()
+  // Кнопки уведомлений Telegram: ?open=<урок> открывает его после загрузки курсов.
+  useTelegramDeepLink()
   // Оттенок курса: пишет переменные на <html>, снимает их при выходе.
   useCourseTint()
   // Правка цвета в настройках меняет карту предметов, а её читают не только

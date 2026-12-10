@@ -22,6 +22,7 @@ import FeedGesturesSheet, { ACTION_LABEL } from './FeedGesturesSheet'
 import { useFeedGestures } from '../store/feedGesturesStore'
 import { getStudentSession } from '../lib/studentSession'
 import MobileSheet from './MobileSheet'
+import { StudentTelegramRow } from './StudentTelegram'
 import { useSubjectCards, subjectCardLabel } from './SubjectSwitcher'
 import { supabase } from '../lib/supabase'
 import StudentLogoutButton from './StudentLogoutButton'
@@ -537,6 +538,8 @@ export default function MobileProfilePage() {
                 </span>
                 <ChevronRight size={18} style={{ color: 'var(--color-text-3)' }} />
               </motion.button>}
+
+              <StudentTelegramRow rowHeight={ROW_H} />
 
               <motion.button data-hover="layer"
                 whileTap={{ scale: 0.99 }}

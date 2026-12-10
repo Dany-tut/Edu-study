@@ -1,0 +1,52 @@
+/* «Уведомления в Telegram» ученика — StudentTelegram.tsx. */
+.stg-badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; background: var(--color-control-accent); }
+
+.stg-card { display: flex; flex-direction: column; gap: 14px; }
+.stg-head { display: flex; align-items: center; gap: 10px; }
+.stg-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 700; }
+.stg-text { margin: 0; font-size: 13px; line-height: 1.45; color: var(--color-text-3); text-wrap: pretty; }
+.stg-text.is-center, .stg-note.is-center { text-align: center; }
+.stg-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--color-text-3); text-wrap: pretty; }
+.stg-error { margin: 0; font-size: 12.5px; color: var(--color-danger, #C0353B); }
+
+.stg-qr-row { display: flex; align-items: center; gap: 16px; }
+.stg-qr { flex-shrink: 0; padding: 10px; border-radius: 14px; background: #fff; border: 1px solid rgba(0, 0, 0, .06); line-height: 0; }
+.stg-qr-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.stg-qr-text strong { font-size: 13.5px; font-weight: 500; line-height: 1.35; text-wrap: balance; }
+.stg-qr-text span { font-size: 12px; color: var(--color-text-3); }
+
+.stg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 16px; border: none; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .15s, filter .15s; }
+.stg-btn:disabled { opacity: .6; cursor: default; }
+.stg-btn.is-accent { background: var(--color-control-accent); color: #fff; }
+.stg-btn.is-accent:hover:not(:disabled) { filter: brightness(1.07); }
+.stg-btn.is-soft { background: var(--color-accent-soft); color: var(--color-accent); }
+.stg-btn.is-danger { min-height: 32px; background: transparent; color: var(--color-danger, #C0353B); }
+.stg-btn.is-big { min-height: 52px; font-size: 17px; }
+
+.stg-prefs { display: flex; flex-direction: column; }
+.stg-pref { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.stg-pref + .stg-pref { border-top: 1px solid var(--color-border); }
+.stg-prefs.is-compact .stg-pref { padding: 8px 0; }
+.stg-pref-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.stg-pref-text strong { font-size: 14px; font-weight: 500; }
+.stg-pref-text span { font-size: 12.5px; color: var(--color-text-3); line-height: 1.35; }
+
+/* Телефон: строка в списке настроек. */
+.stg-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 16px; background: transparent; border: none; border-top: 1px solid var(--color-border-soft); cursor: pointer; font: inherit; color: var(--color-text); }
+.stg-row-label { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; }
+.stg-row-state { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--color-text-3); }
+.stg-pill { padding: 6px 12px; border-radius: 999px; background: var(--color-accent-soft); color: var(--color-accent); font-size: 14px; font-weight: 600; }
+
+/* Шторка. */
+.stg-sheet { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 4px 4px 12px; }
+.stg-art { align-self: center; width: 124px; height: 124px; border-radius: 32px; object-fit: cover; box-shadow: 0 12px 28px rgba(90, 64, 216, .32); }
+.stg-title { margin: 0; text-align: center; font-size: 22px; font-weight: 700; line-height: 1.2; }
+.stg-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.stg-chips span { padding: 7px 12px; border-radius: 999px; background: var(--color-accent-soft); color: var(--color-accent); font-size: 13px; font-weight: 600; }
+.stg-sheet-head { display: flex; align-items: center; gap: 14px; padding-top: 4px; }
+.stg-sheet-who { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.stg-sheet-who strong { font-size: 19px; font-weight: 700; }
+.stg-sheet-who > * + * { font-size: 14px; color: var(--color-text-3); }
+.stg-label { margin: 4px 0 -6px; font-size: 13px; color: var(--color-text-3); }
+.stg-sheet .stg-prefs { padding: 0 16px; border-radius: 16px; background: var(--color-bg-2); }
+.profile-settings-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }

@@ -1,4 +1,5 @@
-// tg-link — одноразовая ссылка t.me/<бот>?start=<код> для карточки ученика.
+// tg-link — одноразовая ссылка t.me/<бот>?start=<код>: учитель для карточки
+// ученика ({student_id}) или сам ученик из настроек ({self:true}).
 // verify_jwt=true. Права (учитель этого ученика, функция reminders включена)
 // проверяет tg_link_create под JWT учителя; здесь — только имя бота из getMe.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -11,10 +12,14 @@ Deno.serve(async (req: Request) => {
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
   if (!token) return json({ error: "not_configured" });
   let body: Record<string, unknown> = {}; try { body = await req.json(); } catch { /* пусто */ }
+  const self = body.self === true;
   const studentId = String(body.student_id ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(studentId)) return json({ error: "bad_request" }, 400);
+  if (!self && !/^[0-9a-f-]{36}$/i.test(studentId)) return json({ error: "bad_request" }, 400);
   const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-  const { data, error } = await user.rpc("tg_link_create", { p_student: studentId });
+  // self: ученик подключает сам из «Профиль → Настройки» (код на 15 минут).
+  const { data, error } = self
+    ? await user.rpc("tg_my_link_create")
+    : await user.rpc("tg_link_create", { p_student: studentId });
   const row = Array.isArray(data) ? data[0] : data;
   if (error || !row?.code) return json({ error: "forbidden" }, 403);
   if (!botName) {

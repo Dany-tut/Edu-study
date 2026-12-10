@@ -1,23 +1,50 @@
 // tg-webhook — принимает апдейты от Telegram и пишет входящие в tg_threads/tg_messages.
 // verify_jwt=false; защита — секретный токен в заголовке X-Telegram-Bot-Api-Secret-Token.
 //
-// Напоминания ученикам (функция reminders): «/start <код>» по ссылке из карточки
-// ученика связывает чат с учеником (tg_link_claim), «/stop» отвязывает. Код в
-// журнал диалогов не пишется.
+// Уведомления ученикам: «/start <код>» по ссылке из карточки ученика (учитель)
+// или из «Профиль → Настройки» (сам ученик) связывает чат с учеником
+// (tg_link_claim) и присылает приветствие; «/stop» отвязывает. Кнопки карточек
+// («Напомнить в 18:00», «Позже») — callback_query → tg_snooze. Код в журнал
+// диалогов не пишется.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { handleParentCommand } from "../_shared/parentLink.ts";
 const START = /^\/start(?:@\w+)?\s+([0-9a-f]{32})\s*$/i;
 const STOP = /^\/stop(?:@\w+)?\s*$/i;
-async function reply(chatId: number, text: string) {
+async function tg(method: string, body: unknown): Promise<Response | null> {
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
-  if (!token) return;
-  try { await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text }) }); } catch { /* ответ бота не важнее записи */ }
+  if (!token) return null;
+  try { return await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); } catch { return null; /* ответ бота не важнее записи */ }
 }
+async function reply(chatId: number, text: string) { await tg("sendMessage", { chat_id: chatId, text }); }
+// Приветствие с Огоньком (обложка welcome); если картинка не дошла — текстом.
+async function welcome(chatId: number, name: string) {
+  const img = (Deno.env.get("TG_IMAGE_BASE") ?? "https://edu-study-app.vercel.app").replace(/\/$/, "");
+  const app = (Deno.env.get("TG_LINK_BASE") ?? "https://iskra-study.ru").replace(/\/$/, "");
+  const caption = `<b>${name.replace(/[<>&]/g, "")}, готово!</b>\nСюда будут приходить задания, оценки и\u00a0уроки — одна карточка на\u00a0каждое дело, без спама.\n\nЧто присылать, настраивается в\u00a0Искре: Профиль → Настройки. Отключиться — /stop`;
+  const markup = { inline_keyboard: [[{ text: "Открыть Искру", url: `${app}/?open=home` }]] };
+  const res = await tg("sendPhoto", { chat_id: chatId, photo: `${img}/telegram/cards/welcome.jpg`, caption, parse_mode: "HTML", reply_markup: markup });
+  if (!res || !res.ok) await tg("sendMessage", { chat_id: chatId, text: caption, parse_mode: "HTML", reply_markup: markup });
+}
+const SNOOZE = /^(r18|rl)\|(.{1,60})$/;
 Deno.serve(async (req: Request) => {
   const secret = Deno.env.get("TELEGRAM_WEBHOOK_SECRET");
   if (!secret || req.headers.get("x-telegram-bot-api-secret-token") !== secret) return new Response("forbidden", { status: 403 });
   let update: Record<string, any> = {}; try { update = await req.json(); } catch { return new Response("ok"); }
+  // Кнопки карточек: «Напомнить в 18:00» / «Позже» (tg-notify).
+  const cb = update.callback_query;
+  if (cb) {
+    const m = SNOOZE.exec(String(cb.data ?? ""));
+    const chatId = cb.message?.chat?.id;
+    let answer = "Кнопка устарела";
+    if (m && chatId) {
+      const sbc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const { data } = await sbc.rpc("tg_snooze", { p_chat: chatId, p_entity: m[2], p_mode: m[1] === "r18" ? "18" : "later" });
+      if (typeof data === "string") answer = data;
+    }
+    await tg("answerCallbackQuery", { callback_query_id: cb.id, text: answer });
+    return new Response("ok");
+  }
   const msg = update.message ?? update.edited_message; const chat = msg?.chat;
   if (!msg || !chat) return new Response("ok");
   let text: string = (msg.text ?? msg.caption ?? "[вложение]").toString().slice(0, 4000);
@@ -34,7 +61,7 @@ Deno.serve(async (req: Request) => {
         ? "Готово: отчёты и напоминания больше не придут. Чтобы подключиться снова, попросите новую ссылку."
         : parent
           ? "Готово: отчёты больше не придут. Чтобы подключиться снова, попросите у преподавателя новую ссылку."
-          : "Напоминания отключены. Чтобы вернуть, попросите у учителя новую ссылку.");
+          : "Уведомления отключены. Подключить снова можно в Искре: Профиль → Настройки.");
     }
     // Команда родителя в обращения не пишется; ученика — пишется, как раньше.
     if (parent && !student) return new Response("ok");
@@ -45,9 +72,8 @@ Deno.serve(async (req: Request) => {
   const start = update.message && chat.type === "private" ? START.exec(text.trim()) : null;
   if (start) {
     const { data: name } = await sb.rpc("tg_link_claim", { p_code: start[1].toLowerCase(), p_chat: chat.id, p_username: chat.username ?? null, p_first_name: chat.first_name ?? null });
-    await reply(chat.id, name
-      ? `${name}, готово! Сюда будут приходить напоминания об уроках и домашке. Отключиться — /stop`
-      : "Ссылка устарела или уже использована. Попросите учителя прислать новую.");
+    if (name) await welcome(chat.id, String(name));
+    else await reply(chat.id, "Ссылка устарела или уже использована. Возьми новую в Искре: Профиль → Настройки → Telegram.");
     text = name ? "/start · подключил напоминания" : "/start · ссылка не подошла";
   }
   const now = new Date().toISOString();

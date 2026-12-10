@@ -63,3 +63,11 @@ verify_jwt = false
 
 [functions.diagnostic-tasks]
 verify_jwt = false
+
+[functions.tg-webhook]
+# Telegram зовёт без JWT; защита — X-Telegram-Bot-Api-Secret-Token.
+verify_jwt = false
+
+[functions.tg-notify]
+# Крон tg-notify-dispatch (pg_net) зовёт без JWT; защита — x-reminders-secret.
+verify_jwt = false

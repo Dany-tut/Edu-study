@@ -1,0 +1,47 @@
+import { assertEquals, assert } from "jsr:@std/assert@1";
+import { buildCard, classify, deepLink, typo, type Row } from "./card.ts";
+
+const row = (o: Partial<Row>): Row => ({
+  id: "1", student_id: "s", chat_id: 1, event: "assigned", entity_key: "hw:00000000-0000-0000-0000-000000000001",
+  homework_id: null, lesson_ref: "hw-00000000-0000-0000-0000-000000000001", title: "Новая домашка",
+  body: "«Реакции ионного обмена» · до 13.12.", link: {}, card_message_id: null, card_sent_at: null,
+  card_has_photo: null, card_state: null, sounds_today: 0, ...o,
+});
+
+Deno.test("новое ДЗ: кнопка к домашке и «Напомнить» до 17:55 по Москве", () => {
+  const c = buildCard(row({}), "https://iskra-study.ru", new Date("2026-12-10T10:00:00Z"));
+  assertEquals(c.image, "assigned");
+  assertEquals(c.buttons[0][0].url, "https://iskra-study.ru/?open=hw-00000000-0000-0000-0000-000000000001");
+  assertEquals(c.buttons[1].map(b => b.text), ["Напомнить в 18:00", "Позже"]);
+  assert(c.caption.startsWith("<b>📚 Новое задание</b>"));
+});
+
+Deno.test("вечером «Напомнить в 18:00» не показывается", () => {
+  const c = buildCard(row({}), "https://x", new Date("2026-12-10T16:00:00Z"));
+  assertEquals(c.buttons[1].map(b => b.text), ["Позже"]);
+});
+
+Deno.test("оценка: без кнопок отложить, HTML экранируется", () => {
+  const c = buildCard(row({ event: "graded", body: "Оценка: 5 <отлично>" }), "https://x", new Date());
+  assertEquals(c.buttons.length, 1);
+  assert(c.caption.includes("&lt;отлично&gt;"));
+});
+
+Deno.test("длинный ключ — без callback-кнопок", () => {
+  const c = buildCard(row({ entity_key: "ls:" + "x".repeat(80) }), "https://x", new Date("2026-12-10T10:00:00Z"));
+  assertEquals(c.buttons.length, 1);
+});
+
+Deno.test("перенос ведёт на главную", () => {
+  assertEquals(deepLink("https://x", { event: "moved", lesson_ref: null, link: { scheduleId: "1" } }), "https://x/?open=home");
+});
+
+Deno.test("типографика: предлоги не висят", () => {
+  assertEquals(typo("Сдать до пятницы и в срок"), "Сдать до пятницы и в срок");
+});
+
+Deno.test("classify: 403 — заблокирован, 429 — повтор", () => {
+  assertEquals(classify(403, "Forbidden: bot was blocked by the user"), { ok: false, error: "blocked", blocked: true, retry: false });
+  const r = classify(429, "Too Many Requests", 7);
+  assertEquals(r.ok === false && r.retryAfter, 7);
+});
