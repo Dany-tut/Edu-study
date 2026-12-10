@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../../lib/i18n'
 import type { PreparationSide } from '../../lib/deskPreparationPlacement'
 import type { LayoutItem } from '../../lib/useDeskLayouts'
-import { Settings, X } from '../icons/appIcons'
+import { ArrowUpRight, Settings, X } from '../icons/appIcons'
 import './deskWidgetSettings.css'
 
 export type PreparationPlacement = {
@@ -72,8 +72,10 @@ export default function DeskWidgetSettings({ label, calendarId, columns, placeme
         </footer>
       </> : <>
         <p>{t(label)}</p>
-        <button type="button" data-hover="layer" onClick={onEdit}><Settings size={15} aria-hidden />{t('Переместить или изменить размер')}</button>
-        {placements.length > 0 && <button type="button" data-hover="layer" onClick={() => setPlacing(true)}>{t('Отделить подготовку к урокам')}</button>}
+        <button type="button" className="desk-widget-settings-action" data-hover="layer" onClick={onEdit}><Settings size={15} aria-hidden />{t('Переместить или изменить размер')}</button>
+        {placements.length > 0 && <button type="button" className="desk-widget-settings-action" data-hover="layer" onClick={() => setPlacing(true)}>
+          <ArrowUpRight size={15} aria-hidden />{t('Отделить подготовку к урокам')}
+        </button>}
       </>}
     </div>
   </dialog>

@@ -21,8 +21,11 @@
   .desk-grid-widget .desk-widget-settings-trigger { width: 44px; height: 44px; }
 }
 .desk-widget-settings {
-  max-width: min(390px, calc(100% - 24px));
-  width: 100%;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(390px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
   border: 1px solid var(--color-border-medium);
   border-radius: 20px;
   color: var(--color-text);
@@ -35,7 +38,7 @@
 .desk-widget-settings header, .desk-widget-settings footer,
 .desk-widget-settings-positions, .desk-widget-settings-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .desk-widget-settings header { justify-content: space-between; flex-wrap: nowrap; }
-.desk-widget-settings h2 { margin: 0; font-size: 17px; }
+.desk-widget-settings h2 { margin: 0; font-size: 17px; font-weight: 650; }
 .desk-widget-settings h2:focus { outline: none; }
 .desk-widget-settings p { margin: 0; color: var(--color-text-2); }
 .desk-widget-settings button {
@@ -51,6 +54,8 @@
   min-height: 36px;
   padding: 5px 9px;
 }
+.desk-widget-settings .desk-widget-settings-action { justify-content: flex-start; padding-inline: 12px; }
+.desk-widget-settings .desk-widget-settings-action svg { flex: none; }
 .desk-widget-settings .desk-widget-settings-close { flex: none; width: 36px; }
 .desk-widget-settings button[aria-pressed="true"] { background: var(--color-purple-soft); color: var(--color-purple-text); }
 .desk-widget-settings-preview {
