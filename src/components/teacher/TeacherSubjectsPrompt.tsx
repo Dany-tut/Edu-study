@@ -1,5 +1,7 @@
 import OpticalText from '../OpticalText'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { supabase } from '../../lib/supabase'
+import { getAuthUser } from '../../lib/owner'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import TeacherSaveButton from './TeacherSaveButton'
@@ -12,6 +14,8 @@ import { Alert } from '../Alert'
 // того, как регистрация стала спрашивать предметы. Висит, пока набор пуст;
 // «Позже» прячет его до следующего захода (sessionStorage), а не навсегда —
 // без предметов кабинет показывает весь реестр, и это надо однажды решить.
+// Кого пригласили на готовый курс (своя копия или общий доступ), предмет уже
+// задан курсом — таким окно не показываем (бухгалтеры с курса acc-ru и т.п.).
 
 const LATER_KEY = 'teacher.subjectsPrompt.later'
 
@@ -29,8 +33,26 @@ export default function TeacherSubjectsPrompt() {
   const [picked, setPicked] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
+  // null — ещё не знаем, есть ли у учителя курсы; окно ждёт ответа, чтобы не мигнуть.
+  const [hasCourses, setHasCourses] = useState<boolean | null>(null)
+  const needsAsk = loaded && isTeacher && current.length === 0 && !later
 
-  if (!loaded || !isTeacher || current.length > 0 || later) return null
+  useEffect(() => {
+    if (!needsAsk || hasCourses !== null) return
+    let alive = true
+    void (async () => {
+      const user = await getAuthUser()
+      if (!user) { if (alive) setHasCourses(false); return }
+      const [own, shared] = await Promise.all([
+        supabase.from('courses').select('id', { count: 'exact', head: true }).eq('created_by', user.id),
+        supabase.from('course_shares').select('course_id', { count: 'exact', head: true }).eq('teacher_id', user.id),
+      ])
+      if (alive) setHasCourses((own.count ?? 0) + (shared.count ?? 0) > 0)
+    })()
+    return () => { alive = false }
+  }, [needsAsk, hasCourses])
+
+  if (!needsAsk || hasCourses !== false) return null
   const isPhone = typeof window !== 'undefined' && window.innerWidth < 640
 
   function postpone() {
