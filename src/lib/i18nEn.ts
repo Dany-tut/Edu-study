@@ -7495,4 +7495,9 @@ export const EN: Record<string, string> = {
   "Не получилось. Проверь, что бот не заблокирован.": "That didn't work. Check that the bot isn't blocked.",
   "Не удалось отключить": "Couldn't disconnect",
   "Telegram": "Telegram",
+  "Все мои ученики": "All my students",
+  "Отправь ссылку ученикам или в чат группы. Ученик откроет её, войдёт в Искру прямо в Telegram — и уведомления подключатся сами.": "Share the link with your students or in the group chat. Students sign in to Iskra in Telegram to turn on notifications.",
+  "Одна ссылка для всех: и группы, и индивидуальные, и те, кто занимается только по курсу.": "One link for group students, one-to-one students, and students enrolled only in a course.",
+  "Ссылка для всех учеников": "Link for all students",
+  "Чужой человек по ссылке не подключится: бот попросит войти в Искру, и подключится только твой ученик.": "The bot asks recipients to sign in to Iskra. Only your students can connect.",
 }
