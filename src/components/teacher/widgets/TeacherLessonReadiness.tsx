@@ -154,7 +154,7 @@ export default function TeacherLessonReadiness({ embedded = false, standalone = 
 
   const visibleRows = compact && !showAll ? ordered?.slice(0, 1) : ordered
 
-  return <section ref={section} className={`teacher-preparation${embedded ? ' teacher-preparation--embedded' : ''}${standalone ? ' teacher-preparation--standalone' : ''}`} aria-label={t('Подготовка к урокам')}>
+  return <section ref={section} data-embedded-preparation={embedded || undefined} className={`teacher-preparation${embedded ? ' teacher-preparation--embedded' : ''}${standalone ? ' teacher-preparation--standalone' : ''}`} aria-label={t('Подготовка к урокам')}>
     <div className="teacher-preparation-header">
       <button className="teacher-preparation-heading" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
         <CalendarCheck size={17} aria-hidden />

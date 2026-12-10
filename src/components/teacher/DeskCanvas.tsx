@@ -3,7 +3,9 @@ import { defaultDeskItems } from '../../lib/defaultDeskLayout'
 import { useScrollFades } from '../../lib/useScrollFades'
 import { useWidgetScrollFades } from '../../lib/useWidgetScrollFades'
 import { Suspense, useCallback, useMemo, useState, useRef, useEffect } from 'react'
-import { X } from '../icons/appIcons'
+import { Settings, X } from '../icons/appIcons'
+import { placeDeskPreparation, type PreparationSide } from '../../lib/deskPreparationPlacement'
+import DeskWidgetSettings, { type PreparationPlacement } from './DeskWidgetSettings'
 import { type Desk, type LayoutItem } from '../../lib/useDeskLayouts'
 import { getWidgetDef } from './widgets/registry'
 import WidgetBoundary from './WidgetBoundary'
@@ -114,6 +116,7 @@ type ResizeState = {
 
 export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWidgets, onGridMeasure }: Props) {
   const editMode = useDeskStore(s => s.editMode)
+  const setEditMode = useDeskStore(s => s.setEditMode)
   const t = useT()
 
   const containerRef = useRef<HTMLDivElement>(null)
@@ -121,6 +124,7 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
   useScrollFades(scrollRef, true, ':scope')
   const [drag, setDrag] = useState<DragState | null>(null)
   const [resize, setResize] = useState<ResizeState | null>(null)
+  const [settings, setSettings] = useState<{ deskId: string; id: string; placement: boolean } | null>(null)
 
   // Measure actual container width after mount
   const [cw, setCw] = useState(() =>
@@ -275,6 +279,40 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
   }, [liveItems, rowH])
 
   const separatePreparation = liveItems.some(item => item.type === 'lesson-readiness')
+  const activeSettings = settings?.deskId === desk.id && !editMode ? settings : null
+  const settingsItem = viewItems.find(item => item.i === activeSettings?.id)
+  const canDetach = !separatePreparation && !hiddenWidgets?.includes('lesson-readiness')
+  const placements: PreparationPlacement[] = []
+  if (canDetach && settingsItem?.type === 'today-schedule') {
+    const proposed = clampItem({
+      i: `lesson-readiness-${settingsItem.i}`, type: 'lesson-readiness', x: 0, y: 0,
+      w: 2, h: 2, gridVersion: 2,
+    })
+    const below = clampItem({ ...proposed, w: settingsItem.w })
+    const shortened = clampItem({ ...settingsItem, h: settingsItem.h - below.h })
+    const belowCalendar = shortened.w === settingsItem.w && shortened.h < settingsItem.h
+      ? shortened : settingsItem
+    const sideCalendar = settingsItem.w + proposed.w <= columns
+      ? settingsItem : clampItem({ ...settingsItem, w: columns - proposed.w })
+    const choices: { side: PreparationSide; label: string }[] = [
+      { side: 'below', label: 'Под календарём' },
+      { side: 'right', label: 'Справа' },
+      { side: 'left', label: 'Слева' },
+    ]
+    for (const choice of choices) {
+      const vertical = choice.side === 'below'
+      const next = placeDeskPreparation(viewItems, vertical ? belowCalendar : sideCalendar, vertical ? below : proposed, choice.side, columns)
+      if (next) placements.push({ ...choice, items: next })
+    }
+  }
+
+  function editWidget(item: LayoutItem) {
+    setSettings(null)
+    setEditMode(true)
+    requestAnimationFrame(() => containerRef.current?.querySelector(
+      `[data-desk-item="${CSS.escape(item.i)}"]`,
+    )?.scrollIntoView({ block: 'nearest' }))
+  }
 
   return (
     <div className="desk-scroll-region" ref={scrollRef} data-desk-scroll style={editMode ? {
@@ -328,7 +366,16 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
             return (
               <div
                 key={item.i}
-                className={editMode ? 'widget-edit-glow' : undefined}
+                className={`desk-grid-widget${editMode ? ' widget-edit-glow' : ''}`}
+                data-desk-item={item.i}
+                onContextMenu={editMode ? undefined : event => {
+                  if (event.defaultPrevented || !(event.target instanceof Element)
+                      || event.target.closest('a, input, textarea, [contenteditable="true"]')) return
+                  event.preventDefault()
+                  const placement = canDetach && item.type === 'today-schedule'
+                    && Boolean(event.target.closest('[data-embedded-preparation]'))
+                  setSettings({ deskId: desk.id, id: item.i, placement })
+                }}
                 onPointerDown={editMode ? e => onItemPointerDown(e, viewItems.find(v => v.i === item.i)!) : undefined}
                 style={{
                   position: 'absolute',
@@ -352,6 +399,13 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
                 }}
               >
                 <WidgetShell item={item} editMode={editMode} separatePreparation={separatePreparation} onRemove={id => onUpdateItems([...viewItems.filter(item => item.i !== id), ...desk.items.filter(item => hiddenWidgets?.includes(item.type))])} />
+
+                {!editMode && <button type="button" className="desk-widget-settings-trigger"
+                  aria-label={`${t('Настроить виджет')} · ${t(definition?.label ?? item.type)}`}
+                  aria-haspopup="dialog" title={t('Настроить виджет')} data-hover="layer"
+                  onClick={() => setSettings({ deskId: desk.id, id: item.i, placement: false })}>
+                  <Settings size={15} aria-hidden />
+                </button>}
 
                 {editMode && (
                   <>
@@ -389,6 +443,21 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
         </div>
       )}
 
+      {activeSettings && settingsItem && <DeskWidgetSettings
+        key={settingsItem.i}
+        label={getWidgetDef(settingsItem.type)?.label ?? settingsItem.type}
+        calendarId={settingsItem.i}
+        columns={columns}
+        placements={placements}
+        startWithPlacement={activeSettings.placement}
+        onClose={() => setSettings(null)}
+        onEdit={() => editWidget(settingsItem)}
+        onPlace={next => {
+          const visibleIds = new Set(next.map(item => item.i))
+          onUpdateItems([...next, ...desk.items.filter(item => !visibleIds.has(item.i))])
+          setSettings(null)
+        }}
+      />}
     </div>
   )
 }

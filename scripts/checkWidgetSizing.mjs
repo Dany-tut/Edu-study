@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 const result = await build({
-  stdin: {contents:"export { metricObjects } from './src/lib/widgetMetricObjects'; export { WIDGET_REGISTRY as registry } from './src/components/teacher/widgets/registry'; export * from './src/lib/deskWidgetSizing'; export * from './src/lib/defaultDeskLayout'; export * from './src/lib/widgetReviewSizing'; export * from './src/lib/widgetReviewRoute'; export { studentBalanceStats } from './src/lib/studentWidgetStats'",resolveDir:process.cwd(),loader:'ts'},
+  stdin: {contents:"export { metricObjects } from './src/lib/widgetMetricObjects'; export { WIDGET_REGISTRY as registry } from './src/components/teacher/widgets/registry'; export * from './src/lib/deskWidgetSizing'; export { placeDeskPreparation } from './src/lib/deskPreparationPlacement'; export * from './src/lib/defaultDeskLayout'; export * from './src/lib/widgetReviewSizing'; export * from './src/lib/widgetReviewRoute'; export { studentBalanceStats } from './src/lib/studentWidgetStats'",resolveDir:process.cwd(),loader:'ts'},
   bundle:true,platform:'node',format:'esm',write:false,
   plugins:[{name:'unused-widget-renderers',setup(b){b.onResolve({filter:/^\.\/Widget/},a=>a.importer.endsWith('/registry.tsx')?{path:a.path,external:true}:null)}}],
   external:['react','react/jsx-runtime','framer-motion','lucide-react'],
 })
 mkdirSync('node_modules/.cache',{recursive:true})
 writeFileSync('node_modules/.cache/widget-sizing-check.mjs',result.outputFiles[0].text)
-const { metricObjects, registry, moveDeskWidget, clampDeskWidget, deskRowHeight, deskColumns, resizeDeskWidget, legacyDeskRowHeight, resolveDeskCollisions, studentBalanceStats, defaultDeskItems, DESK_INSET, DESK_TOP, reviewPresets, reviewAllowed, isWidgetReviewRoute } = await import('../node_modules/.cache/widget-sizing-check.mjs')
+const { metricObjects, registry, moveDeskWidget, clampDeskWidget, deskRowHeight, deskColumns, resizeDeskWidget, legacyDeskRowHeight, resolveDeskCollisions, studentBalanceStats, defaultDeskItems, placeDeskPreparation, DESK_INSET, DESK_TOP, reviewPresets, reviewAllowed, isWidgetReviewRoute } = await import('../node_modules/.cache/widget-sizing-check.mjs')
 const integral=item=>{for(const k of ['x','y','w','h','minW','minH'])assert.ok(Number.isInteger(item[k]),`${item.type}: fractional ${k}=${item[k]}`)}
 let cases=0
 for(const def of registry) for(const width of [900,1200,1600,2400]) for(const oldRow of [42,64,84]){
@@ -210,3 +210,32 @@ const stacked=[heights[0],heights[1],{i:'under-short',type:'fixture',x:2,y:1,w:2
 const constrained=drag(stacked,'tall',2)
 assert.ok(constrained.every(a=>!constrained.some(b=>overlaps(a,b))),'A tall swapped card collided with the stack below')
 console.log('Mixed heights: horizontal swap when it fits, collision-safe fallback when a lower card blocks it')
+
+// Detaching preparation fits the calendar and the new card before moving any affected neighbours.
+const beforeDetach = defaultDeskItems('today', 8)
+const calendarBeforeDetach = beforeDetach.find(item => item.type === 'today-schedule')
+const prepCard = { i: 'prep', type: 'lesson-readiness', x: 0, y: 0, w: 2, h: 2, gridVersion: 2 }
+for (const side of ['below', 'right', 'left']) {
+ const calendar = side === 'below' ? { ...calendarBeforeDetach, h: 3 } : calendarBeforeDetach
+ const detached = placeDeskPreparation(beforeDetach, calendar, prepCard, side, 8)
+ const cal = detached.find(item => item.i === calendar.i)
+ const prep = detached.find(item => item.i === prepCard.i)
+ assert.equal(detached.length, beforeDetach.length + 1)
+ assert.equal(cal.y, calendarBeforeDetach.y)
+ if (side === 'below') assert.equal(prep.y, cal.y + cal.h)
+ if (side === 'right') assert.equal(prep.x, cal.x + cal.w)
+ if (side === 'left') assert.equal(cal.x, prep.x + prep.w)
+ for (const item of detached) {
+  assert.ok(item.x >= 0 && item.x + item.w <= 8 && item.y >= 0)
+  for (const peer of detached) if (peer.i !== item.i) {
+   assert.ok(item.x + item.w <= peer.x || peer.x + peer.w <= item.x || item.y + item.h <= peer.y || peer.y + peer.h <= item.y)
+  }
+ }
+ assert.deepEqual(detached.filter(item => item.y === 0), beforeDetach.filter(item => item.y === 0))
+ if (side === 'below') {
+  assert.deepEqual(detached.find(item => item.type === 'today-reminders'), beforeDetach.find(item => item.type === 'today-reminders'))
+ }
+}
+assert.equal(placeDeskPreparation(beforeDetach, calendarBeforeDetach, prepCard, 'right', 4), null)
+assert.equal(calendarBeforeDetach.h, 5)
+console.log('Calendar preparation detaches in all feasible directions with no collisions or unrelated moves')
