@@ -138,9 +138,11 @@ server {
     # security-заголовки (зеркало vercel.json; при расхождении источник — vercel.json)
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    add_header X-Frame-Options "SAMEORIGIN" always;
+    # Встраивание: своё окно + Telegram Web (мини-апп по ссылке группы, #/tg-join).
+    # CSP frame-ancestors главнее X-Frame-Options, поэтому XFO здесь не ставим.
+    add_header Content-Security-Policy "frame-ancestors 'self' https://web.telegram.org" always;
     add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()" always;
-    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms https://eu-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://igsdwvwiqnozgwczzycx.supabase.co wss://igsdwvwiqnozgwczzycx.supabase.co https://api.iskra-study.ru wss://api.iskra-study.ru https://eu.i.posthog.com https://eu-assets.i.posthog.com https://*.ingest.de.sentry.io https://*.clarity.ms https://*.r2.cloudflarestorage.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms https://eu-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://igsdwvwiqnozgwczzycx.supabase.co wss://igsdwvwiqnozgwczzycx.supabase.co https://api.iskra-study.ru wss://api.iskra-study.ru https://eu.i.posthog.com https://eu-assets.i.posthog.com https://*.ingest.de.sentry.io https://*.clarity.ms https://*.r2.cloudflarestorage.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org" always;
 
     # SPA-fallback: всё без расширения -> index.html (как rewrite в vercel.json)
     location / {
