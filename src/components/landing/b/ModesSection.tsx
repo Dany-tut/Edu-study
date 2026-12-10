@@ -1,18 +1,21 @@
-// «27 режимов заданий» (Figma «Искра», стр. 290:2: секция 303:356 / тёмная
+// «Режимы заданий» (Figma «Искра», стр. 290:2: секция 303:356 / тёмная
 // 303:742, блок «Постеры режимов» 347:600 / 347:768). Жанры фильтруют постеры,
 // лента листается вбок со щелчками, фейдами по краям и стрелками. Наведение или
 // фокус на любом постере — подъём, цветная рамка со свечением, и мини-макет
 // «проигрывается»: анимированный WebP из трёх стадий задания (пусто → в процессе
 // → готово), отрисованных с TaskTypePreviewCard. На телефоне играет по касанию.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import type { TaskTypeId } from '../../../data/taskTypes'
 import type { CSSProperties } from 'react'
 import { useT } from '../../../lib/i18n'
 import { useTheme } from '../../../store/themeStore'
 import { ChevronLeft, ChevronRight } from '../../icons/appIcons'
 import { asset, Section, SectionHead } from './kit'
 
-type Genre = 'listen' | 'build' | 'write' | 'speech' | 'words'
+const TaskTypePreviewCard = lazy(() => import('../../teacher/TaskTypePreviewCard'))
+
+type Genre = 'listen' | 'build' | 'write' | 'speech' | 'words' | 'practice'
 
 const GENRES: { id: Genre; label: string; rgb: string; hex: string }[] = [
   { id: 'listen', label: 'Слух', rgb: '74,133,237', hex: '#4a85ed' },
@@ -20,13 +23,14 @@ const GENRES: { id: Genre; label: string; rgb: string; hex: string }[] = [
   { id: 'write', label: 'Письмо', rgb: '237,117,66', hex: '#ed7542' },
   { id: 'speech', label: 'Речь и картинки', rgb: '143,115,245', hex: '#8f73f5' },
   { id: 'words', label: 'Слова и выбор', rgb: '46,184,133', hex: '#2eb885' },
+  { id: 'practice', label: 'Практика', rgb: '74,133,237', hex: '#4a85ed' },
 ]
 const genreOf = (id: Genre) => GENRES.find(g => g.id === id)!
 
-type Subject = 'Химия' | 'Биология' | 'Английский' | 'Корейский'
+type Subject = 'Химия' | 'Биология' | 'Английский' | 'Корейский' | 'Немецкий' | 'Бухгалтерия'
 
-/** Порядок и данные — как в ленте макета (номер = имя картинки modes-<тема>-NN). */
-const POSTERS: { n: number; mode: string; genre: Genre; subject: Subject }[] = [
+/** Первые 27 — постеры макета; новые режимы используют превью из реестра. */
+const POSTERS: { n: number; mode: TaskTypeId; genre: Genre; subject: Subject }[] = [
   { n: 1, mode: 'wordBank', genre: 'build', subject: 'Химия' },
   { n: 2, mode: 'single', genre: 'words', subject: 'Биология' },
   { n: 3, mode: 'tableFill', genre: 'write', subject: 'Химия' },
@@ -54,6 +58,13 @@ const POSTERS: { n: number; mode: string; genre: Genre; subject: Subject }[] = [
   { n: 25, mode: 'buildSyllable', genre: 'build', subject: 'Корейский' },
   { n: 26, mode: 'jamoType', genre: 'write', subject: 'Корейский' },
   { n: 27, mode: 'trace', genre: 'words', subject: 'Корейский' },
+  { n: 28, mode: 'numeric', genre: 'write', subject: 'Химия' },
+  { n: 29, mode: 'trueFalse', genre: 'words', subject: 'Английский' },
+  { n: 30, mode: 'dropdownGap', genre: 'words', subject: 'Английский' },
+  { n: 31, mode: 'columnSort', genre: 'build', subject: 'Немецкий' },
+  { n: 32, mode: 'embed', genre: 'practice', subject: 'Английский' },
+  { n: 33, mode: 'screenHotspot', genre: 'practice', subject: 'Бухгалтерия' },
+  { n: 34, mode: 'excelTrainer', genre: 'practice', subject: 'Бухгалтерия' },
 ]
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -83,7 +94,7 @@ function GenreTab({ active, dot, label, count, dark, onClick }: { active: boolea
 
 // ── Постер ───────────────────────────────────────────────────────────────────
 
-function Poster({ n, genre, subject, dark }: { n: number; genre: Genre; subject: Subject; dark: boolean }) {
+function Poster({ n, mode, genre, subject, dark }: { n: number; mode: TaskTypeId; genre: Genre; subject: Subject; dark: boolean }) {
   const t = useT()
   const g = genreOf(genre)
   const c = g.rgb
@@ -92,6 +103,7 @@ function Poster({ n, genre, subject, dark }: { n: number; genre: Genre; subject:
   const start = () => setPlay(v => (v > 0 ? v : Math.abs(v) + 1))
   const stop = () => setPlay(v => -Math.abs(v))
   const [ready, setReady] = useState(0)
+  const hasImage = n <= 27
   const theme = dark ? 'dark' : 'light'
   const still = asset(`modes-${theme}-${pad(n)}.webp`)
   const anim = asset(`modes-${theme}-${pad(n)}-play.webp`)
@@ -100,13 +112,13 @@ function Poster({ n, genre, subject, dark }: { n: number; genre: Genre; subject:
   const root = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = root.current
-    if (!el || typeof IntersectionObserver === 'undefined') return
+    if (!hasImage || !el || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(es => {
       if (es.some(e => e.isIntersecting)) { const im = new Image(); im.src = anim; io.disconnect() }
     }, { rootMargin: '200px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [anim])
+  }, [anim, hasImage])
   const style = {
     '--pc': c,
     backgroundImage: dark
@@ -151,6 +163,7 @@ function Poster({ n, genre, subject, dark }: { n: number; genre: Genre; subject:
       </div>
       {/* Неподвижный кадр виден всегда; анимация ложится сверху, только когда
           догрузилась, — без пустоты при наведении. Пока грузится — блик-скелетон. */}
+      {hasImage ? <>
       <img
         src={still}
         alt=""
@@ -170,6 +183,16 @@ function Poster({ n, genre, subject, dark }: { n: number; genre: Genre; subject:
       )}
       {play > 0 && ready !== play && (
         <span aria-hidden className="lp-skeleton pointer-events-none absolute left-[9px] top-[75px] h-[254px] w-[280px] rounded-[16px]" />
+      )}
+      </> : (
+        <div className="pointer-events-none absolute left-[9px] top-[75px] h-[254px] w-[280px]">
+          <div className="rounded-[18px] border border-[var(--color-border-soft)] bg-[var(--color-bg-2)] p-3"
+            style={{ width: 318, transform: 'scale(0.88)', transformOrigin: 'top left' }}>
+            <Suspense fallback={<div className="lp-skeleton h-[240px]" />}>
+              <TaskTypePreviewCard type={mode} />
+            </Suspense>
+          </div>
+        </div>
       )}
       <div
         aria-hidden
@@ -237,7 +260,7 @@ export default function ModesSection() {
     <Section id="modes" className="pb-[10px] pt-16 sm:pt-[110px]">
       <SectionHead
         eyebrow={t('Тренажёр')}
-        title={t('27 режимов заданий')}
+        title={t('34 режима заданий')}
         lead={t('Слух, речь, письмо, сборка тапами и вспоминание по значению — каждый навык тренируется своим экраном.')}
       />
 
@@ -258,16 +281,17 @@ export default function ModesSection() {
         </div>
 
         <div className="relative -mx-4 sm:-mx-10">
+          {/* 180 = отступ края 40 + две стрелки 108 + зазор до карточки 32. */}
           <div
             ref={stripRef}
             onScroll={measure}
-            className="flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto overscroll-x-contain px-4 pb-14 pt-5 -mb-9 [scrollbar-width:none] sm:scroll-px-10 sm:px-10 [&::-webkit-scrollbar]:hidden"
+            className="flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto overscroll-x-contain px-4 pb-14 pt-5 -mb-9 [scrollbar-width:none] sm:scroll-pl-10 sm:scroll-pr-[180px] sm:pl-10 sm:pr-[180px] [&::-webkit-scrollbar]:hidden"
             aria-label={t('Постеры режимов')}
             role="region"
             tabIndex={-1}
           >
             {visible.map(p => (
-              <Poster key={p.n} n={p.n} genre={p.genre} subject={p.subject} dark={dark} />
+              <Poster key={p.n} n={p.n} mode={p.mode} genre={p.genre} subject={p.subject} dark={dark} />
             ))}
           </div>
 

@@ -5195,6 +5195,7 @@ export const EN: Record<string, string> = {
 
   // ——— Лендинг ———
   '27 режимов заданий': '27 task modes',
+  '34 режима заданий': '34 task modes',
   'Языковой курс собирается не из «тестов с четырьмя вариантами». Слух, речь, письмо, сборка тапами и вспоминание по значению — каждый навык тренируется своим экраном.':
     'A language course is not built out of "pick one of four" tests. Listening, speaking, writing, tap-to-assemble and recall by meaning — every skill gets a screen of its own.',
   'Лестница памяти: алфавит → слог → слово → фраза. Урок вводит не больше четырёх новых слов, каждое получает шесть касаний разными режимами, ошибки возвращаются очередью внутри того же урока.':
