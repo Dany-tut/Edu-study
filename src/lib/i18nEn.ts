@@ -6745,6 +6745,7 @@ export const EN: Record<string, string> = {
   "Видеоурок по ссылке, доска и запись": "Video lesson via a link, whiteboard and recording",
   "Трата записывается голосом": "Log an expense by voice",
   "Сайт скоро": "Site coming soon",
+  "Открыть сайт": "Open website",
   "Кабинет Искры на Mac": "Iskra dashboard on a Mac",
   "Частые вопросы": "Frequently asked questions",
   "Как начать работать в Искре?": "How do I get started with Iskra?",

@@ -28,7 +28,7 @@ type Product = {
   dx: number
   dy: number
   dw: number
-  preview?: { tagline: string }
+  preview?: { tagline: string; href: string }
 }
 
 /** Сцена начинается на y=290 макета: всё ниже — со сдвигом. */
@@ -40,11 +40,11 @@ const POP_W = 480
 const POP_Y = 304 - STAGE_TOP
 
 const PRODUCTS: Product[] = [
-  { id: 'testli', name: 'Тестли', caption: 'тесты в ДЗ', cx: 204, w: 70, device: 'ipad', dx: 91, dy: 338 - STAGE_TOP, dw: 225, preview: { tagline: 'Пробники и контрольные по ссылке' } },
+  { id: 'testli', name: 'Тестли', caption: 'тесты в ДЗ', cx: 204, w: 70, device: 'ipad', dx: 91, dy: 338 - STAGE_TOP, dw: 225, preview: { tagline: 'Пробники и контрольные по ссылке', href: 'https://testly-sigma.vercel.app' } },
   { id: 'iskra', name: 'Искра', caption: 'кабинет и курсы', cx: 629, w: 106, device: 'mac', dx: 419, dy: 336 - STAGE_TOP, dw: 420 },
-  { id: 'taskli', name: 'Таскли', caption: 'дела на день', cx: 996.5, w: 83, device: 'iphone', dx: 936, dy: 382 - STAGE_TOP, dw: 120, preview: { tagline: 'Дела и встречи в одной ленте' } },
-  { id: 'onix', name: 'ONIX', caption: 'видеоурок', cx: 1146.5, w: 69, device: 'iphone', dx: 1086, dy: 382 - STAGE_TOP, dw: 120, preview: { tagline: 'Видеоурок по ссылке, доска и запись' } },
-  { id: 'finansli', name: 'Финансли', caption: 'бюджет', cx: 1296, w: 80, device: 'iphone', dx: 1236, dy: 382 - STAGE_TOP, dw: 120, preview: { tagline: 'Трата записывается голосом' } },
+  { id: 'taskli', name: 'Таскли', caption: 'дела на день', cx: 996.5, w: 83, device: 'iphone', dx: 936, dy: 382 - STAGE_TOP, dw: 120, preview: { tagline: 'Дела и встречи в одной ленте', href: 'https://taskly-site-peach.vercel.app/ru/pc' } },
+  { id: 'onix', name: 'ONIX', caption: 'видеоурок', cx: 1146.5, w: 69, device: 'iphone', dx: 1086, dy: 382 - STAGE_TOP, dw: 120, preview: { tagline: 'Видеоурок по ссылке, доска и запись', href: 'https://teachstream-beta.vercel.app' } },
+  { id: 'finansli', name: 'Финансли', caption: 'бюджет', cx: 1296, w: 80, device: 'iphone', dx: 1236, dy: 382 - STAGE_TOP, dw: 120, preview: { tagline: 'Трата записывается голосом', href: 'https://finansly-site-production.up.railway.app' } },
 ]
 
 const screenSrc = (id: ProductId, dark: boolean) => {
@@ -87,7 +87,7 @@ function CaptionText({ p }: { p: Product }) {
   )
 }
 
-// ── Превью сайта: картинка визитки, имя, слоган, «Сайт скоро» ────────────────
+// ── Превью сайта: картинка визитки, имя, слоган, ссылка на сайт ────────────────
 
 function PreviewBody({ p }: { p: Product }) {
   const t = useT()
@@ -103,12 +103,16 @@ function PreviewBody({ p }: { p: Product }) {
           <span className="text-fade text-[17px] font-bold text-[var(--color-text)]">{t(p.name)}</span>
           <span className="text-[13px] leading-[1.3] text-[var(--color-muted)]">{t(p.preview!.tagline)}</span>
         </div>
-        <span
-          aria-disabled="true"
-          className="shrink-0 cursor-default whitespace-nowrap rounded-full bg-[rgba(120,107,214,0.1)] px-3.5 py-[9px] text-[13px] font-bold text-[var(--color-accent)]"
+        <a
+          href={p.preview!.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${t('Открыть сайт')} ${t(p.name)}`}
+          data-hover="link"
+          className="shrink-0 whitespace-nowrap rounded-full bg-[rgba(120,107,214,0.1)] px-3.5 py-[9px] text-[13px] font-bold text-[var(--color-accent)]"
         >
-          {t('Сайт скоро')}
-        </span>
+          {t('Открыть сайт')}
+        </a>
       </div>
     </>
   )
