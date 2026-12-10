@@ -18,8 +18,12 @@ import '../studentTelegram.css'
 type Row = { student_id: string; name: string; linked: boolean; username: string | null; linked_at: string | null }
 export type TgGroupOption = { id: string; name: string }
 
+/** Ссылка «Все мои ученики»: 1:1 и курс без группы подключаются по ней же. */
+export const TG_ALL = 'all'
+
 async function fetchLink(groupId: string, reset = false): Promise<string | null> {
-  const { data, error } = await supabase.functions.invoke('tg-link', { body: { group_id: groupId, reset } })
+  const body = groupId === TG_ALL ? { all_students: true, reset } : { group_id: groupId, reset }
+  const { data, error } = await supabase.functions.invoke('tg-link', { body })
   return error || !data?.url ? null : String(data.url)
 }
 
@@ -28,18 +32,19 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
 }) {
   const t = useT()
   const kind = useStickerSurface()
-  const [groupId, setGroupId] = useState<string>(initialGroupId || groups[0]?.id || '')
+  const options: TgGroupOption[] = [{ id: TG_ALL, name: t('Все мои ученики') }, ...groups]
+  const [groupId, setGroupId] = useState<string>(initialGroupId || TG_ALL)
   const [url, setUrl] = useState<string | null>(null)
   const [rows, setRows] = useState<Row[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
 
-  useEffect(() => { if (open) setGroupId(initialGroupId || groups[0]?.id || '') }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) setGroupId(initialGroupId || TG_ALL) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async (id: string) => {
     setUrl(null); setRows(null); setError('')
-    const [link, status] = await Promise.all([fetchLink(id), supabase.rpc('tg_group_status', { p_group: id })])
+    const [link, status] = await Promise.all([fetchLink(id), supabase.rpc('tg_group_status', { p_group: id === TG_ALL ? null : id })])
     if (!link) setError('Не удалось получить ссылку. Попробуйте ещё раз.')
     setUrl(link)
     setRows(status.error ? [] : (status.data as Row[]))
@@ -49,13 +54,13 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
   useEffect(() => {
     if (!open || !groupId) return
     const timer = setInterval(async () => {
-      const { data, error } = await supabase.rpc('tg_group_status', { p_group: groupId })
+      const { data, error } = await supabase.rpc('tg_group_status', { p_group: groupId === TG_ALL ? null : groupId })
       if (!error) setRows(data as Row[])
     }, 5000)
     return () => clearInterval(timer)
   }, [open, groupId])
 
-  const group = groups.find(g => g.id === groupId)
+  const group = options.find(g => g.id === groupId)
   const total = rows?.length ?? 0
   const linked = rows?.filter(r => r.linked).length ?? 0
   const waiting = rows?.filter(r => !r.linked) ?? []
@@ -88,19 +93,20 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
     <StickerSurface open={open} onClose={onClose} label={t('Telegram для группы')} width={520}>
       <div className={'tgg' + (kind === 'window' ? ' is-window' : '')}>
         <div className="tgg-head"><TgBadge size={28} /><h2>{t('Telegram для группы')}</h2></div>
-        <p className="tgg-lead">{nb(t('Отправь ссылку в чат группы. Ученик откроет её, войдёт в Искру прямо в Telegram — и уведомления подключатся сами.'))}</p>
-        {groups.length > 1 && <div className="tgg-chips" role="radiogroup" aria-label={t('Группа')}>
-          {groups.map(g => (
+        <p className="tgg-lead">{nb(t('Отправь ссылку ученикам или в чат группы. Ученик откроет её, войдёт в Искру прямо в Telegram — и уведомления подключатся сами.'))}</p>
+        <div className="tgg-chips" role="radiogroup" aria-label={t('Группа')}>
+          {options.map(g => (
             <button key={g.id} type="button" data-hover="layer" role="radio" aria-checked={g.id === groupId}
               className={'tgg-chip' + (g.id === groupId ? ' is-on' : '')} onClick={() => { tactile(); setGroupId(g.id) }}>
               <FadeText>{g.name}</FadeText>
             </button>
           ))}
-        </div>}
+        </div>
+        {groupId === TG_ALL && <p className="tgg-lead">{nb(t('Одна ссылка для всех: и группы, и индивидуальные, и те, кто занимается только по курсу.'))}</p>}
         <div className="tgg-card">
           {qr || <span className="tgg-qr-ph" />}
           <div className="tgg-card-main">
-            <strong>{group ? `${t('Ссылка группы')} «${group.name}»` : t('Ссылка группы')}</strong>
+            <strong>{groupId === TG_ALL ? t('Ссылка для всех учеников') : group ? `${t('Ссылка группы')} «${group.name}»` : t('Ссылка группы')}</strong>
             <span className="tgg-url">{url ?? t('Загрузка...')}</span>
             <div className="tgg-btns">
               <button type="button" data-hover="layer" className="tgg-btn is-accent" disabled={!url} onClick={() => { void copy() }}>
@@ -126,7 +132,7 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
           {done.map(r => <div key={r.student_id} className="tgg-row"><span className="tgg-ava">{initials(r.name)}</span><div className="tgg-row-main"><FadeText>{r.name}</FadeText><span>{r.username ? '@' + r.username : t('Подключён')}</span></div><span className="tgg-ok">{t('Подключён')}</span></div>)}
         </div>}
         {error && <p className="stg-error" role="status">{t(error)}</p>}
-        <p className="tgg-note">{nb(t('Чужой человек по ссылке не подключится: бот попросит войти в Искру, и подключится только ученик этой группы.'))}</p>
+        <p className="tgg-note">{nb(t('Чужой человек по ссылке не подключится: бот попросит войти в Искру, и подключится только твой ученик.'))}</p>
         {kind === 'sheet' && <button type="button" className="tgg-reset" disabled={!url || busy} onClick={() => { void reset() }}>{t('Сбросить ссылку')}</button>}
       </div>
     </StickerSurface>

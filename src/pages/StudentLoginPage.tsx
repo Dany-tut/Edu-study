@@ -49,6 +49,8 @@ function StudentLoginForm({ recovery = false, linkExpired = false, onRecoveryCom
   const action = useAsyncTask()
   const loading = action.busy
   const switchingCabinet = new URLSearchParams(window.location.hash.split('?')[1]).get('switch') === 'student'
+  // Вход из мини-аппа Telegram: роль уже понятна, «Выбрать роль» не показываем.
+  const fromTelegram = new URLSearchParams(window.location.hash.split('?')[1]).get('next') === '#/tg-join'
 
   useEffect(() => {
     if (mode !== 'newpassword') return
@@ -150,7 +152,7 @@ function StudentLoginForm({ recovery = false, linkExpired = false, onRecoveryCom
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
       >
-        {mode !== 'newpassword' && <AuthRoleHeader onLeave={() => { action.cancel(); feedback.reset() }} />}
+        {mode !== 'newpassword' && <AuthRoleHeader hideRole={fromTelegram} onLeave={() => { action.cancel(); feedback.reset() }} />}
         <AuthHero
           object={mode === 'reset' || mode === 'newpassword' ? 'focus' : 'practice'}
           title={mode === 'reset' ? t('Восстановить пароль') : mode === 'newpassword' ? t('Новый пароль') : t('Вход для ученика')}

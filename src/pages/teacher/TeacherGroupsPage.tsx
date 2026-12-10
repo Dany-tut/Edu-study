@@ -2665,7 +2665,8 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
   }
 
   const allRosterView = activeStripTab === 'students'
-  const tgGroups = groups.filter(g => !g.isIndividual).map(g => ({ id: g.id, name: g.name }))
+  // Telegram: все группы, включая индивидуальные; «Все мои ученики» добавляет само окно.
+  const tgGroups = groups.map(g => ({ id: g.id, name: g.name }))
   const rosterLoading = allRosterView ? allStudentsLoading : groupStudentsLoading
   // Presentation only: no synthetic group is stored in the database.
   const unassignedDisplay: Group = { id: '', name: t('Пока без занятий'), subject: '' as Group['subject'], icon: '', level: '', color: '#9B6DFF', colorSoft: '#EFE0FF', startDate: '', totalLessons: 0, lessonsCompleted: 0, studentCount: 0 }
@@ -2984,7 +2985,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
                       </div>
 
                       {/* Telegram для группы: одна ссылка на всю группу (TgGroupLink). */}
-                      {tgGroups.length > 0 && (
+                      {(
                         <button data-hover="layer" type="button" className="roster-tg-btn"
                           aria-label={t('Telegram для группы')} onClick={() => setTgOpen(true)}>
                           <TgPlane size={15} />
@@ -3353,7 +3354,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
         )}
       </AnimatePresence>
       <TgGroupLink open={tgOpen} onClose={() => setTgOpen(false)} groups={tgGroups}
-        initialGroupId={!allRosterView && activeGroup && !activeGroup.isIndividual ? activeGroup.id : null} />
+        initialGroupId={!allRosterView && activeGroup?.id ? activeGroup.id : null} />
     </div>
   )
 }

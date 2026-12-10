@@ -18,14 +18,16 @@ const HEAD: Record<string, string> = {
   lesson: "🔓 Урок открылся",
   moved: "🗓 Занятие перенесено",
   test: "👋 Проверка связи",
+  nudge: "👋 Продолжим курс?",
 };
 const IMAGE: Record<string, string> = {
   assigned: "assigned", reminder: "reminder", graded: "graded", returned: "returned",
-  lesson: "lesson", moved: "moved", test: "welcome",
+  lesson: "lesson", moved: "moved", test: "welcome", nudge: "lesson",
 };
 const ACTION: Record<string, string> = {
   assigned: "Перейти к домашке", reminder: "Перейти к домашке", graded: "Открыть разбор",
   returned: "Исправить", lesson: "Перейти к уроку", moved: "Открыть расписание", test: "Открыть Искру",
+  nudge: "Продолжить курс",
 };
 
 /** Склеивает короткие слова со следующим, чтобы они не висели в конце строки. */
