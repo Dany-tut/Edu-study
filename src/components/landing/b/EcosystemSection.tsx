@@ -94,7 +94,7 @@ function PreviewBody({ p }: { p: Product }) {
   return (
     <>
       <img
-        src={asset(`eco-promo-${p.id}.webp`)}
+        src={asset(p.id === 'taskli' ? 'eco-promo-taskli-20261210.webp' : `eco-promo-${p.id}.webp`)}
         alt=""
         className="block aspect-[460/288] w-full rounded-[14px] border border-[rgba(0,0,0,0.06)] object-cover"
       />
