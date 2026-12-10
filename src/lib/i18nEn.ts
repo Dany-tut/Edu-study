@@ -5770,6 +5770,7 @@ export const EN: Record<string, string> = {
   'Найти предмет': 'Find a subject',
   'Выберите предмет — можно несколько': 'Choose one or more subjects',
   'Какие предметы вы ведёте?': 'Which subjects do you teach?',
+  'Пришли учиться на курс? Войти как ученик': 'Here to take a course? Sign in as a student',
   'Остальные уберём из списков в Конструкторе, тренажёре, ДЗ и группах. Поменять можно в профиле.': 'Other subjects will be hidden from the Builder, practice, homework and group lists. You can change this in your profile.',
   'Прошлая неделя': 'Previous week',
   'Следующая неделя': 'Next week',

@@ -9,7 +9,22 @@ import { useT } from '../../lib/i18n'
 import TeacherLoginPage from '../../pages/teacher/TeacherLoginPage'
 import ScrollFade from '../ScrollFade'
 import IskraMark from '../landing/IskraMark'
-import { likelyStaff, writeStaffHint } from '../../lib/cabinetChoice'
+import { likelyStaff, rememberCabinet, writeStaffHint } from '../../lib/cabinetChoice'
+import { linkedStudentProfile } from '../../lib/authActions'
+import { setStudentSession } from '../../lib/studentSession'
+
+// Не сотрудник, но к аккаунту привязан ученик (пришёл на курс, учеником стал
+// после регистрации не с той вкладки) — сразу в его кабинет, а не на вход препода.
+async function studentFallback(signal: AbortSignal, user: string) {
+  if (!user) return false
+  const row = await linkedStudentProfile(supabase, user, signal).catch(() => null)
+  if (!row || signal.aborted) return false
+  setStudentSession({ id: row.id, name: row.name, groupId: row.group_id ?? '' })
+  rememberCabinet('student')
+  window.location.hash = '#/'
+  window.location.reload()
+  return true
+}
 
 function accessScope(session: Session | null | undefined) {
   if (!session) return ''
@@ -44,7 +59,12 @@ export default function TeacherRouteGate({ session, children }: { session: Sessi
     setSuspended(previous => previous === scope ? previous : null)
     if (!scope) { setResult(null); return }
     setResult({ scope, token, status: 'loading' })
-    void run(signal => checkStaffAccess(supabase, signal), staff => {
+    void run(async signal => {
+      const staff = await checkStaffAccess(supabase, signal)
+      if (!staff && await studentFallback(signal, user)) return null
+      return staff
+    }, staff => {
+      if (staff === null) return
       writeStaffHint(user, staff)
       setGranted(staff ? scope : null)
       setSuspended(null)

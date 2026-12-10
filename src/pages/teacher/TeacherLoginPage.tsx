@@ -251,6 +251,8 @@ function TeacherLoginForm({ onLogin, recovery = false, linkExpired = false, acce
 
         {mode === 'login' && <SocialLoginButtons role="teacher" />}
         {mode === 'login' && <button data-hover="layer" type="button" disabled={feedback.busy} onClick={() => switchMode('code')} style={{ minHeight: 44, width: '100%', marginTop: 4, padding: 0, border: 0, background: 'transparent', color: 'var(--color-purple-text)', fontSize: 13, fontWeight: 650 }}><OpticalText as="iskra-button-label">{t('Войти по коду из письма')}</OpticalText></button>}
+        {/* Ученики курса иногда попадают сюда с главной и заводят пустой кабинет препода. */}
+        {mode === 'login' && <button data-hover="layer" type="button" disabled={feedback.busy} onClick={() => { window.location.hash = '#/login' }} style={{ minHeight: 44, width: '100%', padding: 0, border: 0, background: 'transparent', color: 'var(--color-muted)', fontSize: 13, fontWeight: 600 }}><OpticalText as="iskra-button-label">{t('Пришли учиться на курс? Войти как ученик')}</OpticalText></button>}
 
         {mode === 'reset' && <button data-hover="layer" type="button" onClick={() => switchMode('login')} style={{ minHeight: 44, width: '100%', border: 0, background: 'none', color: 'var(--color-purple)', fontWeight: 600 }}>
           <LoopActionLabel icon={LoopBackArrow} position="start" label={t('← Назад ко входу')} />
