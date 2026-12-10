@@ -49,7 +49,25 @@
 .stg-sheet-who > * + * { font-size: 14px; color: var(--color-text-3); }
 .stg-label { margin: 4px 0 -6px; font-size: 13px; color: var(--color-text-3); }
 .stg-sheet .stg-prefs { padding: 0 16px; border-radius: 16px; background: var(--color-bg-2); }
-.profile-settings-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.profile-settings-main { display: flex; flex-direction: column; gap: 16px; }
+
+/* ПК и iPad: блок строк под «Способами входа» (та же рамка, сетка 28 | текст | таблетка). */
+.stg-sec { display: grid; gap: 10px; padding: 18px 20px 16px; border-radius: 24px; background: var(--color-surface); border: 1px solid var(--color-border-soft); }
+.stg-sec h2 { margin: 0; font-size: 18px; color: var(--color-text); }
+.stg-sec p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--color-muted); text-wrap: pretty; }
+.stg-sec-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 58px; padding: 7px 0; border-top: 1px solid var(--color-border-soft); }
+.stg-sec-row.is-qr { min-height: 0; padding: 4px 0 12px; border-top: 0; grid-template-columns: 28px minmax(0, 1fr); }
+.stg-sec-ico { display: grid; place-items: center; }
+.stg-sec-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 14px; color: var(--color-text); }
+.stg-sec-main > span, .stg-sec-sub { font-size: 12px; line-height: 1.35; color: var(--color-muted); }
+.stg-sec-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 124px; min-height: 36px; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 12px; background: var(--color-purple-soft); color: var(--color-purple-text); font: inherit; font-size: 13px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.stg-sec-pill:disabled { opacity: .55; cursor: default; }
+.stg-sec-pill.is-on { background: var(--color-green-soft); color: var(--color-green-text); cursor: default; }
+.stg-sec-foot { display: flex; align-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid var(--color-border-soft); font-size: 12px; color: var(--color-muted); }
+.stg-sec-foot > span { flex: 1; min-width: 0; }
+.stg-sec-link { min-height: 32px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--color-purple-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.stg-sec-link.is-danger { color: var(--color-danger, #C0353B); }
+.stg-sec-link:disabled { opacity: .55; cursor: default; }
 
 /* Окно «Уведомления в Telegram» на главной (TelegramAsk). */
 .stg-ask-banner { display: flex; align-items: flex-end; justify-content: flex-end; padding: 14px; background-position: 50% 42%; }

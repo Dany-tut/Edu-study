@@ -5,7 +5,7 @@ import Modal from './Modal'
 import FadeText from './FadeText'
 import HScrollFade from './HScrollFade'
 import ProfileChips from './ProfileChips'
-import { StudentTelegramCard } from './StudentTelegram'
+import { StudentTelegramSection } from './StudentTelegram'
 import { FriendsContent } from './DesktopFriends'
 import type { FriendsModel } from '../lib/desktopFriends'
 import { useT } from '../lib/i18n'
@@ -78,11 +78,8 @@ export default function StudentProfile({ section, onChange, onClose, name, avata
         </aside>
       </div>}
       {section === 'settings' && <div className="profile-social-grid profile-settings-grid">
-        <div className="profile-settings-main"><LoginMethods student /></div>
-        <div className="profile-settings-side">
-          <aside className="profile-card profile-social-identity" aria-label={t('Ник и видимость')}><h3>{t('Ник и видимость')}</h3><FriendsContent model={{...model,tab:'profile'}} /></aside>
-          <StudentTelegramCard />
-        </div>
+        <div className="profile-settings-main"><LoginMethods student /><StudentTelegramSection /></div>
+        <aside className="profile-card profile-social-identity" aria-label={t('Ник и видимость')}><h3>{t('Ник и видимость')}</h3><FriendsContent model={{...model,tab:'profile'}} /></aside>
       </div>}
     </div>
   </Modal>

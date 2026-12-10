@@ -8,7 +8,7 @@ import { Alert } from '../Alert'
 import { confirmDialog } from '../ConfirmHost'
 import { KeyRound, X } from '../icons/appIcons'
 
-const pill = { minHeight: 44, width: 124, boxSizing: 'border-box', padding: '0 10px', borderRadius: 14, border: 0, fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap' } as const
+const pill = { minHeight: 'var(--lm-pill, 44px)', width: 124, boxSizing: 'border-box', padding: '0 10px', borderRadius: 'var(--lm-pill-r, 14px)', border: 0, fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap' } as const
 
 /** Строка «Ключ доступа» в «Способах входа»: создать ключ, список созданных, удалить. */
 export default function PasskeyLoginRow() {
@@ -59,7 +59,7 @@ export default function PasskeyLoginRow() {
 
   const has = !!keys?.length
   return <div style={{ borderTop: '1px solid var(--color-border-soft)' }}>
-    <div style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, minHeight: 76, padding: '12px 0' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, minHeight: 'var(--lm-row, 76px)', padding: 'var(--lm-pad, 12px) 0' }}>
       <span style={{ display: 'grid', placeItems: 'center', color: has ? 'var(--color-green-text)' : 'var(--color-purple-text)' }}><KeyRound size={22} /></span>
       <div style={{ minWidth: 0, color: 'var(--color-text)', fontSize: 14 }}>
         <strong>{t('Ключ доступа')}</strong>
@@ -89,7 +89,7 @@ export default function PasskeyLoginRow() {
 function OldHostRow() {
   const t = useT()
   const href = `https://${PASSKEY_HOSTS[0]}/${window.location.hash}`
-  return <div style={{ borderTop: '1px solid var(--color-border-soft)', display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, minHeight: 76, padding: '12px 0' }}>
+  return <div style={{ borderTop: '1px solid var(--color-border-soft)', display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, minHeight: 'var(--lm-row, 76px)', padding: 'var(--lm-pad, 12px) 0' }}>
     <span style={{ display: 'grid', placeItems: 'center', color: 'var(--color-purple-text)' }}><KeyRound size={22} /></span>
     <div style={{ minWidth: 0, color: 'var(--color-text)', fontSize: 14 }}>
       <strong>{t('Ключ доступа')}</strong>

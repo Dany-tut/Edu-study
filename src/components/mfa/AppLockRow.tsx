@@ -7,7 +7,7 @@ import { confirmDialog } from '../ConfirmHost'
 import { Check, KeyRound, Lock, LockOpen, Settings } from '../icons/appIcons'
 import './mfaLoginRow.css'
 
-const pill = { minHeight: 44, width: 124, boxSizing: 'border-box', borderRadius: 14, fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap' } as const
+const pill = { minHeight: 'var(--lm-pill, 44px)', width: 124, boxSizing: 'border-box', borderRadius: 'var(--lm-pill-r, 14px)', fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap' } as const
 
 /** Строка «Блокировка приложения» — только в приложении iOS. Экран кода нативный. */
 export default function AppLockRow() {
@@ -30,7 +30,7 @@ function AppLockRowInner() {
   }
 
   return <div style={{ borderTop: '1px solid var(--color-border-soft)' }}>
-    <div style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, minHeight: 76, padding: '12px 0' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, minHeight: 'var(--lm-row, 76px)', padding: 'var(--lm-pad, 12px) 0' }}>
       <span style={{ display: 'grid', placeItems: 'center', color: enabled ? 'var(--color-green-text)' : 'var(--color-purple-text)' }}><Lock size={22} /></span>
       <div style={{ minWidth: 0, color: 'var(--color-text)', fontSize: 14 }}>
         <strong>{t('Блокировка приложения')}</strong>

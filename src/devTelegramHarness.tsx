@@ -7,7 +7,8 @@
 import './lib/platform'
 import { createRoot } from 'react-dom/client'
 import { supabase } from './lib/supabase'
-import { StudentTelegramCard, StudentTelegramRow } from './components/StudentTelegram'
+import { StudentTelegramSection, StudentTelegramRow } from './components/StudentTelegram'
+import LoginMethods from './components/teacher/TeacherLoginMethods'
 import TelegramAsk from './components/TelegramAsk'
 import './index.css'
 
@@ -39,6 +40,6 @@ function App() {
       </div>
     </div>
   )
-  return <div style={{ width: 340, margin: '24px auto' }}><StudentTelegramCard /></div>
+  return <div className="profile-settings-main" style={{ width: 640, margin: '24px auto' }}><LoginMethods student /><StudentTelegramSection /></div>
 }
 createRoot(document.getElementById('root')!).render(<App />)

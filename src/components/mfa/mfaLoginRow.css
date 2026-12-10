@@ -2,7 +2,7 @@
 .mfa-menu-wrap { position: relative; }
 .mfa-gear {
   display: grid; place-items: center;
-  width: 44px; height: 44px; border: 0; border-radius: 14px;
+  width: var(--lm-pill, 44px); height: var(--lm-pill, 44px); border: 0; border-radius: var(--lm-pill-r, 14px);
   background: var(--color-bg-input); color: var(--color-text-2);
   cursor: pointer; transition: background-color .15s ease, color .15s ease;
 }

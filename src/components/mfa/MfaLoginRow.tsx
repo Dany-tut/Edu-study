@@ -10,7 +10,7 @@ import { Check, KeyRound, LockOpen, Settings, Shield, ShieldCheck } from '../ico
 import { BackupCodesDialog, MfaSetupDialog } from './MfaSetup'
 import './mfaLoginRow.css'
 
-const pill = { minHeight: 44, width: '100%', boxSizing: 'border-box', borderRadius: 14, fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap' } as const
+const pill = { minHeight: 'var(--lm-pill, 44px)', width: '100%', boxSizing: 'border-box', borderRadius: 'var(--lm-pill-r, 14px)', fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap' } as const
 
 /** Строка «Двухфакторная защита» в «Способах входа» — того же вида, что Google и Apple. */
 export default function MfaLoginRow() {
@@ -60,7 +60,7 @@ export default function MfaLoginRow() {
   }
 
   return <div style={{ borderTop: '1px solid var(--color-border-soft)', paddingBottom: 0 }}>
-    <div style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, minHeight: 76, padding: '12px 0' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, minHeight: 'var(--lm-row, 76px)', padding: 'var(--lm-pad, 12px) 0' }}>
       <span style={{ display: 'grid', placeItems: 'center', color: enabled ? 'var(--color-green-text)' : 'var(--color-purple-text)' }}>
         {enabled ? <ShieldCheck size={22} /> : <Shield size={22} />}
       </span>

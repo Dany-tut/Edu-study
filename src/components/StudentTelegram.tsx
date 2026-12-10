@@ -1,6 +1,6 @@
 // «Уведомления в Telegram» у ученика. Концепт: Figma «Искра», стр. 47, блок D.
-//  · ПК и iPad — карточка в «Профиль → Настройки»: QR-код и кнопка, после
-//    подключения — переключатели, «Прислать пробное», «Отключить».
+//  · ПК и iPad — блок строк в «Профиль → Настройки» под «Способами входа»:
+//    кнопка и QR-код, после подключения — переключатели, пробное, отключить.
 //  · iPhone и Android — строка в настройках и шторка (MobileSheet).
 // Значок Telegram — в цветах Искры: на акцентной кнопке белый самолётик.
 import { QRCodeSVG } from 'qrcode.react'
@@ -30,6 +30,8 @@ export function TgBadge({ size = 24 }: { size?: number }) {
 }
 
 const CHECK = <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#34C759"/><path d="M5.5 10.2l3 3 6-6.4" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+
+const CHECK_SMALL = <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
 
 type Model = ReturnType<typeof useStudentTelegram>
 
@@ -67,34 +69,58 @@ function LinkedControls({ m, compact }: { m: Model; compact?: boolean }) {
   </>
 }
 
-/** ПК и iPad: карточка в правой колонке настроек профиля. */
-export function StudentTelegramCard() {
+/** ПК и iPad: блок строк в левой колонке настроек, под «Способами входа» — та же
+ *  рамка, строки и таблетки, что у способов входа. */
+export function StudentTelegramSection() {
   const t = useT()
   const m = useStudentTelegram()
   const s = m.status
   const linked = Boolean(s?.linked && !s.blocked)
+  const who = s && linked ? [s.username ? '@' + s.username : s.firstName, since(s.linkedAt, t)].filter(Boolean).join(' · ') : ''
+  const open = async () => {
+    tactile()
+    const l = m.link ?? await m.createLink()
+    if (l) window.open(l.url, '_blank', 'noopener')
+  }
   return (
-    <section className="profile-card stg-card" aria-label={t('Уведомления в Telegram')}>
-      <div className="stg-head"><TgBadge /><h3>{t('Уведомления в Telegram')}</h3>{linked && CHECK}</div>
-      {!s ? <p className="stg-text">{t('Проверяем подключение…')}</p> : linked ? <>
-        <p className="stg-text">{[s.username ? '@' + s.username : s.firstName, since(s.linkedAt, t)].filter(Boolean).join(' · ')}</p>
-        <LinkedControls m={m} compact />
-      </> : <>
-        <p className="stg-text">{s.blocked
-          ? nb(t('Бот заблокирован в Telegram, поэтому уведомления не приходят. Подключи заново.'))
-          : nb(t('Пока нет приложения — Искра пришлёт в Telegram оценки, доработки и напоминания. Одна карточка на задание, без спама.'))}</p>
-        {m.link ? <div className="stg-qr-row">
-          <a className="stg-qr" href={m.link.url} target="_blank" rel="noreferrer" aria-label={t('Ссылка на бота')}>
-            <QRCodeSVG value={m.link.url} size={112} level="M" marginSize={0} />
-          </a>
-          <div className="stg-qr-text"><strong>{nb(t('Наведи камеру телефона на код'))}</strong><span>{t('Код действует 15 минут')}</span></div>
-        </div> : null}
-        <button type="button" data-hover="layer" className="stg-btn is-accent" disabled={m.busy === 'link'} onClick={async () => {
-          tactile()
-          const l = m.link ?? await m.createLink()
-          if (l) window.open(l.url, '_blank', 'noopener')
-        }}><TgPlane />{t(m.link ? 'Открыть Telegram на компьютере' : 'Подключить Telegram')}</button>
-      </>}
+    <section className="stg-sec" aria-label={t('Уведомления в Telegram')}>
+      <div>
+        <h2>{t('Уведомления в Telegram')}</h2>
+        <p>{nb(t('Оценки, доработки и напоминания о домашке. Одна карточка на задание, ночью тихо.'))}</p>
+      </div>
+      <div>
+        <div className="stg-sec-row">
+          <span className="stg-sec-ico"><TgBadge size={24} /></span>
+          <div className="stg-sec-main"><strong>Telegram</strong>
+            <FadeText className="stg-sec-sub">{!s ? t('Проверяем подключение…') : linked ? who : s.blocked ? t('Бот заблокирован — подключи заново') : t('Не подключён')}</FadeText></div>
+          {linked
+            ? <span className="stg-sec-pill is-on">{CHECK_SMALL}{t('Подключено')}</span>
+            : <button type="button" data-hover="layer" className="stg-sec-pill" disabled={!s || m.busy === 'link'} onClick={() => { void open() }}>{t(m.link ? 'Открыть' : 'Подключить')}</button>}
+        </div>
+        {!linked && m.link && <div className="stg-sec-row is-qr">
+          <span />
+          <div className="stg-qr-row">
+            <a className="stg-qr" href={m.link.url} target="_blank" rel="noreferrer" aria-label={t('Ссылка на бота')}>
+              <QRCodeSVG value={m.link.url} size={96} level="M" marginSize={0} />
+            </a>
+            <div className="stg-qr-text"><strong>{nb(t('Наведи камеру телефона на код'))}</strong><span>{t('Код действует 15 минут')}</span></div>
+          </div>
+        </div>}
+        {linked && s && TG_PREFS.map(p => (
+          <div key={p.key} className="stg-sec-row">
+            <span />
+            <div className="stg-sec-main"><strong>{t(p.title)}</strong><span>{t(p.hint)}</span></div>
+            <Switch checked={s.prefs[p.key]} onChange={v => { tactile(); void m.setPref(p.key, v) }} label={t(p.title)} />
+          </div>
+        ))}
+      </div>
+      {linked && <div className="stg-sec-foot">
+        <span>{nb(t('Тихие часы: с 21:30 до 8:00 ничего не приходит.'))}</span>
+        <button type="button" data-hover="layer" className="stg-sec-link" disabled={m.busy === 'test'} onClick={() => { tactile(); void m.sendTest() }}>
+          {m.testSent ? t('Отправлено') : t('Прислать пробное')}</button>
+        <button type="button" data-hover="layer" className="stg-sec-link is-danger" disabled={m.busy === 'unlink'} onClick={() => { tactile(); void m.unlink() }}>
+          {t('Отключить')}</button>
+      </div>}
       {m.error && <p className="stg-error" role="status">{t(m.error)}</p>}
     </section>
   )

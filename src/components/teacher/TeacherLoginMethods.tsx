@@ -113,29 +113,29 @@ export default function TeacherLoginMethods({ student = false, sheet = false }: 
   }
 
   return (
-    <section aria-label={t('Способы входа')} style={{ padding: sheet ? 0 : 20, borderRadius: sheet ? 0 : 24, background: sheet ? 'transparent' : 'var(--color-surface)', border: sheet ? 0 : '1px solid var(--color-border-soft)', display: 'grid', gap: 14 }}>
+    <section aria-label={t('Способы входа')} style={{ padding: sheet ? 0 : '18px 20px 16px', borderRadius: sheet ? 0 : 24, background: sheet ? 'transparent' : 'var(--color-surface)', border: sheet ? 0 : '1px solid var(--color-border-soft)', display: 'grid', gap: sheet ? 14 : 10, ...(sheet ? null : { '--lm-row': '58px', '--lm-pad': '7px', '--lm-pill': '36px', '--lm-pill-r': '12px' } as React.CSSProperties) }}>
       <div>
         {!sheet && <h2 style={{ margin: 0, fontSize: 18, color: 'var(--color-text)' }}>{t('Способы входа')}</h2>}
-        <p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.45, color: 'var(--color-muted)' }}>{t(student ? 'Подключи Google или Apple, чтобы входить в этот же аккаунт. Прогресс, задания и друзья сохранятся.' : 'Подключите Google или Apple, чтобы входить в этот же аккаунт. Ученики, курсы и расписание сохранятся.')}</p>
+        <p style={{ margin: '4px 0 0', fontSize: 13, lineHeight: 1.45, color: 'var(--color-muted)' }}>{t(student ? 'Подключи Google или Apple, чтобы входить в этот же аккаунт. Прогресс, задания и друзья сохранятся.' : 'Подключите Google или Apple, чтобы входить в этот же аккаунт. Ученики, курсы и расписание сохранятся.')}</p>
       </div>
       <div style={{ fontSize: 13, color: 'var(--color-text-2)', overflowWrap: 'anywhere' }}>
         {t('Почта')} · {ready ? user?.email || t('Войдите в аккаунт') : t('Загрузка...')}
-        {user?.email && <div style={{ marginTop: 4, color: 'var(--color-muted)', fontSize: 12 }}>{t('Вход по почте доступен на экране входа.')}</div>}
+        {user?.email && sheet && <div style={{ marginTop: 4, color: 'var(--color-muted)', fontSize: 12 }}>{t('Вход по почте доступен на экране входа.')}</div>}
       </div>
       <div>
       {(['google', 'apple'] as const).map(provider => {
         const identity = user?.identities?.find(identity => identity.provider === provider)
         const label = provider === 'google' ? 'Google' : 'Apple'
-        return <div key={provider} style={{ display: 'grid', gridTemplateColumns: `28px minmax(0, 1fr) ${identity && cramped[provider] ? 44 : 124}px`, alignItems: 'center', gap: 10, minHeight: 76, padding: '12px 0', borderTop: '1px solid var(--color-border-soft)' }}>
+        return <div key={provider} style={{ display: 'grid', gridTemplateColumns: `28px minmax(0, 1fr) ${identity && cramped[provider] ? 44 : 124}px`, alignItems: 'center', gap: 10, minHeight: 'var(--lm-row, 76px)', padding: 'var(--lm-pad, 12px) 0', borderTop: '1px solid var(--color-border-soft)' }}>
           <span style={{ display: 'grid', placeItems: 'center' }}>{provider === 'google' ? <GoogleMark /> : <AppleMark />}</span>
           <div style={{ minWidth: 0, color: 'var(--color-text)', fontSize: 14, lineHeight: 1.25 }}>
             <strong>{label}</strong>
             {identity && <LinkedEmail email={identity.identity_data?.email || t('Подключено')} onCramped={cramped => setCramped(c => ({ ...c, [provider]: cramped }))} />}
           </div>
-          {identity ? <span aria-label={t('Подключено')} title={t('Подключено')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, width: cramped[provider] ? 44 : '100%', justifySelf: 'end', boxSizing: 'border-box', borderRadius: 14, background: 'var(--color-green-soft)', color: 'var(--color-green-text)', fontSize: 12, fontWeight: 650, whiteSpace: 'nowrap' }}><Check size={cramped[provider] ? 18 : 14} strokeWidth={2.2} />{!cramped[provider] && t('Подключено')}</span>
+          {identity ? <span aria-label={t('Подключено')} title={t('Подключено')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 'var(--lm-pill, 44px)', width: cramped[provider] ? 'var(--lm-pill, 44px)' : '100%', justifySelf: 'end', boxSizing: 'border-box', borderRadius: 'var(--lm-pill-r, 14px)', background: 'var(--color-green-soft)', color: 'var(--color-green-text)', fontSize: 12, fontWeight: 650, whiteSpace: 'nowrap' }}><Check size={cramped[provider] ? 18 : 14} strokeWidth={2.2} />{!cramped[provider] && t('Подключено')}</span>
             : <button data-hover="layer" type="button" onClick={() => void connect(provider)} disabled={!ready || !user || busy !== null || !available?.[provider]}
               aria-label={`${t('Подключить')} ${label}`}
-              style={{ minHeight: 44, width: '100%', boxSizing: 'border-box', padding: '0 10px', borderRadius: 14, border: 0, background: 'var(--color-purple-soft)', color: 'var(--color-purple-text)', fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap', opacity: !ready || !user || busy !== null || !available?.[provider] ? .55 : 1, cursor: 'pointer' }}>
+              style={{ minHeight: 'var(--lm-pill, 44px)', width: '100%', boxSizing: 'border-box', padding: '0 10px', borderRadius: 'var(--lm-pill-r, 14px)', border: 0, background: 'var(--color-purple-soft)', color: 'var(--color-purple-text)', fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap', opacity: !ready || !user || busy !== null || !available?.[provider] ? .55 : 1, cursor: 'pointer' }}>
               <OpticalText as="iskra-button-label">{!available ? t('Загрузка...') : !available[provider] ? t('Пока недоступно') : busy === provider ? t('Открываем…') : t('Подключить')}</OpticalText>
             </button>}
         </div>
