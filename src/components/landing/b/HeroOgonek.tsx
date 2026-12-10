@@ -3,7 +3,7 @@ import { NyOgonek } from '../ny/LandingNewYear'
 
 export default function HeroOgonek({ newYear = false }: { newYear?: boolean }) {
   return (
-    <div className="pointer-events-none relative mt-8 flex flex-col items-center lg:absolute lg:left-1/2 lg:top-[468px] lg:mt-0 lg:-translate-x-1/2">
+    <div className="pointer-events-none relative mt-8 flex flex-col items-center">
       <div className="relative h-[255px] w-[150px] sm:h-[340px] sm:w-[200px] lg:h-[404px] lg:w-[238px]">
         {newYear ? <NyOgonek /> : (
           <OgonekImage
