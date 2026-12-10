@@ -17,14 +17,16 @@ Deno.serve(async (req: Request) => {
   const teacher = body.teacher === true;
   const studentId = String(body.student_id ?? "");
   const groupId = String(body.group_id ?? "");
-  const isGroup = /^[0-9a-f-]{36}$/i.test(groupId);
+  // all_students: ссылка для учеников без общей группы.
+  const allStudents = body.all_students === true;
+  const isGroup = allStudents || /^[0-9a-f-]{36}$/i.test(groupId);
   if (!teacher && !self && !isGroup && !/^[0-9a-f-]{36}$/i.test(studentId)) return json({ error: "bad_request" }, 400);
   const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   // self: ученик подключает сам из «Профиль → Настройки» (код на 15 минут).
   const { data, error } = teacher
     ? await user.rpc("teacher_lesson_telegram_create")
     : isGroup
-    ? await user.rpc("tg_group_link_get", { p_group: groupId, p_reset: body.reset === true })
+    ? await user.rpc("tg_group_link_get", { p_group: allStudents ? null : groupId, p_reset: body.reset === true })
     : self
       ? await user.rpc("tg_my_link_create")
       : await user.rpc("tg_link_create", { p_student: studentId });

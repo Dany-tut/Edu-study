@@ -34,7 +34,7 @@ async function groupInvite(chatId: number, token: string, group: string | null) 
   if (!group) { await reply(chatId, "Ссылка устарела. Попроси у преподавателя новую."); return; }
   const img = (Deno.env.get("TG_IMAGE_BASE") ?? "https://edu-study-app.vercel.app").replace(/\/$/, "");
   const app = (Deno.env.get("TG_LINK_BASE") ?? "https://iskra-study.ru").replace(/\/$/, "");
-  const caption = `<b>Привет! Это Искра.</b>\nГруппа «${group.replace(/[<>&]/g, "")}» получает здесь задания, оценки и\u00a0напоминания.\n\nЧтобы бот знал, кто ты, войди в\u00a0Искру — это займёт полминуты.`;
+  const caption = `<b>Привет! Это Искра.</b>\n${group === "ученики преподавателя" ? "Твой преподаватель присылает" : `Группа «${group.replace(/[<>&]/g, "")}» получает`} здесь задания, оценки и\u00a0напоминания.\n\nЧтобы бот знал, кто ты, войди в\u00a0Искру — это займёт полминуты.`;
   const markup = { inline_keyboard: [[{ text: "Войти в Искру", web_app: { url: `${app}/?tgjoin=${token}` } }]] };
   const res = await tg("sendPhoto", { chat_id: chatId, photo: `${img}/telegram/cards/welcome.jpg`, caption, parse_mode: "HTML", reply_markup: markup });
   if (!res || !res.ok) await tg("sendMessage", { chat_id: chatId, text: caption, parse_mode: "HTML", reply_markup: markup });
