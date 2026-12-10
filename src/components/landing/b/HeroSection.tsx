@@ -5,8 +5,6 @@
 
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useT } from '../../../lib/i18n'
-import ThemeToggleBtn from '../../ThemeToggleBtn'
-import LandingLangToggle from './LandingLangToggle'
 import IskraMark from '../IskraMark'
 import { asset, PrimaryButton, SecondaryButton } from './kit'
 import './landing-motion.css'
@@ -84,14 +82,12 @@ export function LandingHeader({ onLogin }: Actions) {
           <IskraMark size={30} />
           {t('Искра')}
         </a>
-        <nav className="hidden items-center gap-[22px] text-[14px] font-medium text-[var(--color-muted)] lg:flex">
+        <nav className="hidden items-center gap-[22px] text-[14px] font-medium text-[var(--color-muted)] xl:flex">
           {links.map(([href, label]) => (
-            <a key={href} href={href} data-hover="link" className="transition-colors hover:text-[var(--color-text)]">{t(label)}</a>
+            <a key={href} href={href} data-hover="link" className="whitespace-nowrap transition-colors hover:text-[var(--color-text)]">{t(label)}</a>
           ))}
         </nav>
         <div className="ml-auto flex min-w-0 items-center gap-2.5">
-          <LandingLangToggle />
-          <ThemeToggleBtn />
           <SecondaryButton size="sm" onClick={onLogin} className="h-[46px]">
             <span className="hidden sm:inline">{t('Личный кабинет')}</span>
             <span className="sm:hidden">{t('Войти')}</span>

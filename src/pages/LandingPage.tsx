@@ -1,11 +1,13 @@
 import OpticalText from '../components/OpticalText'
-import { useEffect, useRef, useState, lazy, Suspense } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react'
+import { useTheme } from '../store/themeStore'
+import { setThemeColor } from '../lib/themeColor'
 import { retryImport } from '../lib/chunkError'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Send, X, GraduationCap, User, Check } from '../components/icons/appIcons'
 import { PLAN_TIERS, planPrice } from '../lib/plan'
 import { submitLead } from '../lib/leads'
-import { useLang, useT, hasSavedLang, browserLang } from '../lib/i18n'
+import { useLang, useT } from '../lib/i18n'
 import { Alert } from '../components/Alert'
 import HeroSection, { LandingHeader } from '../components/landing/b/HeroSection'
 
@@ -14,10 +16,8 @@ import HeroSection, { LandingHeader } from '../components/landing/b/HeroSection'
 // Огонёк не ждут картинок устройств и постеров.
 const BelowFold = lazy(() => retryImport(() => import('../components/landing/b/BelowFold')))
 
-// Первый заход на лендинг без выбранного языка: берём язык браузера и
-// запоминаем (как явный выбор). Только здесь, а не в кабинете: ученикам,
-// которые уже пользуются Искрой, язык сам не меняется.
-if (!hasSavedLang() && browserLang() === 'en') useLang.getState().setLang('en')
+// Переключателя RU/EN на сайте нет (решение Дани 10.12), поэтому язык браузера
+// сам не включаем: вернуться на русский было бы нечем.
 
 const ACCENT = '#786AD7'          // фирменный фиолетовый (как в кабинете)
 const ACCENT_2 = '#6F3FBF'        // глубокий фиолет для градиента
@@ -28,6 +28,20 @@ export default function LandingPage() {
   // кусок) — сюда приходят только события. Тариф можно передать через data-plan.
   const openLead = (plan = '') => window.dispatchEvent(new CustomEvent('iskra:lead', { detail: { plan } }))
   const openLogin = () => window.dispatchEvent(new Event('iskra:login'))
+
+  // Сайт — только в светлой теме (решение Дани 10.12): тёмная давала артефакты.
+  // Атрибут ставим лишь на время лендинга; выбор темы кабинета не трогаем.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const prev = root.getAttribute('data-theme')
+    root.setAttribute('data-theme', 'light')
+    setThemeColor('#F5F5F6')
+    return () => {
+      const dark = useTheme.getState().dark
+      root.setAttribute('data-theme', prev ?? (dark ? 'dark' : 'light'))
+      setThemeColor(dark ? '#111113' : '#F5F5F6')
+    }
+  }, [])
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
