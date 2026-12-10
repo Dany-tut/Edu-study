@@ -57,7 +57,7 @@ export interface BasicAnswerRow {
    * Тест из Тестли: балл на момент сдачи и чем спросить свежий (у теста с
    * ручной частью итог приходит после проверки в Тестли).
    */
-  testly?: { testId: string; updatedAt?: string; got?: number; max?: number; pending?: boolean; submittedAt?: string; returned?: boolean; returnedAt?: string }
+  testly?: { testId: string; updatedAt?: string; got?: number; max?: number; pending?: boolean; submittedAt?: string; returned?: boolean; returnedAt?: string; autoRework?: boolean }
   /**
    * Найди на экране: задание (картинка — описанием реконструкции или ссылкой,
    * не самим SVG) и сырая строка нажатий. Преподаватель видит ту же картинку с

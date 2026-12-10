@@ -3277,6 +3277,7 @@ export default function HomeworkFlow({
     if (onlyTestly) jumpToQuestion(basicQuestions[0].id)
     else summaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+  const autoTestlyRework = basicProgress?.result?.autoTestlyRework
   const testlyReview = basicQuestions.length === 1 && onlyTestly
     ? testlyScoreOf(state.basicAnswers[basicQuestions[0].id]) : null
 
@@ -3696,27 +3697,27 @@ export default function HomeworkFlow({
               {(state.basicSubmitted || basicProgress?.result?.percent != null || !!(basicProgress?.result?.attemptCount ?? basicProgress?.result?.attempts?.length)) && <section tabIndex={-1} ref={summaryRef} style={{ scrollMarginTop: 96 }}>
                 <HomeworkAttemptPanel result={basicProgress?.result} status={basicProgress?.status}
                   studentId={ownerStudentIdFor(subject)} lessonRef={lessonId}
-                  onRetake={async draft => {
+                  onRetake={autoTestlyRework ? undefined : async draft => {
                     syncedTestly.current = ''
                     setShowResultModal(null)
                     if (draft.attemptId) setState(current => enterDraft(current, draft.attemptId!))
                     await useStudentData.getState().load()
                   }} />
-                {onlyTestly && testlyReview && !testlyReview.pending && basicQuestions[0]?.testly?.id && (
+                {onlyTestly && basicQuestions.length === 1 && basicQuestions[0]?.testly?.id &&
+                  (autoTestlyRework || (testlyReview && !testlyReview.pending)) && (
                   <TestlyMistakesPanel
+                    key={basicProgress?.result?.attemptId}
+                    reworkOnly={autoTestlyRework}
                     testId={basicQuestions[0].testly.id}
                     testTitle={basicQuestions[0].prompt ?? ''}
                     owner={basicQuestions[0].testly.owner}
                     attemptKey={basicProgress?.result?.testlyKey}
                     submittedAt={testlyDoneAt(state.basicAnswers[basicQuestions[0].id]) ?? undefined}
                     attemptNumber={basicProgress?.result?.attempts?.length}
-                    got={testlyReview.got}
-                    max={testlyReview.max}
+                    got={testlyReview?.got}
+                    max={testlyReview?.max}
                     retakeCount={(basicProgress?.result?.attempts?.length ?? 1) - 1}
-                    onRetakeStarted={url => {
-                      syncedTestly.current = ''
-                      window.open(url, '_blank')
-                    }}
+                    onRetakeStarted={() => { syncedTestly.current = '' }}
                   />
                 )}
               </section>}
@@ -4245,6 +4246,7 @@ export default function HomeworkFlow({
                       key={`${question.testly?.id ?? question.id}:${basicProgress?.result?.attemptId ?? "first"}`}
                       lessonRef={lessonId}
                       hideResult={basicReviewCount > 0 || !!basicProgress?.result?.pending}
+                      hideReview={autoTestlyRework}
                       test={question.testly}
                       value={selectedAnswer}
                       disabled={locked}
@@ -4926,7 +4928,7 @@ export default function HomeworkFlow({
                   onSummary={jumpToSummary}
                   onBack={onBack}
                   onReview={basicWrong.length > 0 ? () => jumpToQuestion(basicWrong[0].q.id) : undefined}
-                  reviewUrl={testlyReview?.review && !testlyReview.pending ? testlyReviewUrl(testlyReview.review) : undefined}
+                  reviewUrl={!autoTestlyRework && testlyReview?.review && !testlyReview.pending ? testlyReviewUrl(testlyReview.review) : undefined}
                   onHard={showHard && hardUnlocked ? () => {
                     setState(current => ({ ...current, selectedLevel: 'hard' }))
                     clearHomeworkWidgetFeedback()

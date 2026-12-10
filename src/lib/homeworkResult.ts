@@ -31,6 +31,7 @@ export interface HomeworkResult {
   testlyKey?: string
   attempts?: HomeworkAttempt[]
   attemptCount?: number
+  autoTestlyRework?: boolean
 }
 
 /** Only a fully graded homework has a public result, including mixed homework. */
@@ -56,6 +57,7 @@ export function homeworkResult(snapshot: unknown, score: number | null | undefin
   const bestPercent = finalScores.length ? Math.max(...finalScores) : null
   return { grading, percent, passingScore, pending, bestPercent, selfAssessment: parseLessonSelfAssessment(a?.selfAssessment),
     passed: bestPercent !== null && bestPercent >= passingScore,
+    autoTestlyRework: status === 'returned' && external.some(row => row.testly?.autoRework === true),
     draft: a?.draft, attemptId: a?.attemptId, testlyKey: a?.testlyKey, attempts,
     legacyGraded: !a?.attemptId && status === 'completed' && percent !== null && score === percent }
 }

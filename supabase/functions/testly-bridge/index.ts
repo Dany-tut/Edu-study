@@ -129,12 +129,14 @@ Deno.serve(async (req) => {
     return (data?.token as string | undefined) ?? null
   }
   /** Ученику — то, что Тестли разрешает показать после сдачи (настройка «что показывать»). */
-  const forStudent = (x: Record<string, unknown>) => {
+  const forStudent = (x: Record<string, unknown>, passingScore: number) => {
     const show = x.showAfter
+    const needsRework = x.requiresManual === false && typeof x.got === 'number'
+      && typeof x.max === 'number' && x.max > 0 && x.got / x.max * 100 < passingScore
     return {
       state: x.state, total: x.total, answered: x.answered, startedAt: x.startedAt, submittedAt: x.submittedAt, updatedAt: x.updatedAt,
       ...(x.state === 'submitted' ? { pending: x.pending, ...(!x.pending ? { got: x.got, max: x.max } : {}) } : {}),
-      ...(show === 'review' && x.state === 'submitted' && !x.pending ? { review: x.review } : {}),
+      ...(show === 'review' && x.state === 'submitted' && !x.pending && !needsRework ? { review: x.review } : {}),
     }
   }
   const studentKey = `iskra:${teacher}`
@@ -154,13 +156,15 @@ Deno.serve(async (req) => {
         const t0 = Date.now()
         const { name, owners, studentIds } = await ownersOfStudent(body.owner)
         if (!owners.length) return json({ error: 'not_student' }, 403)
-        const [{ data: secrets }, attemptKey] = await Promise.all([
+        const [{ data: secrets }, progress] = await Promise.all([
           admin.from('teacher_module_secrets').select('teacher_id, token').in('teacher_id', owners).eq('module', 'testly'),
           body.lessonRef && studentIds.length
             ? admin.from('lesson_progress').select('attachments').in('student_id', studentIds).eq('lesson_ref', String(body.lessonRef)).limit(1).maybeSingle()
-                .then(({ data }) => (data?.attachments?.testlyKey as string | undefined) ?? studentKey)
-            : Promise.resolve(studentKey),
+                .then(({ data }) => data?.attachments ?? null)
+            : Promise.resolve(null),
         ])
+        const attemptKey = typeof progress?.testlyKey === 'string' ? progress.testlyKey : studentKey
+        const passingScore = typeof progress?.recommendationScore === 'number' ? progress.recommendationScore : 80
         const tokens = new Map((secrets ?? []).map(r => [r.teacher_id as string, r.token as string]))
         const tDb = Date.now() - t0
         // Тест ищем у владельца задания; у старых заданий его нет — пробуем учителей ученика по очереди.
@@ -188,7 +192,7 @@ Deno.serve(async (req) => {
             showAfter: it.showAfter ?? null,
             ms: { db: tDb, testly: tTestly, persist: Date.now() - t2 },
           })
-          return json(forStudent(it))
+          return json(forStudent(it, passingScore))
         }
         return json({ error: 'not_connected' }, 409)
       }
@@ -262,6 +266,7 @@ Deno.serve(async (req) => {
           return result.state === 'submitted' && !!result.updatedAt && seen.rows.every(({ testly: t, answer, verdict: v }) =>
             t.updatedAt === result.updatedAt && t.submittedAt === result.submittedAt && !t.returned
             && t.got === result.got && t.max === result.max && !!t.pending === !!result.pending
+            && t.requiresManual === (result.requiresManual ?? null)
             && answer === 'сдал тест в Тестли' && v === verdict)
         }
         if (!tests.size) return json({ ok: true })

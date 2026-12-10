@@ -26,9 +26,10 @@ import type { TestlyDone } from '../lib/testlyEmbed'
 // устраняет длинное окно, в котором Искра ещё считает тест начатым.
 const POLL_MS = 5_000
 
-export default function TestlyTask({ test, value, disabled, onChange, onReopen, lessonRef, hideResult }: {
+export default function TestlyTask({ test, value, disabled, onChange, onReopen, lessonRef, hideResult, hideReview }: {
   lessonRef?: string
   hideResult?: boolean
+  hideReview?: boolean
   test: TestlyRef | undefined
   value: string | undefined
   disabled?: boolean
@@ -197,7 +198,7 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
               </div>
             </div>
           )}
-          {doneAt !== null && !pending && !hideResult && doneMsg?.showAfter === 'review' && doneMsg.perQuestion && doneMsg.perQuestion.length > 0 && (
+          {doneAt !== null && !pending && !hideResult && !hideReview && doneMsg?.showAfter === 'review' && doneMsg.perQuestion && doneMsg.perQuestion.length > 0 && (
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={{ fontSize: 12, color: 'var(--color-text-3)' }}>{t('По заданиям')}</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -235,7 +236,7 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
                 <OpticalText as="iskra-button-label">{opening ? t('Открываем тест…') : started || opened ? t('Продолжить тест') : t('Начать тест')}</OpticalText>
               </button>
             )}
-            {doneAt !== null && score?.review && !pending && (
+            {doneAt !== null && score?.review && !pending && !hideReview && (
               <a data-hover="link" href={testlyReviewUrl(score.review)} target="_blank" rel="noopener noreferrer" style={{
                 ...btn('var(--color-purple-soft)', 'var(--color-purple-text)'), textDecoration: 'none', cursor: 'pointer',
               }}>{t('Открыть разбор')} <ExternalLink size={14} /></a>

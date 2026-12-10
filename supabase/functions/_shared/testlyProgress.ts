@@ -7,8 +7,10 @@ export function applyTestlyResult(attachments: any, testId: string, result: any,
   const rows = attachments.rows.map((row: any) => {
     if (row.type !== 'testly' || row.testly?.testId !== testId) return row
     if (row.testly?.updatedAt && result.updatedAt && Date.parse(result.updatedAt) < Date.parse(row.testly.updatedAt)) return row
+    const previousSubmission = Date.parse(row.testly.submittedAt)
     if (result.state === 'started') {
-      if (!row.testly.submittedAt || row.testly.returned) return row
+      if (!row.testly.submittedAt || row.testly.returned || row.testly.autoRework
+        || Date.parse(result.updatedAt) <= previousSubmission) return row
       changed = true
       returned = true
       return { ...row, answer: '', verdict: 'review', testly: { ...row.testly, returned: true,
@@ -16,7 +18,11 @@ export function applyTestlyResult(attachments: any, testId: string, result: any,
     }
     // An in-flight response from before the return must not close the homework again.
     if (row.testly.returnedAt && Date.parse(result.submittedAt) <= Date.parse(row.testly.returnedAt)) return row
-    const testly = { ...row.testly, ...(result.updatedAt ? { updatedAt: result.updatedAt } : {}), ...(row.testly.returned ? { returned: false } : {}), got: result.got, max: result.max, pending: !!result.pending, submittedAt: result.submittedAt }
+    const submitted = Date.parse(result.submittedAt)
+    if (submitted < previousSubmission) return row
+    if (row.testly.autoRework && (result.requiresManual !== false || result.pending !== false
+      || !Number.isFinite(submitted) || submitted <= previousSubmission)) return row
+    const testly = { ...row.testly, requiresManual: result.requiresManual === true ? true : result.requiresManual === false ? false : null, ...(result.updatedAt ? { updatedAt: result.updatedAt } : {}), ...(row.testly.returned ? { returned: false } : {}), got: result.got, max: result.max, pending: !!result.pending, submittedAt: result.submittedAt }
     const next = { ...row, answer: 'сдал тест в Тестли', testly, verdict: result.pending ? 'review' : credit(testly) === 1 ? 'correct' : 'wrong' }
     if (JSON.stringify(next) === JSON.stringify(row)) return row
     changed = true
