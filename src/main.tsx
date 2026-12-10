@@ -1,6 +1,7 @@
 import './lib/polyfills' // первым: заплатки API для старых iOS до Supabase и приложения
 import './lib/platform' // data-platform на <html>: iphone | ipad | android | pc
 import { initialRouteTarget } from './lib/initialRoute'
+import { captureTgJoin } from './lib/tgJoin'
 import { initNativeCrashReporting } from './lib/nativeCrashReporting'
 import { initWebCrashReporting } from './lib/webCrashReporting'
 import { initAnalytics } from './lib/analytics'
@@ -47,6 +48,11 @@ if (Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
 // Маршруты живут в hash (#/teacher), а руками набирают /teacher — Vercel отдаёт
 // тот же index.html, и открывался кабинет ученика. Путь переносим в hash до
 // того, как его кто-то прочтёт.
+// Мини-апп Telegram по ссылке группы: ?tgjoin + #tgWebAppData → #/tg-join (lib/tgJoin).
+{
+  const tgTarget = captureTgJoin(window.location)
+  if (tgTarget) window.history.replaceState(null, '', tgTarget)
+}
 {
   const target = initialRouteTarget(window.location, import.meta.env.DEV)
   if (target) window.history.replaceState(null, '', target)

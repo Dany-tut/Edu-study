@@ -78,3 +78,54 @@
 .stg-ask-qr { margin-top: 16px; }
 .stg-ask-note { margin-top: 12px; }
 .stg-ask-main { flex: 1; }
+
+/* «Telegram для группы» у учителя (teacher/TgGroupLink). */
+.tgg { display: flex; flex-direction: column; gap: 14px; padding: 4px 4px 12px; }
+.tgg.is-window { padding: 22px 24px 22px; }
+.tgg-head { display: flex; align-items: center; gap: 10px; padding-right: 40px; }
+.tgg-head h2 { margin: 0; font-size: 19px; font-weight: 700; color: var(--color-text); }
+.tgg-lead { margin: 0; font-size: 13px; line-height: 1.45; color: var(--color-muted); text-wrap: pretty; }
+.tgg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tgg-chip { max-width: 220px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--color-bg-2); color: var(--color-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.tgg-chip.is-on { background: var(--color-purple-soft); color: var(--color-purple-text); font-weight: 600; }
+.tgg-card { display: flex; align-items: center; gap: 16px; padding: 14px; border-radius: 18px; background: var(--color-bg-2); }
+.tgg-qr-ph { width: 116px; height: 116px; flex-shrink: 0; border-radius: 14px; background: var(--color-surface); }
+.tgg-card-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.tgg-card-main strong { font-size: 13px; font-weight: 600; color: var(--color-text); }
+.tgg-url { font-size: 12px; color: var(--color-muted); overflow-wrap: anywhere; }
+.tgg-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.tgg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--color-purple-soft); color: var(--color-purple-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.tgg-btn.is-accent { background: var(--color-control-accent); color: #fff; }
+.tgg-btn:disabled { opacity: .55; cursor: default; }
+.tgg-progress { display: flex; flex-direction: column; gap: 8px; }
+.tgg-progress-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--color-text); }
+.tgg-progress-row strong { color: var(--color-green-text); font-weight: 600; }
+.tgg-bar { height: 6px; border-radius: 3px; background: var(--color-bg-2); overflow: hidden; }
+.tgg-bar i { display: block; height: 100%; border-radius: 3px; background: var(--color-green-text); transition: width .3s; }
+.tgg-list { display: flex; flex-direction: column; }
+.tgg-label { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--color-muted); }
+.tgg-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--color-border-soft); }
+.tgg-ava { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: var(--color-purple-soft); color: var(--color-purple-text); font-size: 12px; font-weight: 600; }
+.tgg-row-main { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; font-size: 14px; font-weight: 500; color: var(--color-text); }
+.tgg-row-main > span { font-size: 12px; font-weight: 400; color: var(--color-muted); }
+.tgg-ok { flex-shrink: 0; padding: 6px 12px; border-radius: 12px; background: var(--color-green-soft); color: var(--color-green-text); font-size: 12px; font-weight: 600; }
+.tgg-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--color-muted); text-wrap: pretty; }
+.tgg-reset { align-self: flex-start; min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--color-danger, #C0353B); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.roster-tg-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--color-purple-soft); color: var(--color-purple-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; flex: none; }
+
+/* Мини-апп Telegram: #/tg-join (pages/TelegramJoinPage). */
+.tgj { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: var(--color-bg); }
+.tgj-card { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; padding: 0 0 20px; border-radius: 24px; background: var(--color-surface); overflow: hidden; box-shadow: 0 1px 0 var(--color-border-soft); }
+.tgj-card > :not(.tgj-banner) { margin-inline: 20px; }
+.tgj-banner { height: 150px; background-size: cover; background-position: center; }
+.tgj-head { display: flex; align-items: center; gap: 10px; }
+.tgj-head h1 { margin: 0; font-size: 21px; font-weight: 700; color: var(--color-text); }
+.tgj-lead { margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-muted); text-wrap: pretty; }
+.tgj-who { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--color-bg-2); }
+.tgj-who > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tgj-who strong { font-size: 16px; font-weight: 600; color: var(--color-text); }
+.tgj-who span:not(.tgj-ava) { font-size: 13px; color: var(--color-muted); }
+.tgj-ava { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--color-purple-soft); color: var(--color-purple-text); font-size: 15px; font-weight: 600; }
+.tgj-btn { min-height: 48px; border: 0; border-radius: 14px; background: var(--color-purple-soft); color: var(--color-purple-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.tgj-btn.is-accent { background: var(--color-control-accent); color: #fff; }
+.tgj-btn:disabled { opacity: .6; cursor: default; }

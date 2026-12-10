@@ -34,6 +34,8 @@ const TeacherLoginPage = lazy(() => retryImport(() => import('./pages/teacher/Te
 const TeacherRouteGate = lazy(() => retryImport(() => import('./components/teacher/TeacherRouteGate')))
 const JoinPage = lazy(() => retryImport(() => import('./pages/JoinPage')))
 const CatalogPage = lazy(() => retryImport(() => import('./pages/catalog/CatalogPage')))
+import { pendingTgJoin } from './lib/tgJoin'
+const TelegramJoinPage = lazy(() => retryImport(() => import('./pages/TelegramJoinPage')))
 const CourseLinkJoinPage = lazy(() => retryImport(() => import('./pages/courseLink/CourseLinkJoinPage')))
 const JoinTeacherPage = lazy(() => retryImport(() => import('./pages/JoinTeacherPage')))
 const DiagnosticTestPage = lazy(() => retryImport(() => import('./pages/DiagnosticTestPage')))
@@ -231,6 +233,15 @@ function AppRoutes() {
     document.addEventListener('visibilitychange', onFocus)
     return () => { subscription.unsubscribe(); document.removeEventListener('visibilitychange', onFocus) }
   }, [])
+
+  // Мини-апп Telegram: вход через Яндекс/VK уходит со страницы и возвращает на
+  // кабинет — если подключение по ссылке группы ещё не закончено, ведём обратно.
+  useEffect(() => {
+    if (IS_NATIVE || !session || session.user.is_anonymous || !pendingTgJoin()?.initData) return
+    const route = hash.split('?')[0]
+    if (route === '#/tg-join' || route.startsWith('#/login') || route.startsWith('#/entry')) return
+    window.location.replace('#/tg-join')
+  }, [hash, session])
 
   // Приложение (Capacitor) — кабинет преподавателя: пустой адрес всегда уводит
   // на #/teacher, где и вход учителя («Платформа учителя»), и сам кабинет.
@@ -436,6 +447,8 @@ function AppRoutes() {
   // Запись на курс по закрытой ссылке учителя — открыта гостю и вошедшему.
   const courseLinkToken = parseCourseLinkHash(hash)
   if (courseLinkToken) return <Chunk><CourseLinkJoinPage key={courseLinkToken} token={courseLinkToken} /></Chunk>
+  // Мини-апп Telegram: подключение уведомлений по ссылке группы.
+  if (hash.split('?')[0] === '#/tg-join') return <Chunk><TelegramJoinPage session={session} /></Chunk>
   if (hash.startsWith('#/join-teacher')) return <Chunk><JoinTeacherPage /></Chunk>
   if (hash.startsWith('#/join')) return <Chunk><JoinPage /></Chunk>
   if (hash.startsWith('#/diagnostic')) return <Chunk><DiagnosticTestPage /></Chunk>

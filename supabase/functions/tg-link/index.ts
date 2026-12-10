@@ -1,5 +1,6 @@
 // tg-link — одноразовая ссылка t.me/<бот>?start=<код>: учитель для карточки
-// ученика ({student_id}) или сам ученик из настроек ({self:true}).
+// ученика ({student_id}), сам ученик из настроек ({self:true}) или учитель
+// для всей группы ({group_id, reset?}) — многоразовая ссылка start=g_<токен>.
 // verify_jwt=true. Права (учитель этого ученика, функция reminders включена)
 // проверяет tg_link_create под JWT учителя; здесь — только имя бота из getMe.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -14,13 +15,18 @@ Deno.serve(async (req: Request) => {
   let body: Record<string, unknown> = {}; try { body = await req.json(); } catch { /* пусто */ }
   const self = body.self === true;
   const studentId = String(body.student_id ?? "");
-  if (!self && !/^[0-9a-f-]{36}$/i.test(studentId)) return json({ error: "bad_request" }, 400);
+  const groupId = String(body.group_id ?? "");
+  const isGroup = /^[0-9a-f-]{36}$/i.test(groupId);
+  if (!self && !isGroup && !/^[0-9a-f-]{36}$/i.test(studentId)) return json({ error: "bad_request" }, 400);
   const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   // self: ученик подключает сам из «Профиль → Настройки» (код на 15 минут).
-  const { data, error } = self
-    ? await user.rpc("tg_my_link_create")
-    : await user.rpc("tg_link_create", { p_student: studentId });
-  const row = Array.isArray(data) ? data[0] : data;
+  const { data, error } = isGroup
+    ? await user.rpc("tg_group_link_get", { p_group: groupId, p_reset: body.reset === true })
+    : self
+      ? await user.rpc("tg_my_link_create")
+      : await user.rpc("tg_link_create", { p_student: studentId });
+  const raw = Array.isArray(data) ? data[0] : data;
+  const row = raw && isGroup ? { code: raw.token, expires_at: null } : raw;
   if (error || !row?.code) return json({ error: "forbidden" }, 403);
   if (!botName) {
     const me = await fetch(`https://api.telegram.org/bot${token}/getMe`).then(r => r.json()).catch(() => null);

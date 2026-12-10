@@ -4,13 +4,15 @@
 // Уведомления ученикам: «/start <код>» по ссылке из карточки ученика (учитель)
 // или из «Профиль → Настройки» (сам ученик) связывает чат с учеником
 // (tg_link_claim) и присылает приветствие; «/stop» отвязывает. Кнопки карточек
-// («Напомнить в 18:00», «Позже») — callback_query → tg_snooze. Код в журнал
-// диалогов не пишется.
+// («Напомнить в 18:00», «Позже») — callback_query → tg_snooze. «/start g_<токен>»
+// — ссылка группы: кнопка мини-аппа «Войти в Искру» (подключает tg-group-join).
+// Код в журнал диалогов не пишется.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { handleParentCommand } from "../_shared/parentLink.ts";
 const START = /^\/start(?:@\w+)?\s+([0-9a-f]{32})\s*$/i;
 const STOP = /^\/stop(?:@\w+)?\s*$/i;
+const GROUP = /^\/start(?:@\w+)?\s+(g_[0-9a-f]{24})\s*$/i;
 async function tg(method: string, body: unknown): Promise<Response | null> {
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
   if (!token) return null;
@@ -23,6 +25,17 @@ async function welcome(chatId: number, name: string) {
   const app = (Deno.env.get("TG_LINK_BASE") ?? "https://iskra-study.ru").replace(/\/$/, "");
   const caption = `<b>${name.replace(/[<>&]/g, "")}, готово!</b>\nСюда будут приходить задания, оценки и\u00a0уроки — одна карточка на\u00a0каждое дело, без спама.\n\nЧто присылать, настраивается в\u00a0Искре: Профиль → Настройки. Отключиться — /stop`;
   const markup = { inline_keyboard: [[{ text: "Открыть Искру", url: `${app}/?open=home` }]] };
+  const res = await tg("sendPhoto", { chat_id: chatId, photo: `${img}/telegram/cards/welcome.jpg`, caption, parse_mode: "HTML", reply_markup: markup });
+  if (!res || !res.ok) await tg("sendMessage", { chat_id: chatId, text: caption, parse_mode: "HTML", reply_markup: markup });
+}
+// Ссылка группы от учителя: бот не знает, кто это, — просим войти в Искру
+// внутри Telegram (мини-апп); подключит tg-group-join после входа.
+async function groupInvite(chatId: number, token: string, group: string | null) {
+  if (!group) { await reply(chatId, "Ссылка устарела. Попроси у преподавателя новую."); return; }
+  const img = (Deno.env.get("TG_IMAGE_BASE") ?? "https://edu-study-app.vercel.app").replace(/\/$/, "");
+  const app = (Deno.env.get("TG_LINK_BASE") ?? "https://iskra-study.ru").replace(/\/$/, "");
+  const caption = `<b>Привет! Это Искра.</b>\nГруппа «${group.replace(/[<>&]/g, "")}» получает здесь задания, оценки и\u00a0напоминания.\n\nЧтобы бот знал, кто ты, войди в\u00a0Искру — это займёт полминуты.`;
+  const markup = { inline_keyboard: [[{ text: "Войти в Искру", web_app: { url: `${app}/?tgjoin=${token}` } }]] };
   const res = await tg("sendPhoto", { chat_id: chatId, photo: `${img}/telegram/cards/welcome.jpg`, caption, parse_mode: "HTML", reply_markup: markup });
   if (!res || !res.ok) await tg("sendMessage", { chat_id: chatId, text: caption, parse_mode: "HTML", reply_markup: markup });
 }
@@ -49,6 +62,13 @@ Deno.serve(async (req: Request) => {
   if (!msg || !chat) return new Response("ok");
   let text: string = (msg.text ?? msg.caption ?? "[вложение]").toString().slice(0, 4000);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const group = update.message && chat.type === "private" ? GROUP.exec(text.trim()) : null;
+  if (group) {
+    const token = group[1].toLowerCase();
+    const { data: name } = await sb.rpc("tg_group_peek", { p_token: token });
+    await groupInvite(chat.id, token, typeof name === "string" ? name : null);
+    text = name ? "/start · ссылка группы" : "/start · ссылка группы устарела";
+  }
   // /stop гасит обе подписки чата: родительские отчёты и напоминания ученику.
   if (update.message && STOP.test(text.trim())) {
     const [{ data: p }, { data: s }] = await Promise.all([
@@ -65,7 +85,7 @@ Deno.serve(async (req: Request) => {
     }
     // Команда родителя в обращения не пишется; ученика — пишется, как раньше.
     if (parent && !student) return new Response("ok");
-  } else if (await handleParentCommand(sb, msg, Deno.env.get("TELEGRAM_BOT_TOKEN"))) {
+  } else if (!group && await handleParentCommand(sb, msg, Deno.env.get("TELEGRAM_BOT_TOKEN"))) {
     // Родитель: /start p_<код>. Не попадает в обращения.
     return new Response("ok");
   }

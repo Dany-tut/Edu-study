@@ -499,6 +499,27 @@ export function finishSocialLogin() {
   })()
   return finishing
 }
+/** Аккаунт связан с учеником — открываем кабинет ученика. false — не связан. */
+async function enterLinkedStudent(userId: string, attemptProvider: string): Promise<boolean> {
+  const { data: students, error: studentError } = await supabase
+    .from('students')
+    .select('id, name, group_id, created_at')
+    .eq('auth_user_id', userId)
+    .order('created_at', { ascending: true })
+  if (studentError) throw studentError
+  const student = students?.[0]
+  if (!student) return false
+  setStudentSession({ id: student.id, name: student.name, groupId: student.group_id ?? '' })
+  rememberCabinet('student')
+  rememberLastLogin({ provider: attemptProvider, name: student.name, role: 'student' })
+  localStorage.removeItem(OAUTH_ROLE_KEY)
+  endOAuthAttempt('auth_completed')
+  void trackNow('login', { role: 'student', method: 'oauth' })
+  window.location.hash = '#/'
+  window.location.reload()
+  return true
+}
+
 async function finishSocialLoginImpl() {
   // Двухфакторная защита: база не ответит, пока не введён код (экран MfaGate).
   await waitForLoginCode()
@@ -567,34 +588,21 @@ async function finishSocialLoginImpl() {
       window.location.reload()
       return true
     }
-    const { data: students, error: studentError } = await supabase
-      .from('students')
-      .select('id, name, group_id, created_at')
-      .eq('auth_user_id', user.id)
-      .order('created_at', { ascending: true })
-    if (studentError) throw studentError
-    const student = students?.[0]
-    if (student) {
-      setStudentSession({ id: student.id, name: student.name, groupId: student.group_id ?? '' })
-      rememberCabinet('student')
-      rememberLastLogin({ provider: attemptProvider, name: student.name, role: 'student' })
-      localStorage.removeItem(OAUTH_ROLE_KEY)
-      endOAuthAttempt('auth_completed')
-      void trackNow('login', { role: 'student', method: 'oauth' })
-      window.location.hash = '#/'
-      window.location.reload()
-      return true
-    }
+    if (await enterLinkedStudent(user.id, attemptProvider)) return true
   }
 
-  if (selectedRole === 'teacher') {
+  // Вход по аккаунту, а не по нажатой роли (Figma «Искра», стр. 49, путь C):
+  // учитель, нажавший «Я ученик», попадает в свой кабинет, а ученик, нажавший
+  // «Я преподаватель», — в кабинет ученика (и не становится преподавателем).
+  if (selectedRole === 'teacher' || selectedRole === 'student') {
     // Check the selected cabinet before routing: one Auth account can have
     // both a teacher profile and a linked student row.
     const { data: profile, error: profileError } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
     if (profileError) throw profileError
     const accountRole = user.app_metadata?.role || profile?.role
     let hasTeacherAccess = accountRole === 'teacher' || accountRole === 'admin'
-    if (!hasTeacherAccess && (attemptProvider === 'google' || attemptProvider === 'apple')) {
+    if (!hasTeacherAccess && selectedRole === 'teacher' && await enterLinkedStudent(user.id, attemptProvider)) return true
+    if (!hasTeacherAccess && selectedRole === 'teacher' && (attemptProvider === 'google' || attemptProvider === 'apple')) {
       const { data: activated, error } = await supabase.rpc('activate_social_teacher_account')
       if (error) throw error
       hasTeacherAccess = activated === true

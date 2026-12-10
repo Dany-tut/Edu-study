@@ -20,6 +20,8 @@ import FadeText from '../../components/FadeText'
 import { FIELD, FIELD_LABEL_INSET } from '../../lib/fieldStyle'
 import { PLATFORM } from '../../lib/platform'
 import { ModalClose } from '../../components/Modal'
+import TgGroupLink from '../../components/teacher/TgGroupLink'
+import { TgPlane } from '../../components/StudentTelegram'
 import { createPortal } from 'react-dom'
 import Skeleton from '../../components/Skeleton'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -2663,6 +2665,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
   }
 
   const allRosterView = activeStripTab === 'students'
+  const tgGroups = groups.filter(g => !g.isIndividual).map(g => ({ id: g.id, name: g.name }))
   const rosterLoading = allRosterView ? allStudentsLoading : groupStudentsLoading
   // Presentation only: no synthetic group is stored in the database.
   const unassignedDisplay: Group = { id: '', name: t('Пока без занятий'), subject: '' as Group['subject'], icon: '', level: '', color: '#9B6DFF', colorSoft: '#EFE0FF', startDate: '', totalLessons: 0, lessonsCompleted: 0, studentCount: 0 }
@@ -2838,6 +2841,7 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
   // Меню «+ Ученик» — в портале по координатам кнопки: карточка таблицы с
   // overflow:hidden обрезала его, когда учеников мало или нет совсем.
   const [rosterAddMenu, setRosterAddMenu] = useState<{ top: number; right: number } | null>(null)
+  const [tgOpen, setTgOpen] = useState(false)
 
   const existingKeysForGroup = (gid: string) =>
     new Set(allStudents.filter(s => s.groupId === gid).map(personKey))
@@ -2979,6 +2983,14 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
                         )}
                       </div>
 
+                      {/* Telegram для группы: одна ссылка на всю группу (TgGroupLink). */}
+                      {tgGroups.length > 0 && (
+                        <button data-hover="layer" type="button" className="roster-tg-btn"
+                          aria-label={t('Telegram для группы')} onClick={() => setTgOpen(true)}>
+                          <TgPlane size={15} />
+                          <span>Telegram</span>
+                        </button>
+                      )}
                       {/* Add student to this group (new or existing) */}
                       {!activeGroup.isIndividual && !allRosterView && (
                         <div style={{ position: 'relative', flex: 'none' }}>
@@ -3340,6 +3352,8 @@ export default function TeacherGroupsPage({ renderRoster, availableGroupIds, onO
           />
         )}
       </AnimatePresence>
+      <TgGroupLink open={tgOpen} onClose={() => setTgOpen(false)} groups={tgGroups}
+        initialGroupId={!allRosterView && activeGroup && !activeGroup.isIndividual ? activeGroup.id : null} />
     </div>
   )
 }

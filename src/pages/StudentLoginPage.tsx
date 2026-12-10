@@ -96,7 +96,7 @@ function StudentLoginForm({ recovery = false, linkExpired = false, onRecoveryCom
           rememberCabinet('student')
           void trackNow('login', { role: 'student', method: 'auth' })
           const next = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('next')
-          window.location.hash = next && /^#\/(homework|lesson)\//.test(next) ? next : '#/'
+          window.location.hash = next && /^#\/((homework|lesson)\/|tg-join$)/.test(next) ? next : '#/'
         } else if (switchingCabinet) {
           clearStudentSession()
           feedback.report({ tone: 'danger', title: 'Эта учётная запись ещё не подключена к профилю ученика. Попросите учителя связать аккаунт.' })
