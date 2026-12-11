@@ -20,14 +20,16 @@ import './studentTelegram.css'
 const SEEN_KEY = 'iskra:tgAsk:v1'
 const DELAY_MS = 2500
 const INSET = 8
+let shownInPage = false
 
 function seen(): boolean {
+  if (shownInPage) return true
   try { return localStorage.getItem(SEEN_KEY) === '1' } catch { return true }
 }
 function markSeen() {
-  try { localStorage.setItem(SEEN_KEY, '1') } catch { /* приватный режим — спросим ещё раз */ }
+  shownInPage = true
+  try { localStorage.setItem(SEEN_KEY, '1') } catch { /* Держим решение в памяти страницы. */ }
 }
-
 
 export default function TelegramAsk() {
   // Решаем один раз за заход: после показа seen() станет true, а окно и опрос ссылки должны жить.
@@ -43,14 +45,14 @@ export default function TelegramAsk() {
 
   const eligible = !skip && !!s && !s.linked && !s.blocked
   useEffect(() => {
-    if (!eligible || open) return
+    if (!eligible || seen()) return
     const timer = setTimeout(() => {
-      if (nyShown.current) return
+      if (nyShown.current || seen()) return
       markSeen()
       setOpen(true)
     }, DELAY_MS)
     return () => clearTimeout(timer)
-  }, [eligible, open])
+  }, [eligible])
 
   // Подключился, пока окно открыто, — поздравили и закрыли.
   const done = open && Boolean(s?.linked)
