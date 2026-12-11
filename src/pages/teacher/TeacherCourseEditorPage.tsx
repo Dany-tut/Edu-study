@@ -37,7 +37,7 @@ import { trackEvent, trackNow } from '../../lib/analytics'
 import { conflictSummary, conflictDiscardedAgo, markConflictDiscarded, clearConflictDiscarded, type ConflictTabSource } from '../../lib/courseConflictTelemetry'
 import { courseSaveProbeMetrics } from '../../lib/courseSaveProbeMetrics'
 import { courseAtomicModules, courseAtomicRows, eligibleCourseAtomicModules } from '../../lib/courseAtomicRows'
-import { planLegacyLessonWrites, type StoredLessonMetadata } from '../../lib/courseLegacyLessonPreservation'
+import { omittedLegacyLessonRefs, planLegacyLessonWrites, type StoredLessonMetadata } from '../../lib/courseLegacyLessonPreservation'
 import { prepareFullDispatch as prepareFullContentDispatch, advanceConfirmedFull as advanceFullContentDispatch } from '../../lib/courseFullAcknowledgement'
 import { compactFullLessons } from '../../lib/courseFullCompact'
 import { prepareFullPreservedSnapshot } from '../../lib/courseFullPreservation'
@@ -8274,16 +8274,6 @@ export default function TeacherCourseEditorPage() {
 
     // ── Защита от перезаписи устаревшей вкладкой ──────────────────────────────
     //
-    // Сохранение пишет курс ЦЕЛИКОМ и удаляет уроки, которых нет в его копии в
-    // памяти. Вкладка, открытая до чужой правки, держит старый снимок — и
-    // «Сохранить» в ней молча стирает всё, что появилось с тех пор. Так уже
-    // потерялись два урока и два десятка заданий: вкладка провисела открытой,
-    // курс за это время обновили, и сохранение откатило его назад.
-    //
-    // Поэтому перед записью сверяем отпечаток. Свежее нашего — не пишем ничего
-    // и говорим человеку перезагрузить: слить две версии автоматически нельзя,
-    // а выбрать, чью работу потерять, может только он.
-    //
     // Existing data must fail closed when version verification fails. An old
     // draft without a source stamp is reviewed before the first write as well.
     // Even a supposedly new seed can collide with a saved stable short_id.
@@ -8309,6 +8299,17 @@ export default function TeacherCourseEditorPage() {
         setConflict(await buildConflict(shortId, c, current!))
         return false
       }
+    }
+    const omitted = omittedLegacyLessonRefs(shortId, c.lessons, storedLessons)
+    if (omitted.length) {
+      try {
+        trackEvent('operation_failed', {
+          operation: 'course_roster_save', result: 'blocked_legacy_roster', course: shortId,
+          editor_tab: courseRosterTabId(), tab_source: tabSource, editor_revision: saveRevision,
+          missing: courseRosterChange(omitted, []),
+        })
+      } catch { /* Diagnostics do not affect course saves. */ }
+      return blocked('lessons', 'preservation', t('В черновике не хватает сохранённых уроков. Откройте курс заново, чтобы восстановить состав. Черновик сохранён на устройстве.'))
     }
 
     // ── Любая запись ниже двигает updated_at в базе (триггеры set_updated_at на
@@ -8498,22 +8499,7 @@ export default function TeacherCourseEditorPage() {
         return await writeFailed()
       }
     }
-    // 4. Drop lessons removed in the editor (schedule_lessons.lesson_id → SET NULL).
-    // Only rows seen by the version preflight, each unchanged since that read:
-    // a lesson created or edited elsewhere during this save must survive it.
     const keepShortIds = lessonRows.map(r => r.short_id)
-    const keep = new Set(keepShortIds)
-    for (const stale of storedLessons.filter(row => !keep.has(row.short_id))) {
-      // Ошибку удаления нельзя глотать: иначе «Сохранено», а удалённый урок
-      // остаётся у учеников.
-      const { error: deleteError } = await supabase.from('lessons').delete()
-        .eq('course_id', courseDbId).eq('short_id', stale.short_id).eq('updated_at', stale.updated_at)
-      if (deleteError) {
-        console.error('[syncAccessToSupabase] lessons delete failed', deleteError)
-        saveIssue.current = courseSaveReason('lessonsDelete', deleteError, shortId)
-        return await writeFailed()
-      }
-    }
 
     // Content saves carry no audience arrays. Apply only explicit UI actions,
     // under a database row lock, preserving concurrent assignments and modes.

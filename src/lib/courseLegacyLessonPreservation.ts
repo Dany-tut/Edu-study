@@ -1,8 +1,17 @@
 import type { courseAtomicRows } from './courseAtomicRows'
+import { lessonShortIdMap } from './lessonReferences'
 
 type LessonWrite = ReturnType<typeof courseAtomicRows>['lessonRows'][number]
 export type StoredLessonMetadata = Pick<LessonWrite, 'short_id' | 'timecodes' | 'description'>
   & { updated_at: string; chapter_variants: LessonWrite['chapter_variants'] | null }
+
+/** Omission from an old snapshot is never an explicit archive action. */
+export function omittedLegacyLessonRefs(course: string, lessons: Array<{ id: string; persistedShortId?: string }>,
+  stored: ReadonlyArray<{ short_id: string | null }>,
+) {
+  const outgoing = new Set(Object.values(lessonShortIdMap(course, lessons)))
+  return stored.flatMap(({ short_id }) => short_id && !outgoing.has(short_id) ? [short_id] : [])
+}
 
 /** A whole-course draft without a verified field baseline cannot prove a
  * destructive edit. Omit ambiguous fields from a guarded UPDATE of the

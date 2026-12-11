@@ -1387,6 +1387,7 @@ export const EN: Record<string, string> = {
   "Не удалось догрузить уроки — перезагрузите страницу": "Could not load the lessons — reload the page",
   "Сохранено": "Saved",
   "Не удалось подтвердить удаление. Попробуйте ещё раз.": "Could not confirm the removal. Please try again.",
+  "В черновике не хватает сохранённых уроков. Откройте курс заново, чтобы восстановить состав. Черновик сохранён на устройстве.": "Some saved lessons are missing from this draft. Reopen the course to restore its lesson list. Your draft is saved on this device.",
   "Сохранить правки и оставить уроки": "Save changes and keep the lessons",
   "При сохранении вернутся уроки из базы": "Saving will restore these lessons",
   "Сохранить": "Save",

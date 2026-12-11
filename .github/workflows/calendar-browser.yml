@@ -15,7 +15,18 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Сохранение курса и история уроков
+        run: |
+          node qa/course-atomic-save/archive-lessons.mjs
+          node scripts/checkLegacyCoursePreservation.mjs
+          node scripts/runBundledFixture.mjs scripts/checkCourseScheduledSaveRecovery.mjs
       - run: npx playwright install --with-deps chromium
+      - name: Восстановление черновика после обновления
+        run: |
+          node qa/course-atomic-save/hydration-effects.mjs
+          node qa/course-atomic-save/restore-effects.mjs
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
       - run: npm run check:calendar-browser
         env:
           ISKRA_QA_OUTPUT: artifacts/calendar

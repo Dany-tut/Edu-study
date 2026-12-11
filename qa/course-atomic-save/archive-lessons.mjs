@@ -13,10 +13,10 @@ try {
     create schema auth;
     create function auth.uid() returns uuid language sql stable as $$ select current_setting('test.actor_id', true)::uuid $$;
     create table courses (id uuid primary key, short_id text unique, created_by uuid not null);
-    create table lessons (id uuid primary key, course_id uuid references courses(id), short_id text unique, title text);
-    create table course_item_visibility (course_id uuid references courses(id), item_kind text, item_key text, hidden boolean,
+    create table lessons (id uuid primary key, course_id uuid references courses(id) on delete cascade, short_id text unique, title text);
+    create table course_item_visibility (course_id uuid references courses(id) on delete cascade, item_kind text, item_key text, hidden boolean,
       primary key (course_id, item_kind, item_key));
-    create table schedule_lessons (id uuid primary key, lesson_id uuid references lessons(id), date date, time_start text, status text);
+    create table schedule_lessons (id uuid primary key, lesson_id uuid references lessons(id) on delete set null, date date, time_start text, status text);
     create table teacher_lesson_sessions (schedule_id uuid references schedule_lessons(id));
     create table lesson_attendance (schedule_lesson_id uuid references schedule_lessons(id));
     grant usage on schema auth, public to authenticated;
@@ -30,14 +30,24 @@ try {
       ('${past}', '${first}', current_date - 4, '12:00', 'upcoming'),
       ('${live}', '${second}', current_date + 4, '12:00', 'live'),
       ('${withHistory}', '${second}', current_date + 4, '12:20', 'upcoming'),
-      ('${untouched}', '${neighbor}', current_date + 4, '12:40', 'upcoming');
+      ('${untouched}', '${neighbor}', current_date + 4, '12:40', 'upcoming'),
+      ('${id(26)}', '${foreign}', current_date + 4, '13:00', 'upcoming');
     insert into teacher_lesson_sessions values ('${withHistory}');
     insert into lesson_attendance values ('${past}');
   `)
   await db.exec(readFileSync('supabase/migrations/20261211161828_archive_course_lessons.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/20261211175000_guard_scheduled_lesson_deletion.sql', 'utf8'))
+  await db.exec(`alter table schedule_lessons enable row level security;
+    create policy test_calendar on schedule_lessons to authenticated
+      using (current_setting('test.calendar_hidden', true) is distinct from 'on')`)
   await db.exec(`set role authenticated; set test.actor_id = '${owner}'`)
   const archive = (refs, pending = []) => db.query("select archive_course_lessons('archive-qa', $1::text[], $2::text[]) as result", [refs, pending])
   const selected = ['archive-qa-first', 'archive-qa-second']
+  await db.exec("set test.calendar_hidden = 'on'")
+  assert.deepEqual((await db.query('select id from schedule_lessons')).rows, [])
+  await assert.rejects(db.query(`delete from lessons where id = '${first}'`), { code: '22023' })
+  await db.exec("set test.calendar_hidden = 'off'")
+  assert.equal((await db.query(`select lesson_id from schedule_lessons where id = '${future}'`)).rows[0].lesson_id, first)
   await assert.rejects(archive(['archive-qa-first', 'foreign-qa-first']), /Lesson selection changed/)
   assert.deepEqual((await db.query("select * from get_course_editor_visibility('archive-qa')")).rows, [])
   const accepted = (await archive(selected)).rows[0].result
@@ -51,7 +61,7 @@ try {
   await assert.rejects(db.query(`insert into schedule_lessons values ('${id(30)}', '${first}', current_date + 5, '13:00', 'upcoming')`), /cannot be scheduled/)
   await db.query(`update lessons set title = 'Neighbor autosave' where id = '${neighbor}'`)
   assert.equal((await db.query(`select title from lessons where id = '${neighbor}'`)).rows[0].title, 'Neighbor autosave')
-  const slots = (await db.query('select id, status from schedule_lessons order by id')).rows
+  const slots = (await db.query(`select id, status from schedule_lessons where id <> '${id(26)}' order by id`)).rows
   assert.deepEqual(slots, [[future, 'cancelled'], [past, 'upcoming'], [live, 'live'], [withHistory, 'upcoming'], [untouched, 'upcoming']]
     .map(([slotId, status]) => ({ id: slotId, status })))
   assert.deepEqual((await db.query('select * from teacher_lesson_sessions')).rows, [{ schedule_id: withHistory }])
@@ -63,7 +73,9 @@ try {
   assert.deepEqual(view.map(r => r.item_key), [...selected, ...pending].sort())
   await db.exec(`set test.actor_id = '${other}'`)
   await assert.rejects(archive(selected), /Course owner required/)
-  console.log('PASS archive: explicit ownership, unchanged history and IDs, future cancellation, lost-ACK retry, reload marker and neighboring edit')
+  await db.query(`delete from courses where id = '${otherCourse}'`)
+  assert.deepEqual((await db.query(`select lesson_id from schedule_lessons where id = '${id(26)}'`)).rows, [{ lesson_id: null }])
+  console.log('PASS archive: history, neighboring edit, retry and reload; legacy deletion blocked through RLS; course teardown unchanged')
 } finally {
   await db.close()
 }

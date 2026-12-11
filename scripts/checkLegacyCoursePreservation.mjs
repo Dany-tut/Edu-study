@@ -9,7 +9,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { courseAtomicRows } from './src/lib/courseAtomicRows';
-      export { planLegacyLessonWrites } from './src/lib/courseLegacyLessonPreservation';
+      export { omittedLegacyLessonRefs, planLegacyLessonWrites } from './src/lib/courseLegacyLessonPreservation';
       export { openCourseInEditor } from './src/lib/teacherNav';`,
     resolveDir: process.cwd(), loader: 'ts',
   },
@@ -28,7 +28,7 @@ globalThis.testSupabase = { from: table => {
     data: { short_id: 'copy', lessons: [{ short_id: 'copy-33', title: 'Урок 34' }] },
   }) }) }) }
 } }
-const { courseAtomicRows, planLegacyLessonWrites, openCourseInEditor } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
+const { courseAtomicRows, omittedLegacyLessonRefs, planLegacyLessonWrites, openCourseInEditor } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 const selection = new Map()
 globalThis.sessionStorage = { setItem: (key, value) => selection.set(key, value) }
 let opened
@@ -79,6 +79,15 @@ try {
     { code: '23514', message: /a saved lesson cannot change course/ })
   assert.deepEqual(await read(), initial)
   const stored = initial.filter(row => row.course_id === 'copy')
+  const incomplete = copy.lessons.filter(lesson => !['copy-16', 'copy-18'].includes(lesson.id))
+  assert.deepEqual(omittedLegacyLessonRefs('copy', incomplete, stored), ['copy-16', 'copy-18'])
+  assert.deepEqual(omittedLegacyLessonRefs('copy', [...copy.lessons].reverse(), [...stored, { short_id: null }]), [])
+  assert.deepEqual(omittedLegacyLessonRefs('new', [], []), [])
+  const editor = readFileSync('src/pages/teacher/TeacherCourseEditorPage.tsx', 'utf8')
+  const guard = editor.indexOf('if (omitted.length)')
+  const courseWrite = editor.indexOf('const { data: courseUpsert, error: courseErr }')
+  assert.ok(guard > 0 && courseWrite > guard, 'legacy omissions must fail before the first shared write')
+  assert.doesNotMatch(editor, /\.from\('lessons'\)\.delete\(/, 'content saves cannot physically delete lessons')
   const draft = JSON.parse(JSON.stringify(copy))
   draft.lessons[33].title = 'Новая правка из восстановленного черновика'
   delete draft.lessons[33].timecodes
