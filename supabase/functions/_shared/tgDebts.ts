@@ -46,13 +46,14 @@ export function debtMessage(s:DebtSnapshot,page=0,app='https://iskra-study.ru'){
    esc(label+(d.overdue?' · просрочено':'')+(d.due?' · до '+d.due.slice(8,10)+'.'+d.due.slice(5,7):'')),
    ...(d.course_title?[esc(Array.from(d.course_title).slice(0,80).join(''))]:[]));
   const query=new URLSearchParams({open:d.ref,view:'work',student:d.student});
-  buttons.push([{text:`${n}. ${d.reason==='returned'?'Доработать':d.reason==='retake'?'Пересдать':'Открыть ДЗ'}`,url:`${app}/?${query}`}]);
+  const button={text:`${n}. ${d.reason==='returned'?'Исправить':d.reason==='retake'?'Пересдать':'ДЗ'}`,url:`${app}/?${query}`};
+  if(i%2===0)buttons.push([button]);else buttons[buttons.length-1].push(button);
  }
  if(debts.length>size)lines.push('',`Страница ${page+1} из ${last+1} · всего ${debts.length}`);
  const nav=[];if(page>0)nav.push({text:'← Назад',callback_data:`debts:${page-1}`});
- nav.push({text:'Обновить',callback_data:`debts:${page}`});if(page<last)nav.push({text:'Дальше →',callback_data:`debts:${page+1}`});
- if(s.linked)buttons.push(nav);
- buttons.push([{text:'Открыть Искру',url:`${app}/?open=home`}]);
+ if(page<last)nav.push({text:'Дальше →',callback_data:`debts:${page+1}`});
+ if(nav.length)buttons.push(nav);
+ buttons.push([...(s.linked?[{text:'Обновить',callback_data:`debts:${page}`}]:[]),{text:'Искра ↗',url:`${app}/?open=home`}]);
  return {text:lines.join('\n'),parse_mode:'HTML',link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:buttons}};
 }
 export async function showDebts(sb:any,tg:(method:string,body:any)=>Promise<Response|null>,chat:number,page=0,message?:number){

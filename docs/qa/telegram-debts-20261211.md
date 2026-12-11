@@ -20,3 +20,5 @@
 Безопасность: SECURITY DEFINER — только узкое service-only чтение по chat_id из подписанного Telegram webhook. Результат не содержит ответов/фото/комментариев. Snapshot grading — только минимальные признаки проверки. Пользовательские данные не меняются.
 
 Регрессии: 48 lifecycle SQL, 7 worker HTTP/RPC, 18 existing webhook, 23 Deno card/delivery/profile tests; tsc и check:ui PASS. Security advisors: tg_debts_list/два helper не отмечены, anon/authenticated EXECUTE закрыт. Существующие общепроектные advisories не менялись. Физические iPhone/iPad/Android, светлая тема native Telegram и кабинет после клика не проверены.
+
+Компактная раскладка (следующая правка): кнопки работ по две в ряд, короткие «ДЗ»/«Исправить»/«Пересдать», служебные «Обновить» и «Искра» в общей нижней строке. Переходы и callback IDs сохранены; 37 SQL/renderer и 25 webhook cases PASS. Проверка нативного Mac выполняется после обновления backend; физические телефоны не заявлены.
