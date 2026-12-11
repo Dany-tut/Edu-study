@@ -56,6 +56,7 @@ import { createAuthDataChangeGuard } from '../../lib/authDataChange'
 import { captureConfirmedBaseline, baselineCanDriveDelta, stampKey, type ConfirmedBaseline, type MetadataRead, type ReadToken, type Scope, type Witness } from '../../lib/courseConfirmedBaseline'
 import { prepareConfirmedSnapshot, advanceConfirmedContent } from '../../lib/courseContentAcknowledgement'
 import { createWideContentDelta, prepareWideConfirmedSnapshot, createWideContentAcknowledgement, WideContentPreservationError, type WideContentDelta } from '../../lib/courseWideDelta'
+import { isScheduledDeletionBlocked, keepOmittedCourseLessons } from '../../lib/courseScheduledSaveRecovery'
 import { applyCourseDraftIntent, courseDraftIntent, isAmbiguousLegacyRecovery, normalizeLegacyDraftFiles, openCourseRecovery, type CourseDraft } from '../../lib/courseDraftRecovery'
 import { courseContentSnapshot, courseContentDelta, courseDeltaProbeEnabled, type CourseContentSnapshot } from '../../lib/courseContentDelta'
 import CourseVisibilityButton from '../../components/teacher/CourseVisibilityButton'
@@ -6973,6 +6974,7 @@ export default function TeacherCourseEditorPage() {
   // сбоев подряд (по нему — «Не сохранено» и автоповтор через 30 с).
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null)
   const [saveFailures, setSaveFailures] = useState(0)
+  const [scheduledDeletionBlocked, setScheduledDeletionBlocked] = useState(false)
   const courseKey = course.dbCourseId ?? course.id
   const reporter = useMemo(() => createCourseSaveReport(`iskra.courseSaveReport.${courseKey}`), [courseKey])
   const reportState = useSyncExternalStore(reporter.subscribe, reporter.getSnapshot, reporter.getSnapshot)
@@ -7176,6 +7178,22 @@ export default function TeacherCourseEditorPage() {
     if (!c.dbCourseId && !c.title.trim()) return
     return latestRunAutosave.current(c)
   }
+  function scheduledSaveRecovery(draft: CourseEdData) {
+    const base = confirmedContent.current
+    const server = freshEditor.current
+    if (!base || !server || recoveryBlocked.current || !draft.dbCourseId || server.status !== draft.status
+      || stampKey(server.serverStamp) !== stampKey(base.stamp)
+      || !baselineCanDriveDelta(base, { courseShortId: draft.dbCourseId, baselineStamp: baselineStamp.current, scope: readScope.current })) return null
+    const refs = new Set(base.lessons.map(lesson => lesson.shortId))
+    if (refs.size !== server.lessons.length
+      || server.lessons.some(lesson => !refs.delete(lesson.persistedShortId ?? lesson.id))) return null
+    return keepOmittedCourseLessons(server, draft)
+  }
+  const scheduledRecovery = scheduledDeletionBlocked && !conflict ? scheduledSaveRecovery(course) : null
+  function saveKeepingLessons() {
+    if (!scheduledDeletionBlocked || liveConflict.current || publicationPending) return
+    setCourse(draft => scheduledSaveRecovery(draft)?.course ?? draft)
+  }
   // Сеть вернулась — недоехавший курс досылаем сами: это обещание строки
   // «Нет сети — сохраню, когда появится».
   const online = useSyncExternalStore(subscribeWriteActivity, () => getWriteActivity().online, () => true)
@@ -7183,15 +7201,15 @@ export default function TeacherCourseEditorPage() {
   useEffect(() => {
     const back = online && !wasOnline.current
     wasOnline.current = online
-    if (back && unsaved.current && !conflict) retrySave()
+    if (back && unsaved.current && !conflict && !scheduledDeletionBlocked) retrySave()
   }, [online]) // eslint-disable-line react-hooks/exhaustive-deps
   // Сбой — повторяем сами через 30 с, не больше трёх раз подряд; при конфликте
   // версий не повторяем: там решает человек (ConflictDialog).
   useEffect(() => {
-    if (!shouldAutoRetry(saveFailures, online, !!conflict) || publicationPending) return
+    if (!shouldAutoRetry(saveFailures, online, !!conflict || scheduledDeletionBlocked) || publicationPending) return
     const timer = setTimeout(retrySave, SAVE_RETRY_MS)
     return () => clearTimeout(timer)
-  }, [saveFailures, online, conflict, publicationPending]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [saveFailures, online, conflict, publicationPending, scheduledDeletionBlocked]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (unsaved.current) { e.preventDefault(); e.returnValue = '' } }
     window.addEventListener('beforeunload', warn)
@@ -7367,6 +7385,7 @@ export default function TeacherCourseEditorPage() {
   function flash() {
     setLastSavedAt(Date.now())
     setSaveFailures(0)
+    setScheduledDeletionBlocked(false)
     reporter.reset()
   }
 
@@ -7619,7 +7638,7 @@ export default function TeacherCourseEditorPage() {
       // would arm another autosave). Keep newer unsaved edits in the snapshot.
       if (confirmedContent.current) {
         draftSource.current = c
-        freshEditor.current = c
+        freshEditor.current = { ...c, serverStamp: confirmedContent.current.stamp }
         recovering.current = false
       }
       const acknowledged = persistedSnapshot(latestCourse.current, true)
@@ -7937,6 +7956,7 @@ export default function TeacherCourseEditorPage() {
           })
         } catch { /* Numeric diagnostics cannot change a committed acknowledgement. */ }
         if (error || !saved) {
+          setScheduledDeletionBlocked(isScheduledDeletionBlocked(error))
           if ((error?.code === 'PT409' || error?.code === '40001') && error.message?.startsWith('ISKRA_COURSE_CONFLICT:')) {
             setConflict(await buildConflict(shortId, c, error.message.slice('ISKRA_COURSE_CONFLICT:'.length), error.code))
           } else saveIssue.current = courseSaveReason('course', error, shortId)
@@ -8829,9 +8849,14 @@ export default function TeacherCourseEditorPage() {
           // Сбой записи — «Не сохранено: причина» с «Повторить» (концепт ПК, вариант A).
           saveFailures > 0 && !conflict && {
             id: 'save-err', tone: 'danger', title: `${t('Не сохранено')}:`,
-            text: <>{`${saveFailReason.current ?? ''} ${shouldAutoRetry(saveFailures, online, false)
+            text: <>{`${saveFailReason.current ?? ''} ${shouldAutoRetry(saveFailures, online, scheduledDeletionBlocked)
               ? t('Правки целы в этой вкладке — повторю сам через 30 с.')
-              : t('Правки целы в этой вкладке.')}`}{reportAction && (
+              : t('Правки целы в этой вкладке.')}`}{scheduledRecovery && (
+                <div style={{ marginTop: 6 }}>
+                  {t('При сохранении вернутся уроки из базы')}{' · '}
+                  {scheduledRecovery.missing.map(lesson => lesson.title || lesson.id).join(', ')}
+                </div>
+              )}{reportAction && (
                 <span aria-live="polite" style={{ display: 'block', marginTop: 6 }}>
                   {reportAction.onClick ? <button type="button" onClick={reportAction.onClick}
                     style={{ color: 'var(--color-text)', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>
@@ -8839,7 +8864,9 @@ export default function TeacherCourseEditorPage() {
                   </button> : reportAction.label}
                 </span>
               )}</>,
-            action: { label: t('Повторить'), onClick: () => { void reporter.retry(retrySave) } },
+            action: scheduledRecovery
+              ? { label: t('Сохранить правки и оставить уроки'), onClick: saveKeepingLessons }
+              : { label: t('Повторить'), onClick: () => { void reporter.retry(retrySave) } },
           },
           !!publishErr && !conflict && !(saveFailures > 0 && publishErr === saveFailText.current) && {
             id: 'publish-err', tone: 'danger', text: publishErr,

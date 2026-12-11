@@ -1386,6 +1386,8 @@ export const EN: Record<string, string> = {
   "Уроки ещё догружаются — секунду, и можно сохранять.": "Lessons are still loading — one moment, then you can save.",
   "Не удалось догрузить уроки — перезагрузите страницу": "Could not load the lessons — reload the page",
   "Сохранено": "Saved",
+  "Сохранить правки и оставить уроки": "Save changes and keep the lessons",
+  "При сохранении вернутся уроки из базы": "Saving will restore these lessons",
   "Сохранить": "Save",
   "Тариф": "Plan",
   "Лимит учеников применяется при добавлении новых. «Без тарифа» — внутренний/бета-аккаунт без ограничений.": "The student limit applies when adding new ones. \"No plan\" is an internal/beta account with no limits.",
