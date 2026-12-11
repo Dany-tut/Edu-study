@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { supabase } from './supabase'
+import { createAuthDataChangeGuard } from './authDataChange'
 
 const LOCAL_KEY = 'teacher.pinnedStudents'
 
@@ -32,33 +33,56 @@ function writeLocal(keys: string[]) {
 }
 
 let loading: Promise<void> | null = null
-async function load() {
+let generation = 0
+let needsReload = false
+/** Confirmed state belongs only to the current account. */
+let confirmed: string[] = []
+async function load(my: number) {
   const { data: { session } } = await supabase.auth.getSession()
+  if (my !== generation) return
   const owner = session?.user && !session.user.is_anonymous ? session.user.id : null
-  if (!owner) { usePinStore.setState({ keys: readLocal(), loaded: true, owner: null }); return }
-  const { data, error } = await supabase.from('teacher_pinned_students')
-    .select('person_key, position, pinned_at').order('position').order('pinned_at')
-  if (error) {
-    // Таблицы ещё нет (миграция не накатана) или сеть: избранное просто пустое.
-    console.error('pinned students: load', error)
-    usePinStore.setState({ keys: [], loaded: true, owner })
+  if (!owner) {
+    confirmed = readLocal()
+    usePinStore.setState({ keys: confirmed, loaded: true, owner: null })
     return
   }
-  usePinStore.setState({ keys: (data ?? []).map(r => r.person_key as string), loaded: true, owner })
+  const { data, error } = await supabase.from('teacher_pinned_students')
+    .select('person_key, position, pinned_at').eq('teacher_id', owner).order('position').order('pinned_at')
+  if (my !== generation) return
+  if (error) {
+    console.error('pinned students: load', error)
+    needsReload = true
+    usePinStore.setState({ loaded: true, owner })
+    return
+  }
+  confirmed = (data ?? []).map(r => r.person_key as string)
+  usePinStore.setState({ keys: confirmed, loaded: true, owner })
 }
 function ensureLoaded() {
-  if (!loading) loading = load().catch(e => { console.error('pinned students', e); usePinStore.setState({ loaded: true }) })
+  if (needsReload) { loading = null; needsReload = false }
+  if (!loading) {
+    const my = generation
+    loading = load(my).catch(e => {
+      console.error('pinned students', e)
+      if (my === generation) { needsReload = true; usePinStore.setState({ loaded: true }) }
+    })
+  }
   return loading
 }
-supabase.auth.onAuthStateChange(event => {
-  if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') { loading = null; usePinStore.setState({ loaded: false }); void ensureLoaded() }
+const authDataChanged = createAuthDataChangeGuard()
+supabase.auth.onAuthStateChange((event, session) => {
+  if (!authDataChanged(event, session)) return
+  const my = ++generation
+  loading = null
+  needsReload = false
+  confirmed = []
+  usePinStore.setState({ keys: [], owner: null, loaded: false })
+  // Leave the Auth callback before getSession or an authenticated REST request.
+  setTimeout(() => { if (my === generation) void ensureLoaded() }, 0)
 })
 
-/** Подтверждённое сервером состояние — для отката при ошибке записи. */
-let confirmed: string[] = []
-
-async function persist(prev: string[], next: string[]) {
-  const { owner } = usePinStore.getState()
+async function persist(prev: string[], next: string[], owner: string | null, my: number) {
+  if (my !== generation) return
   if (!owner) { writeLocal(next); return }
   const added = next.filter(k => !prev.includes(k))
   const removed = prev.filter(k => !next.includes(k))
@@ -67,20 +91,22 @@ async function persist(prev: string[], next: string[]) {
       const { error } = await supabase.from('teacher_pinned_students').delete().eq('teacher_id', owner).in('person_key', removed)
       if (error) throw error
     }
+    if (my !== generation) return
     if (added.length) {
       const { error } = await supabase.from('teacher_pinned_students')
         .insert(added.map(k => ({ teacher_id: owner, person_key: k, position: next.indexOf(k) })))
       if (error) throw error
     }
     // Позиции выравниваем всегда: после удаления в середине и при перестановке.
+    if (my !== generation) return
     if (next.length) {
       const { error } = await supabase.rpc('reorder_pinned_students', { p_keys: next })
       if (error) throw error
     }
-    confirmed = next
+    if (my === generation) confirmed = next
   } catch (e) {
     console.error('pinned students: save', e)
-    usePinStore.setState({ keys: confirmed })
+    if (my === generation) usePinStore.setState({ keys: confirmed })
   }
 }
 
@@ -90,13 +116,15 @@ function commit(next: string[]) {
   if (prev.length === next.length && prev.every((k, i) => k === next[i])) return
   usePinStore.setState({ keys: next })
   // Записи по очереди: быстрые клики не обгоняют друг друга.
-  queue = queue.then(() => persist(prev, next))
+  const { owner } = usePinStore.getState()
+  const my = generation
+  queue = queue.then(() => persist(prev, next, owner, my))
 }
 
 export function usePinnedStudents() {
   const keys = usePinStore(s => s.keys)
   const loaded = usePinStore(s => s.loaded)
-  useEffect(() => { void ensureLoaded().then(() => { confirmed = usePinStore.getState().keys }) }, [])
+  useEffect(() => { void ensureLoaded() }, [])
   return {
     keys,
     loaded,

@@ -1,3 +1,4 @@
+import { courseScheduleDate } from '../../lib/courseScheduleDate'
 import CourseTaskSources from '../../components/teacher/CourseTaskSources'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import '../../components/taskControls.css'
@@ -7727,11 +7728,6 @@ export default function TeacherCourseEditorPage() {
 
       const dbLessons = (courseRow.lessons ?? []) as Array<{ id: string; lesson_number: number; title: string }>
 
-      // Helper: DD.MM.YYYY → YYYY-MM-DD
-      function dotToIso(d: string) {
-        const [dd, mm, yyyy] = d.split('.')
-        return `${yyyy}-${mm}-${dd}`
-      }
       // Helper: add minutes to HH:MM
       function addMinutes(time: string, mins: number) {
         const [h, m] = time.split(':').map(Number)
@@ -7748,7 +7744,7 @@ export default function TeacherCourseEditorPage() {
         function pushEvent(date: string, time: string, dur: number | undefined, nodeType: 'lesson' | 'rec') {
           const base = {
             lesson_id: dbLesson!.id,
-            date: dotToIso(date),
+            date: courseScheduleDate(date),
             time_start: time,
             // Запись не идёт, а открывается: «Запись доступна с». Конца у неё
             // нет — time_end = time_start (столбец NOT NULL), и нигде не
