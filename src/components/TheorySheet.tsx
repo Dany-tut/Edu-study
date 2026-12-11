@@ -30,6 +30,7 @@ import { useIsDesktop } from '../lib/useIsDesktop'
 import { useT } from '../lib/i18n'
 import { tidyProse, proseWrap, proseLines } from '../lib/typography'
 import Prose from './Prose'
+import AccountingFileLinks from './AccountingFileLinks'
 import ImageZoom from './ImageZoom'
 import GlossedText from './GlossedText'
 import { useNativeOverlay } from '../lib/nativeGlass'
@@ -377,5 +378,5 @@ export default function TheorySheet({ open, onClose, lessonId, lessonTitle, para
     </AnimatePresence>,
     document.body,
   )
-  return <>{sheet}<ImageZoom src={zoom?.src ?? null} caption={zoom?.caption} onClose={() => setZoom(null)} /></>
+  return <AccountingFileLinks lessonId={lessonId}>{sheet}<ImageZoom src={zoom?.src ?? null} caption={zoom?.caption} onClose={() => setZoom(null)} /></AccountingFileLinks>
 }

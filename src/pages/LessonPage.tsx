@@ -46,6 +46,7 @@ import { EMOJI_STEPS } from '../components/homeworkSteps'
 import { useT, useTc } from '../lib/i18n'
 import { tidyProse, proseWrap, proseLines, balancedWrap } from '../lib/typography'
 import Prose from '../components/Prose'
+import AccountingFileLinks from '../components/AccountingFileLinks'
 import KonspektPara, { KonspektLeadSection } from '../components/konspekt/KonspektBlocks'
 import KonspektToc from '../components/konspekt/KonspektToc'
 import KonspektNav from '../components/konspekt/KonspektNav'
@@ -1067,7 +1068,7 @@ export default function LessonPage() {
   return (
     // paddingBottom — воздух под последним рядом карточек: чтобы страница
     // домотывалась с запасом и выпадающие списки плиток не упирались в край.
-    <div className="flex flex-col" style={{ gap: 18, paddingBottom: isDesktop ? 72 : 24 }}>
+    <AccountingFileLinks lessonId={lesson.id}><div className="flex flex-col" style={{ gap: 18, paddingBottom: isDesktop ? 72 : 24 }}>
       {/* Сентинел дока шапки: уходит за верх окна при прокрутке — надёжный триггер,
           даже если onScroll контейнера на мобильном браузере молчит. */}
       <div ref={headerSentinelRef} aria-hidden style={{ height: 0 }} />
@@ -1385,6 +1386,6 @@ export default function LessonPage() {
         <LessonTranscriptPanel transcript={lesson.transcript} time={videoTime} hidden={montagePlan?.skip}
           seek={canSeek ? seekTo : undefined} />}
 
-    </div>
+    </div></AccountingFileLinks>
   )
 }

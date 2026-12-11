@@ -16,6 +16,7 @@ import { headingId } from '../../lib/konspekt'
 import { FormulaCard, useCopy } from '../Prose'
 import { CopyCheckIcon } from '../icons/CopyCheckIcon'
 import OpticalText from '../OpticalText'
+import { useAccountingFileLinks } from '../AccountingFileLinks'
 import { AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, Clock, Flame, Lightbulb, Quote, ScrollText, Sparkles, XCircle } from '../icons/appIcons'
 import { useT } from '../../lib/i18n'
 
@@ -58,6 +59,7 @@ function Blocks({ blocks, rt, k }: { blocks: KBlock[]; rt: RenderText; k: string
 
 function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anchor?: string }) {
   const t = useT()
+  const accounting = useAccountingFileLinks()
   const [open, setOpen] = useState(false)
   switch (b.k) {
     case 'hero':
@@ -93,12 +95,16 @@ function Block({ b, rt, k, anchor }: { b: KBlock; rt: RenderText; k: string; anc
       return (
         <ol className="k-steps" style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '1em' }}>
           {b.items.map((it, i) => (
-            <li key={i} style={{ display: 'flex', gap: '0.75em', alignItems: 'flex-start' }}>
+            <li key={i} style={{ display: 'flex', gap: '0.75em', alignItems: 'flex-start', lineHeight: accounting ? 1.6 : undefined }}>
               <span aria-hidden style={{
-                flexShrink: 0, width: '1.625em', height: '1.625em', borderRadius: '50%', marginTop: '0.0625em',
+                // Keep the original 1.625 × 0.8125 diameter, but measure 1lh in body-text units.
+                flexShrink: 0, width: accounting ? '1.3203125em' : '1.625em', height: accounting ? '1.3203125em' : '1.625em', borderRadius: '50%',
+                marginTop: accounting ? 'max(0px, calc((1lh - 1.3203125em) / 2))' : '0.0625em',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--color-accent-soft)', color: 'var(--color-purple-text)', fontSize: '0.8125em', fontWeight: 700,
-              }}><span style={{ fontSize: '1em' }}>{i + 1}</span></span>
+                background: 'var(--color-accent-soft)', color: 'var(--color-purple-text)', fontSize: accounting ? '1em' : '0.8125em', fontWeight: 700,
+              }}>{accounting
+                ? <OpticalText alignment="ink" style={{ fontSize: '0.8125em' }}>{i + 1}</OpticalText>
+                : <span style={{ fontSize: '1em' }}>{i + 1}</span>}</span>
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.625em' }}>
                 <span className="sr-only">{t('Шаг')} {i + 1}. </span>
                 {rt(it.text, `${k}-s${i}`)}

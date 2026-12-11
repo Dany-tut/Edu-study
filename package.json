@@ -15,6 +15,7 @@
     "build:gloss": "node scripts/buildGlossSeed.mjs",
     "check:questions": "node scripts/checkQuestionRu.mjs",
     "check:prose": "node scripts/checkProse.mjs",
+    "check:accounting-downloads": "node scripts/checkAccountingDownloads.mjs",
     "check:examples": "node scripts/checkExamples.mjs",
     "build:examples": "node scripts/buildExamples.mjs",
     "check:scenes": "node scripts/checkScenes.mjs",

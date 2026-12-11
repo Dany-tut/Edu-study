@@ -27,6 +27,7 @@ import { createRoot } from 'react-dom/client'
 import HomeworkFlow from './components/HomeworkFlow'
 import AnswerFlightLayer from './components/AnswerFlightLayer'
 import Prose from './components/Prose'
+import AccountingFileLinks from './components/AccountingFileLinks'
 import ImageZoom from './components/ImageZoom'
 import { NotesWithReveals } from './components/AnswerReveal'
 import LessonAskCard from './components/LessonAskCard'
@@ -105,7 +106,7 @@ function Stand() {
   }
 
   return (
-    <div style={{ display: 'flex', gap: 20, padding: 16, maxWidth: 1600, margin: '0 auto', color: 'var(--color-text)', background: 'var(--color-bg)', minHeight: '100vh', flexWrap: 'wrap' }}>
+    <AccountingFileLinks lessonId={cur.shortId}><div style={{ display: 'flex', gap: 20, padding: 16, maxWidth: 1600, margin: '0 auto', color: 'var(--color-text)', background: 'var(--color-bg)', minHeight: '100vh', flexWrap: 'wrap' }}>
       <aside style={wide
         ? { flex: '1 1 300px', maxWidth: 380, position: 'sticky', top: 0, alignSelf: 'flex-start', maxHeight: '100vh', overflowY: 'auto', paddingBottom: 24 }
         : { flex: '1 1 100%', paddingBottom: 8 }}>
@@ -187,7 +188,7 @@ function Stand() {
           <HomeworkFlow key={cur.shortId} lessonId={`stand-${cur.shortId}`} lessonTitle={lesson.title} subject="Бухгалтерия" homework={homework} onBack={() => {}} />
         </div>
       </main>
-    </div>
+    </div></AccountingFileLinks>
   )
 }
 

@@ -4,6 +4,8 @@ import { haptic } from '../lib/feedback'
 import { t } from '../lib/i18n'
 import { BREAK_SPACE, keepsTogether, tidyProse } from '../lib/typography'
 import { inlineStyle, parseInline } from '../lib/markup'
+import { AccountingFileLink, useAccountingFileLinks } from './AccountingFileLinks'
+import { accountingDownload, accountingReferences } from '../data/accounting/downloadReferences'
 
 // Учебный текст с правильными переносами.
 //
@@ -100,6 +102,9 @@ const FORMULA_WRAP = { wordBreak: 'normal', overflowWrap: 'break-word', whiteSpa
 
 function CodeBlock({ code, block }: { code: string; block: boolean }) {
   const { copied, copy } = useCopy(code)
+  const downloads = useAccountingFileLinks()
+  const file = downloads ? accountingDownload(code) : undefined
+  if (file) return <AccountingFileLink file={file} />
   if (!block) {
     // Формула посреди фразы (в т. ч. «Англ.: =IFERROR(…)»): клик по чипу
     // копирует, на мгновение показывая галочку.
@@ -275,17 +280,23 @@ export default function Prose({ text }: { text: string }) {
 }
 
 function ProseText({ text }: { text: string }) {
+  const downloads = useAccountingFileLinks()
+  const nodes = (s: string, key = 'p'): ReactNode[] => downloads
+    ? accountingReferences(s).map((part, i) => part.file
+      ? <AccountingFileLink key={`${key}-${i}`} file={part.file} />
+      : <Fragment key={`${key}-${i}`}>{proseNodes(part.text, `${key}-${i}`)}</Fragment>)
+    : proseNodes(s, key)
   // Отметки снимаем ПОСЛЕ типографики: она вставляет в текст невидимые
   // склейки, и границы, посчитанные до неё, разъехались бы на эти знаки.
   // Жирный, курсив, маркер, ссылка — lib/markup (parseInline).
   const { text: clean, runs } = parseInline(tidyProse(text))
-  if (!runs.length) return <>{proseNodes(clean)}</>
+  if (!runs.length) return <>{nodes(clean)}</>
 
   const out: ReactNode[] = []
   let at = 0
   runs.forEach((run, i) => {
-    if (run.start > at) out.push(<Fragment key={`n${i}`}>{proseNodes(clean.slice(at, run.start), `n${i}`)}</Fragment>)
-    const inner = proseNodes(clean.slice(run.start, run.end), `r${i}`)
+    if (run.start > at) out.push(<Fragment key={`n${i}`}>{nodes(clean.slice(at, run.start), `n${i}`)}</Fragment>)
+    const inner = run.href ? proseNodes(clean.slice(run.start, run.end), `r${i}`) : nodes(clean.slice(run.start, run.end), `r${i}`)
     const style = inlineStyle(run.kinds)
     out.push(run.href
       ? <a key={`r${i}`} href={run.href} target="_blank" rel="noopener noreferrer" style={style}>{inner}</a>
@@ -296,6 +307,6 @@ function ProseText({ text }: { text: string }) {
           : <span key={`r${i}`} style={style}>{inner}</span>)
     at = run.end
   })
-  if (at < clean.length) out.push(<Fragment key="tail">{proseNodes(clean.slice(at), 'tail')}</Fragment>)
+  if (at < clean.length) out.push(<Fragment key="tail">{nodes(clean.slice(at), 'tail')}</Fragment>)
   return <>{out}</>
 }
