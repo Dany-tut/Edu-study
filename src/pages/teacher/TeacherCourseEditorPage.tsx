@@ -5917,9 +5917,15 @@ export function RightPanelLessons({
 
   function clearDrag() { setDragging(null); setDropTarget(null) }
 
-  const DropLine = () => (
-    <div style={{ height: 2, background: 'var(--color-green-text)', borderRadius: 2, margin: '2px 0', pointerEvents: 'none' }} />
-  )
+  // Keep the row midpoint stable while dragover updates the insertion marker.
+  function dropLine(edge: 'top' | 'bottom', inset = 0) {
+    return (
+      <div aria-hidden="true" data-lesson-drop-line style={{
+        position: 'absolute', [edge]: 0, left: inset, right: 0, height: 2, zIndex: 1,
+        background: 'var(--color-green-text)', borderRadius: 2, pointerEvents: 'none',
+      }} />
+    )
+  }
 
   const groupedIds = new Set(course.modules.flatMap(m => m.lessonIds))
   const ungrouped = course.lessons.filter(l => !groupedIds.has(l.id))
@@ -6105,6 +6111,7 @@ export function RightPanelLessons({
             if (selectedLessonId) onSelectLesson('')
           }}
           onDragOver={e => e.preventDefault()}
+          onDragEnd={clearDrag}
           onDrop={e => {
             e.preventDefault()
             if (dragging && dropTarget) moveLessonToModule(dragging, dropTarget.moduleId, dropTarget.index)
@@ -6130,8 +6137,9 @@ export function RightPanelLessons({
           const isTarget = dropTarget?.moduleId === mod.id
           const isActive = activeModuleId === mod.id
           const loose = isLooseModule(mod)
+          const emptyLoose = loose && modLessons.length === 0
           return (
-            <div key={mod.id} style={{ marginBottom: 6 }}>
+            <div key={mod.id} style={{ marginBottom: emptyLoose ? 0 : 6 }}>
               {!loose && <div className="course-visibility-row"><button data-hover="layer"
                 aria-expanded={expanded}
                 onClick={e => {
@@ -6254,7 +6262,7 @@ export function RightPanelLessons({
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.15 }}
                     onAnimationComplete={() => { if ((loose || expanded) && mod.id === selectedModuleId) revealSelectedLesson() }}
-                    style={{ overflow: 'hidden', paddingLeft: loose ? 0 : 10, paddingTop: loose ? 0 : 4, paddingBottom: 4 }}
+                    style={{ position: 'relative', overflow: 'hidden', paddingLeft: loose ? 0 : 10, paddingTop: loose ? 0 : 4, paddingBottom: emptyLoose ? 10 : 4 }}
                     onDragOver={e => {
                       e.preventDefault()
                       if (dropTarget?.moduleId !== mod.id) {
@@ -6263,16 +6271,16 @@ export function RightPanelLessons({
                     }}
                   >
                     {modLessons.length === 0 ? (
-                      isTarget
-                        ? <DropLine />
-                        : loose
-                          ? (dragging && <div style={{ fontSize: 11, color: 'var(--color-muted)', padding: '6px 10px', borderRadius: 8, border: '1.5px solid transparent', background: 'var(--color-bg-3)' }}>{t('Без модуля')}</div>)
-                          : <div style={{ fontSize: 11, color: 'var(--color-muted)', padding: '6px 10px', fontStyle: 'italic' }}>{t('Нет уроков')}</div>
+                      <>
+                        {!loose && <div style={{ fontSize: 11, color: 'var(--color-muted)', padding: '6px 10px', fontStyle: 'italic' }}>{t('Нет уроков')}</div>}
+                        {isTarget && dropLine('bottom', loose ? 0 : 10)}
+                      </>
                     ) : (
                       <>
                         {modLessons.map((l, i) => (
-                          <div key={l.id}>
-                            {isTarget && dropTarget!.index === i && <DropLine />}
+                          <div key={l.id} style={{ position: 'relative' }}>
+                            {isTarget && dropTarget.index === i && dropLine('top')}
+                            {isTarget && dropTarget.index === modLessons.length && i === modLessons.length - 1 && dropLine('bottom')}
                             <div
                               draggable
                               onDragStart={e => { e.stopPropagation(); setDragging(l.id) }}
@@ -6289,7 +6297,6 @@ export function RightPanelLessons({
                             </div>
                           </div>
                         ))}
-                        {isTarget && dropTarget!.index === modLessons.length && <DropLine />}
                       </>
                     )}
                   </motion.div>
