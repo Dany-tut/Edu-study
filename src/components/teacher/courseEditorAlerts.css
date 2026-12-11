@@ -13,13 +13,13 @@
 /* A recovery action can have a long label. Keep the message readable when
    the centre is narrow, without changing shared alerts elsewhere. */
 @container (max-width: 720px) {
-  .ce-editor-alerts [role="alert"] {
+  .ce-editor-alerts [role="alert"]:has(> button:not([aria-label])) {
     flex-wrap: wrap;
   }
-  .ce-editor-alerts [role="alert"] > span:nth-child(2) {
+  .ce-editor-alerts [role="alert"]:has(> button:not([aria-label])) > span:nth-child(2) {
     flex-basis: calc(100% - 42px) !important;
   }
-  .ce-editor-alerts [role="alert"] > button {
+  .ce-editor-alerts [role="alert"] > button:not([aria-label]) {
     max-width: calc(100% - 42px);
     margin-left: 42px;
     height: auto !important;

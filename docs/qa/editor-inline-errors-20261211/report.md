@@ -29,3 +29,9 @@
 - Full tsc --noEmit --incremental PASS на точных зависимостях npm ci. Первая проверка через общий node_modules имела ошибки несовпадающих типов React/Motion; после отдельного npm ci по lock типы проходят. Новые подавления/casts/ослабления tsconfig не добавлялись.
 
 Не пройдены полный Page с сервером при реальном отказе, Фокус/переключение вкладок в полном приложении и native/physical устройства. Production-сбои не провоцировали. Стенд5196 остановлен, временный viewport сброшен и вкладка закрыта.
+
+## Уточнение по живой приёмке
+
+На4168 на основном сайте publishBlocker в существующем draft без аудитории показал1alert внутри ce-lesson-header/ce-content-column. Боковые bounds до/после одинаковы. Focus сохраняет1видимыйalert в центре вне скрытойшапки. Найден собственный дефект адаптации: правило переноса action затронуло и close-крестик. Follow-up CSS ограничивает перенос кнопками действий без aria-label; dismiss остаётся справа28px.
+
+Final component regression1024×600 light/dark: closeAtRight=true, inside=true, closeHeight28, rowHeight53.796875. Close оставляет первую ошибку; Retry увеличивает локальный счётчик0→1. SharedAlert/handlers не менялись. Повторный check:ui перед публикацией follow-up обязателен. Полные types ранееPASS, после них менялся толькоCSS/QA.
