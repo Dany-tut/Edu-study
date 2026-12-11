@@ -2,6 +2,8 @@
   {
     "id": "assigned",
     "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "Новое",
@@ -15,6 +17,8 @@
   {
     "id": "submitted",
     "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "На проверке"
@@ -27,6 +31,8 @@
   {
     "id": "reminder",
     "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "Ещё немного!"
@@ -39,6 +45,8 @@
   {
     "id": "graded",
     "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "Проверено!"
@@ -51,6 +59,8 @@
   {
     "id": "returned",
     "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "Почти готово!"
@@ -63,6 +73,8 @@
   {
     "id": "lesson",
     "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "Урок открыт"
@@ -75,6 +87,8 @@
   {
     "id": "video",
     "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "Запись готова"
@@ -87,6 +101,8 @@
   {
     "id": "moved",
     "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "Новое время"
@@ -99,6 +115,8 @@
   {
     "id": "welcome",
     "headingFont": 140,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "Привет!"
@@ -111,6 +129,8 @@
   {
     "id": "digest",
     "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
     "secondaryFont": 50,
     "headingLines": [
       "Твои дела"

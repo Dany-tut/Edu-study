@@ -10,6 +10,11 @@
 // поправить надо и там.
 
 export const EN: Record<string, string> = {
+  "Подключения": "Connections",
+  "Задания, оценки и напоминания ученикам": "Assignments, grades and reminders for students",
+  "Не удалось загрузить группы. Нажмите Telegram ещё раз.": "Could not load groups. Tap Telegram to try again.",
+  "Выбрать группу и получить ссылку": "Choose a group and get a link",
+
   "Открыть тест": "Open test",
   "Открыть в расписании": "Open in schedule",
   "Без привязки к уроку курса": "No course lesson linked",
