@@ -1,0 +1,31 @@
+.ce-editor-alerts {
+  flex-shrink: 0;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  container-type: inline-size;
+}
+
+.ce-editor-alerts [role="alert"] {
+  align-items: flex-start !important;
+}
+
+/* A recovery action can have a long label. Keep the message readable when
+   the centre is narrow, without changing shared alerts elsewhere. */
+@container (max-width: 720px) {
+  .ce-editor-alerts [role="alert"] {
+    flex-wrap: wrap;
+  }
+  .ce-editor-alerts [role="alert"] > span:nth-child(2) {
+    flex-basis: calc(100% - 42px) !important;
+  }
+  .ce-editor-alerts [role="alert"] > button {
+    max-width: calc(100% - 42px);
+    margin-left: 42px;
+    height: auto !important;
+    min-height: 30px;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    white-space: normal !important;
+  }
+}

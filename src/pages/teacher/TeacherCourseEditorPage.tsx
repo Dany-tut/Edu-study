@@ -73,6 +73,7 @@ import { SAVE_RETRY_MS, shouldAutoRetry } from '../../lib/sync/saveStatus'
 import { FIELD } from '../../lib/fieldStyle'
 import { ModalClose } from '../../components/Modal'
 import { Alert, AlertStack } from '../../components/Alert'
+import CourseEditorAlerts from '../../components/teacher/CourseEditorAlerts'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -8587,6 +8588,43 @@ export default function TeacherCourseEditorPage() {
   // уезжала вся вёрстка вместе с центром, а центр, наоборот, не скроллился
   // совсем: он растягивал страницу, и его собственному скроллеру было нечего
   // прокручивать.
+  // Course errors remain visible in every central view, including writing Focus.
+  // ConflictDialog keeps its existing independent confirmation flow.
+  const hasEditorAlerts = !conflict && (saveFailures > 0 || !!publishErr)
+  const editorAlerts = (
+    <CourseEditorAlerts
+        inline={PLATFORM === 'pc'}
+        items={[
+          // Сбой записи — «Не сохранено: причина» с «Повторить» (концепт ПК, вариант A).
+          saveFailures > 0 && !conflict && {
+            id: 'save-err', tone: 'danger', title: `${t('Не сохранено')}:`,
+            text: <>{`${saveFailReason.current ?? ''} ${shouldAutoRetry(saveFailures, online, scheduledDeletionBlocked)
+              ? t('Правки целы в этой вкладке — повторю сам через 30 с.')
+              : t('Правки целы в этой вкладке.')}`}{scheduledRecovery && (
+                <div style={{ marginTop: 6 }}>
+                  {t('При сохранении вернутся уроки из базы')}{' · '}
+                  {scheduledRecovery.missing.map(lesson => lesson.title || lesson.id).join(', ')}
+                </div>
+              )}{reportAction && (
+                <span aria-live="polite" style={{ display: 'block', marginTop: 6 }}>
+                  {reportAction.onClick ? <button type="button" onClick={reportAction.onClick}
+                    style={{ color: 'var(--color-text)', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>
+                    {reportAction.label}
+                  </button> : reportAction.label}
+                </span>
+              )}</>,
+            action: scheduledRecovery
+              ? { label: t('Сохранить правки и оставить уроки'), onClick: saveKeepingLessons }
+              : { label: t('Повторить'), onClick: () => { void reporter.retry(retrySave) } },
+          },
+          !!publishErr && !conflict && !(saveFailures > 0 && publishErr === saveFailText.current) && {
+            id: 'publish-err', tone: 'danger', text: publishErr,
+            onClose: () => setPublishErr(null),
+          },
+        ]}
+      />
+  )
+
   const writingFocus = PLATFORM === 'pc' && !!selectedLesson && selectedLesson.kind !== 'test' && lessonMode === 'lesson' && focusLessonId === selectedLesson.id
   // Keep Back usable while the network is slow. No editable fields or save
   // controls may see the shelf snapshot: it lacks audience and lesson metadata.
@@ -8837,43 +8875,7 @@ export default function TeacherCourseEditorPage() {
         document.body
       )}
 
-      {/* ── Алерты редактора — одной карточкой (см. components/Alert.tsx) ── */}
-      {/* Конфликт версий — не ошибка сети, а развилка: сохранить отсюда —
-          значит откатить чужую работу. Поэтому не плашка, а окно ConflictDialog
-          со списком расхождений и выбором «Оставить моё / Взять из базы». Пока
-          оно открыто, красное «Не удалось сохранить» — лишь его следствие: та же
-          отменённая запись, — второй строкой его не показываем. */}
-      <AlertStack
-        style={{ flexShrink: 0, margin: '0 24px 8px' }}
-        items={[
-          // Сбой записи — «Не сохранено: причина» с «Повторить» (концепт ПК, вариант A).
-          saveFailures > 0 && !conflict && {
-            id: 'save-err', tone: 'danger', title: `${t('Не сохранено')}:`,
-            text: <>{`${saveFailReason.current ?? ''} ${shouldAutoRetry(saveFailures, online, scheduledDeletionBlocked)
-              ? t('Правки целы в этой вкладке — повторю сам через 30 с.')
-              : t('Правки целы в этой вкладке.')}`}{scheduledRecovery && (
-                <div style={{ marginTop: 6 }}>
-                  {t('При сохранении вернутся уроки из базы')}{' · '}
-                  {scheduledRecovery.missing.map(lesson => lesson.title || lesson.id).join(', ')}
-                </div>
-              )}{reportAction && (
-                <span aria-live="polite" style={{ display: 'block', marginTop: 6 }}>
-                  {reportAction.onClick ? <button type="button" onClick={reportAction.onClick}
-                    style={{ color: 'var(--color-text)', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>
-                    {reportAction.label}
-                  </button> : reportAction.label}
-                </span>
-              )}</>,
-            action: scheduledRecovery
-              ? { label: t('Сохранить правки и оставить уроки'), onClick: saveKeepingLessons }
-              : { label: t('Повторить'), onClick: () => { void reporter.retry(retrySave) } },
-          },
-          !!publishErr && !conflict && !(saveFailures > 0 && publishErr === saveFailText.current) && {
-            id: 'publish-err', tone: 'danger', text: publishErr,
-            onClose: () => setPublishErr(null),
-          },
-        ]}
-      />
+      {PLATFORM !== 'pc' && editorAlerts}
 
       {/* ── 3-column body — ровно по высоте окна (flex:1 + minHeight:0), чтобы
              колонки не могли вытянуть страницу и остались независимыми ── */}
@@ -8991,6 +8993,9 @@ export default function TeacherCourseEditorPage() {
             style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
             initial={railFx.current ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}
           >
+            {PLATFORM === 'pc' && (!selectedLesson || selectedLesson.kind === 'test' || writingFocus) && (
+              <div style={{ flexShrink: 0, padding: hasEditorAlerts ? '10px 16px 0' : 0 }}>{editorAlerts}</div>
+            )}
             {!selectedLesson ? (
               /* ── Course meta view ── */
                 <CenterCourseAccess
@@ -9015,9 +9020,13 @@ export default function TeacherCourseEditorPage() {
                 {/* Lesson header: back + tabs */}
                 <div className="ce-lesson-header" style={{ padding: '10px 16px 12px', borderBottom: '1px solid var(--color-border-soft)', flexShrink: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                    {PLATFORM === 'pc' && hasEditorAlerts && !writingFocus ? (
+                      <div style={{ flex: 1, minWidth: 0 }}>{editorAlerts}</div>
+                    ) : (
                     <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text)', overflow: 'hidden', ...textFadeStyle, whiteSpace: 'nowrap', flex: 1 }}>
                       {tc(selectedLesson.title) || t('Урок без названия')}
                     </span>
+                    )}
                     {course.dbCourseId && (() => {
                       const isOpened = openLessonShortIds.has(lessonShortIdById[selectedLesson.id])
                       return (
