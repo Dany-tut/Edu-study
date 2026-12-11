@@ -18,7 +18,7 @@ Deno.test("новое ДЗ: кнопка к домашке и «Напомнит
 
 Deno.test("вечером «Напомнить в 18:00» не показывается", () => {
   const c = buildCard(row({}), "https://x", new Date("2026-12-10T16:00:00Z"));
-  assertEquals(c.buttons[1].map(b => b.text), ["Позже", "Твои дела"]);
+  assertEquals(c.buttons[1].map(b => b.text), ["Позже", "Мои долги"]);
 });
 
 Deno.test("оценка: без кнопок отложить, HTML экранируется", () => {

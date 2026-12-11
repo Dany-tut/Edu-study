@@ -1,3 +1,4 @@
+import { showDebts } from '../_shared/tgDebts.ts';
 import { tgImage } from '../_shared/tgImages.ts';
 // tg-webhook — принимает апдейты от Telegram и пишет входящие в tg_threads/tg_messages.
 // verify_jwt=false; защита — секретный токен в заголовке X-Telegram-Bot-Api-Secret-Token.
@@ -48,6 +49,17 @@ Deno.serve(async (req: Request) => {
   // Кнопки карточек: «Напомнить в 18:00» / «Позже» (tg-notify).
   const cb = update.callback_query;
   if (cb) {
+    const debtPage = /^debts:(\d{1,6})$/.exec(String(cb.data ?? ''));
+    if (debtPage) {
+      const chat = cb.message?.chat;
+      const valid = chat?.type === 'private' && chat.id > 0 && cb.from?.id === chat.id;
+      await tg('answerCallbackQuery', {callback_query_id:cb.id, text:valid?'Загружаю актуальные долги':'Открой личный чат с ботом'});
+      if (valid) {
+        const db = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+        await showDebts(db,tg,chat.id,Number(debtPage[1]),cb.message.message_id);
+      }
+      return new Response('ok');
+    }
     const m = SNOOZE.exec(String(cb.data ?? ""));
     const chatId = cb.message?.chat?.id;
     let answer = "Кнопка устарела";
@@ -63,6 +75,10 @@ Deno.serve(async (req: Request) => {
   if (!msg || !chat) return new Response("ok");
   let text: string = (msg.text ?? msg.caption ?? "[вложение]").toString().slice(0, 4000);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  if (update.message && (/^\/(debts|summary)(?:@\w+)?\s*$/i.test(text.trim()) || text.trim() === 'Мои долги')) {
+    if (chat.type === 'private' && chat.id > 0 && msg.from?.id === chat.id) await showDebts(sb,tg,chat.id);
+    return new Response('ok'); // Never disclose personal work to a group or the support inbox.
+  }
   const classStart = update.message && ['group','supergroup'].includes(chat.type) ? /^\/start(?:@\w+)?\s+(c_[0-9a-f]{32})$/i.exec(text.trim()) : null;
   if (classStart) {
     // No class message is sent during connection. Teacher must approve the target in Iskra.

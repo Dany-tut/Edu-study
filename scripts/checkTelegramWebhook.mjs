@@ -6,14 +6,14 @@ import assert from 'node:assert/strict'
 const path=process.env.QA_WEBHOOK_SOURCE||'supabase/functions/tg-webhook/index.ts'
 const source=transformSync(readFileSync(path,'utf8').replace(/^import .*;\s*$/gm,''),{loader:'ts',format:'cjs'}).code
 async function invoke(secret,header,body,claim='Анна',parent=false,stops={}){
- let handler,writes=0
+ let handler,writes=0;const debtCalls=[]
  const rpcs=[],replies=[],logged=[]
  const db={from(table){return {upsert(row){writes++;logged.push(row.last_message_text);return {select(){return {single:async()=>({data:{id:'fixture-thread'},error:null})}}}},async insert(row){writes++;logged.push(row.text);return {error:null}}}},
   async rpc(name,args){rpcs.push([name,args]);return {data:name==='tg_link_claim'?claim:(name in stops?stops[name]:name==='teacher_lesson_telegram_stop'?false:1),error:null}}}
  const fetch=async(url,init)=>{const payload=JSON.parse(init.body);replies.push(payload.text??payload.caption);return Response.json({ok:true})}
- vm.runInNewContext(source,{Request,Response,Date,JSON,fetch,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:'fixture'},serve:fn=>handler=fn},createClient:()=>db,tgImage:(base,name)=>base+'/telegram/cards/'+name+'.jpg?v=20261211-readable',handleParentCommand:async()=>parent})
+ vm.runInNewContext(source,{Request,Response,Date,JSON,fetch,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:'fixture'},serve:fn=>handler=fn},createClient:()=>db,tgImage:(base,name)=>base+'/telegram/cards/'+name+'.jpg?v=20261211-readable',showDebts:async(...args)=>{debtCalls.push(args.slice(2));return true},handleParentCommand:async()=>parent})
  const response=await handler(new Request('https://fixture.invalid',{method:'POST',headers:{'content-type':'application/json',...(header?{'x-telegram-bot-api-secret-token':header}:{})},body:JSON.stringify(body)}))
- return {status:response.status,writes,rpcs,replies,logged}
+ return {status:response.status,writes,rpcs,replies,logged,debtCalls}
 }
 const pick=({status,writes})=>({status,writes})
 const msg={message:{message_id:1,text:'Synthetic fixture',chat:{id:1,first_name:'Fixture',type:'private'}}}
@@ -60,3 +60,16 @@ assert.equal(classChat.writes,0,'connect token must not reach dialog log')
 const privateClass=await invoke('configured','configured',{message:{...msg.message,text:'/start '+classToken}})
 assert(!privateClass.rpcs.some(x=>x[0]==='tg_class_capture'))
 console.log('Telegram webhook: 18 authorization/handler cases passed; parent /start handled by parentLink; /stop stops both subscriptions; missing configuration denies writes; /start code links privately without logging the code; /stop unlinks')
+
+const debts=await invoke('configured','configured',{message:{...msg.message,text:'/debts',from:{id:1}}});
+assert.equal(debts.debtCalls.length,1);assert.equal(debts.writes,0);
+for(const update of [
+ {message:{...msg.message,text:'/debts',from:{id:2}}},
+ {message:{...msg.message,text:'/debts',from:{id:1},chat:{id:-5,type:'supergroup'}}},
+ {edited_message:{...msg.message,text:'/debts',from:{id:1}}},
+ {callback_query:{id:'cb',data:'debts:1',from:{id:2},message:{...msg.message}}},
+ {callback_query:{id:'cb',data:'debts:1',from:{id:1},message:{...msg.message,chat:{id:-5,type:'group'}}}}
+])assert.equal((await invoke('configured','configured',update)).debtCalls.length,0);
+const pagination=await invoke('configured','configured',{callback_query:{id:'cb',data:'debts:99999',from:{id:1},message:msg.message}});
+assert.deepEqual(JSON.parse(JSON.stringify(pagination.debtCalls)),[[1,99999,1]]);assert.equal(pagination.writes,0);
+console.log('Telegram debts authorization: 7 private/foreign/group/edited/pagination cases passed');

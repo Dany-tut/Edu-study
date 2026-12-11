@@ -58,7 +58,7 @@ export function buildCard(r: Row, appUrl: string, now: Date): { caption: string;
   const caption = lines.join("\n").length <= 1024 ? lines.join("\n")
     : `<b>${esc(typo(head).slice(0, 60))}</b>\n${esc(typo(r.body.trim()).slice(0, 120))}`;
   const buttons: Button[][] = [[{ text: ACTION[r.event] ?? "Открыть Искру", url: deepLink(appUrl, r) }],
-    [{ text: "Твои дела", url: `${appUrl}/?open=home` }]];
+    [{ text: "Мои долги", callback_data: "debts:0" }]];
   // «Напомнить в 18:00» / «Позже» — только для ДЗ и если ключ влезает в 64 байта.
   const key = r.entity_key ? `q:${r.id}` : "";
   if ((r.event === "assigned" || r.event === "reminder") && key && new TextEncoder().encode(`r18|${key}`).length <= 64) {
@@ -66,7 +66,7 @@ export function buildCard(r: Row, appUrl: string, now: Date): { caption: string;
     const minutes = msk.getUTCHours() * 60 + msk.getUTCMinutes();
     buttons.pop();
     if (minutes < 17 * 60 + 55) buttons.push([{ text: "Напомнить в 18:00", callback_data: `r18|${key}` }]);
-    buttons.push([{ text: "Позже", callback_data: `rl|${key}` }, { text: "Твои дела", url: `${appUrl}/?open=home` }]);
+    buttons.push([{ text: "Позже", callback_data: `rl|${key}` }, { text: "Мои долги", callback_data: "debts:0" }]);
   }
   return { caption, image: IMAGE[r.event] ?? "welcome", buttons };
 }
