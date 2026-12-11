@@ -45,4 +45,4 @@ c11d1dda47e62bed9ebe0992387f10be0f49fc8c от 11.12 19:17 Bangkok:
 - Scoped TypeScript для courseScheduleDate: PASS; esbuild syntax Page/pinnedStudents: PASS.
 - git diff --check: PASS.
 
-Полный tsc/build/remote CI, authenticated UI и физические ПК/iPhone/iPad/Android на этом патче ещё не выполнены. Внешний вид не менялся. Не запускается параллельная тяжёлая сборка с текущим единственным сборщиком S1.
+Полный `tsc --noEmit --incremental` на runtime SHA 877bee13bf4d04b5841f19371c077b2618a05f47 завершился PASS (NODE_OPTIONS max-old-space-size=2048, GOMAXPROCS=2, UV_THREADPOOL_SIZE=2, build info /tmp). `check:auth-refresh` также PASS: временные отказы сохраняют сессию, настоящий отказ refresh token не маскируется. Production build/remote CI, authenticated UI и физические ПК/iPhone/iPad/Android на этом патче ещё не выполнены. Внешний вид не менялся. Не запускается параллельная тяжёлая сборка с текущим единственным сборщиком S1.
