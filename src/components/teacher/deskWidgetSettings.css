@@ -1,24 +1,36 @@
-.desk-grid-widget .desk-widget-settings-trigger {
-  position: absolute;
-  z-index: 5;
-  top: -8px;
-  right: -6px;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--color-border-soft);
-  border-radius: 50%;
+.desk-widget-context-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 6px;
+  border: 1px solid var(--color-border-glass);
+  border-radius: 14px;
   background: var(--color-bg-2);
-  color: var(--color-text-2);
-  box-shadow: var(--shadow-2);
+  color: var(--color-text);
+  box-shadow: var(--shadow-dropdown);
+}
+.desk-widget-context-menu:popover-open { display: grid; gap: 2px; }
+.desk-widget-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) {
-  .desk-grid-widget:not(:hover):not(:focus-within) .desk-widget-settings-trigger { opacity: 0; pointer-events: none; }
-}
+.desk-widget-context-menu button svg { flex: none; }
+.desk-widget-context-menu button:hover { background: var(--color-bg-3); }
 @media (pointer: coarse) {
-  .desk-grid-widget .desk-widget-settings-trigger { width: 44px; height: 44px; }
+  .desk-widget-context-menu button { min-height: 44px; }
 }
 .desk-widget-settings {
   position: fixed;
@@ -40,7 +52,6 @@
 .desk-widget-settings header { justify-content: space-between; flex-wrap: nowrap; }
 .desk-widget-settings h2 { margin: 0; font-size: 17px; font-weight: 650; }
 .desk-widget-settings h2:focus { outline: none; }
-.desk-widget-settings p { margin: 0; color: var(--color-text-2); }
 .desk-widget-settings button {
   background: var(--color-bg-3);
   border: 0;
@@ -54,8 +65,6 @@
   min-height: 36px;
   padding: 5px 9px;
 }
-.desk-widget-settings .desk-widget-settings-action { justify-content: flex-start; padding-inline: 12px; }
-.desk-widget-settings .desk-widget-settings-action svg { flex: none; }
 .desk-widget-settings .desk-widget-settings-close { flex: none; width: 36px; }
 .desk-widget-settings button[aria-pressed="true"] { background: var(--color-purple-soft); color: var(--color-purple-text); }
 .desk-widget-settings-preview {

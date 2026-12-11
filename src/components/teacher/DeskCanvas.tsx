@@ -3,9 +3,9 @@ import { defaultDeskItems } from '../../lib/defaultDeskLayout'
 import { useScrollFades } from '../../lib/useScrollFades'
 import { useWidgetScrollFades } from '../../lib/useWidgetScrollFades'
 import { Suspense, useCallback, useMemo, useState, useRef, useEffect } from 'react'
-import { Settings, X } from '../icons/appIcons'
+import { X } from '../icons/appIcons'
 import { placeDeskPreparation, type PreparationSide } from '../../lib/deskPreparationPlacement'
-import DeskWidgetSettings, { type PreparationPlacement } from './DeskWidgetSettings'
+import DeskWidgetSettings, { DeskWidgetContextMenu, type PreparationPlacement } from './DeskWidgetSettings'
 import { type Desk, type LayoutItem } from '../../lib/useDeskLayouts'
 import { getWidgetDef } from './widgets/registry'
 import WidgetBoundary from './WidgetBoundary'
@@ -124,7 +124,7 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
   useScrollFades(scrollRef, true, ':scope')
   const [drag, setDrag] = useState<DragState | null>(null)
   const [resize, setResize] = useState<ResizeState | null>(null)
-  const [settings, setSettings] = useState<{ deskId: string; id: string; placement: boolean } | null>(null)
+  const [settings, setSettings] = useState<{ deskId: string; id: string; anchor?: { x: number; y: number } } | null>(null)
 
   // Measure actual container width after mount
   const [cw, setCw] = useState(() =>
@@ -368,13 +368,21 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
                 key={item.i}
                 className={`desk-grid-widget${editMode ? ' widget-edit-glow' : ''}`}
                 data-desk-item={item.i}
+                tabIndex={editMode ? undefined : 0}
+                role="group"
+                aria-label={t(definition?.label ?? item.type)}
+                aria-keyshortcuts={editMode ? undefined : 'Shift+F10'}
+                onKeyDown={editMode ? undefined : event => {
+                  if (event.defaultPrevented || event.target !== event.currentTarget || (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))) return
+                  event.preventDefault()
+                  const { left, top } = event.currentTarget.getBoundingClientRect()
+                  setSettings({ deskId: desk.id, id: item.i, anchor: { x: left + 12, y: top + 12 } })
+                }}
                 onContextMenu={editMode ? undefined : event => {
                   if (event.defaultPrevented || !(event.target instanceof Element)
                       || event.target.closest('a, input, textarea, [contenteditable="true"]')) return
                   event.preventDefault()
-                  const placement = canDetach && item.type === 'today-schedule'
-                    && Boolean(event.target.closest('[data-embedded-preparation]'))
-                  setSettings({ deskId: desk.id, id: item.i, placement })
+                  setSettings({ deskId: desk.id, id: item.i, anchor: { x: event.clientX, y: event.clientY } })
                 }}
                 onPointerDown={editMode ? e => onItemPointerDown(e, viewItems.find(v => v.i === item.i)!) : undefined}
                 style={{
@@ -399,13 +407,6 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
                 }}
               >
                 <WidgetShell item={item} editMode={editMode} separatePreparation={separatePreparation} onRemove={id => onUpdateItems([...viewItems.filter(item => item.i !== id), ...desk.items.filter(item => hiddenWidgets?.includes(item.type))])} />
-
-                {!editMode && <button type="button" className="desk-widget-settings-trigger"
-                  aria-label={`${t('Настроить виджет')} · ${t(definition?.label ?? item.type)}`}
-                  aria-haspopup="dialog" title={t('Настроить виджет')} data-hover="layer"
-                  onClick={() => setSettings({ deskId: desk.id, id: item.i, placement: false })}>
-                  <Settings size={15} aria-hidden />
-                </button>}
 
                 {editMode && (
                   <>
@@ -443,15 +444,20 @@ export default function DeskCanvas({ desk, onUpdateItems, onAddWidget, hiddenWid
         </div>
       )}
 
-      {activeSettings && settingsItem && <DeskWidgetSettings
-        key={settingsItem.i}
+      {activeSettings?.anchor && settingsItem && <DeskWidgetContextMenu
+        anchor={activeSettings.anchor}
         label={getWidgetDef(settingsItem.type)?.label ?? settingsItem.type}
+        onEdit={() => editWidget(settingsItem)}
+        onDetach={placements.length ? () => setSettings({ deskId: desk.id, id: settingsItem.i }) : undefined}
+        onClose={() => setSettings(current => current === activeSettings ? null : current)}
+      />}
+
+      {activeSettings && !activeSettings.anchor && settingsItem && placements.length > 0 && <DeskWidgetSettings
+        key={settingsItem.i}
         calendarId={settingsItem.i}
         columns={columns}
         placements={placements}
-        startWithPlacement={activeSettings.placement}
         onClose={() => setSettings(null)}
-        onEdit={() => editWidget(settingsItem)}
         onPlace={next => {
           const visibleIds = new Set(next.map(item => item.i))
           onUpdateItems([...next, ...desk.items.filter(item => !visibleIds.has(item.i))])
