@@ -1,3 +1,4 @@
+import {captureClassCompose} from './lib/tgClassComposeLink'
 import './lib/polyfills' // первым: заплатки API для старых iOS до Supabase и приложения
 import './lib/platform' // data-platform на <html>: iphone | ipad | android | pc
 import { initialRouteTarget } from './lib/initialRoute'
@@ -50,7 +51,7 @@ if (Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
 // того, как его кто-то прочтёт.
 // Мини-апп Telegram по ссылке группы: ?tgjoin + #tgWebAppData → #/tg-join (lib/tgJoin).
 {
-  const tgTarget = captureTgJoin(window.location)
+  const tgTarget = captureTgJoin(window.location) ?? captureClassCompose(window.location)
   if (tgTarget) window.history.replaceState(null, '', tgTarget)
 }
 {

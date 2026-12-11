@@ -1,0 +1,19 @@
+# Mini App: отправка из бота
+
+Карточка перед запуском QA. База da2e81883, отдельный worktree telegram-chat-miniapp-20261211. Риск: маршрут после входа, права другого пользователя и перепутанный получатель. Новых таблиц/SQL нет; подписанный Telegram initData не служит авторизацией преподавателя. Авторизация Искры и существующий tg-class-post проверяют права.
+
+Ожидания: private /post (/chat, «Отправить в чат», /start post) открывает Mini App. /start и /menu показывают вход с кнопкой. В группах/каналах/чужом callback отправки нет. Старые /debts и class dispatch сохраняются. После входа возвращается маршрут #/teacher/chat; явно выбранные другие маршруты/истёкший intent не перехватываются. Для ученика нет автоматического редирект-цикла. Свою группу выбирают в общей форме, текст не уходит до отдельного send после preview. Поздний A→B и неизвестный результат сохраняют обычные гарантии UUID.
+
+План: SQL не меняется, проверка реального webhook в VM + launch helper с заблокированным storage/TTL/OAuth-return; production page + composer в браузерном fixture: 4 платформы × 2 темы, разные группы, edit/preview/send, retry/empty/anonymous/role denial. Проверить начало/середину/конец прокрутки, неподвижный footer, закрытие MiniApp и browser fallback. Новый auth opt-out — регрессия реального TeacherRouteGate.
+
+Результаты локальной проверки: PASS. `checkTelegramWebhook` —18 базовых +7 debts +10 новых private-only entry/menu случаев. `checkTelegramComposeLink` —39 capture/return/storage/TTL/cleanup утверждений. `checkTeacherRouteGate` —12 auth-сценариев (реальный gate, login/native chrome замоканы), включая отдельный запрет student fallback в Mini App. `checkInitialRoute` — PASS через esbuild bundle (прямой node не разрешает старый extensionless import). Финальный `tsc --noEmit --incremental` — PASS; `npm run check:ui` — PASS; detector дизайна — [].
+
+Новая production-page + общий composer в fixture —10/10 сочетаний: ПК1440×900, iPhone320×680, iPad820×1180/1180×820, Android412×915, light/dark. Собственные неиндивидуальные группы, переключение A→B, отсутствие invoke до send, preview→edit→preview→unknown→retry с тем же UUID, закрытие через Telegram IPC, ошибка загрузки/повтор, пустой список проверены. Первый полный запуск остановился на таймауте ожидания retry в iPad landscape dark; изолированный повтор и полный повтор10/10 прошли. Причина единичного таймаута не доказана, диагностический catch сохранён.
+
+Снимки `/tmp/iskra-telegram-chat-miniapp`; визуально просмотрены ПК light draft, iPhone320 light draft, iPad landscape dark draft, Android dark receipt. Использован Chromium UA/viewport emulation и reduced motion. Общий composer/его фейды не менялись; прежняя матрица скролла относится к неизменённому компоненту. Нового full-auth/E2E/физического устройства эти fixture не доказывают.
+
+Авторизация через Telegram initData не добавляется: обычная сессия Искры + staff gate + RLS/endpoint. Вход ученика из явного teacher-route не запускает бесконечные редиректы; переход к ученическому входу отменяет отложенный teacher-intent. Явный teacher-compose закрывает устаревший контекст незавершённого student invite.
+
+Выпуск: новый сайт из свежего main + `tg-webhook` с `tgClassCompose.ts`, без SQL/прочих Edge. В боте `/start`, `/menu`, `/post`, `/chat`, `Отправить в чат`, `/start post`. URL действия `https://iskra-study.ru/?tgcompose=1`, маршрут `#/teacher/chat`, публикация через прежний `tg-class-post`. Для видимости в списке команд добавить `/post` с описанием «Отправить в чат группы», предварительно прочитав существующие команды и сохранив `/debts`, `/summary`, `/stop` и прочие. Не заменять меню неполным списком. Тестовый глубокий вход: `https://t.me/IskraPlatformBot?start=post`.
+
+ Физический Telegram, авторизация в живом продукте, production Edge, тестовая реальная отправка — у координатора выпуска; до этого локальные проверки не объявляют их пройденными.

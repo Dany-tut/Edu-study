@@ -1,3 +1,4 @@
+import {classComposeReturn,rememberClassCompose,clearClassCompose} from './lib/tgClassComposeLink'
 import JournalSkeleton from './components/teacher/JournalSkeleton'
 import ConstructorLoadingState from './components/teacher/ConstructorLoadingState'
 import { fetchScheduleDays } from './lib/db'
@@ -34,7 +35,8 @@ const TeacherLoginPage = lazy(() => retryImport(() => import('./pages/teacher/Te
 const TeacherRouteGate = lazy(() => retryImport(() => import('./components/teacher/TeacherRouteGate')))
 const JoinPage = lazy(() => retryImport(() => import('./pages/JoinPage')))
 const CatalogPage = lazy(() => retryImport(() => import('./pages/catalog/CatalogPage')))
-import { pendingTgJoin } from './lib/tgJoin'
+import { pendingTgJoin, clearTgJoin } from './lib/tgJoin'
+const TeacherChatMiniAppPage = lazy(() => retryImport(() => import('./pages/teacher/TeacherChatMiniAppPage')))
 const TelegramJoinPage = lazy(() => retryImport(() => import('./pages/TelegramJoinPage')))
 const CourseLinkJoinPage = lazy(() => retryImport(() => import('./pages/courseLink/CourseLinkJoinPage')))
 const JoinTeacherPage = lazy(() => retryImport(() => import('./pages/JoinTeacherPage')))
@@ -233,6 +235,15 @@ function AppRoutes() {
     document.addEventListener('visibilitychange', onFocus)
     return () => { subscription.unsubscribe(); document.removeEventListener('visibilitychange', onFocus) }
   }, [])
+
+  useEffect(() => {
+    if(hash==='#/teacher/chat')clearTgJoin() // An explicit teacher action replaces an unfinished student invite.
+    if(hash.startsWith('#/login')){clearClassCompose();return}
+    if(hash==='#/teacher/chat'&&(!session||session.user.is_anonymous)){rememberClassCompose();return}
+    if(IS_NATIVE||!session||session.user.is_anonymous)return
+    const target=classComposeReturn(hash)
+    if(target)window.location.replace(target)
+  },[hash,session])
 
   // Мини-апп Telegram: вход через Яндекс/VK уходит со страницы и возвращает на
   // кабинет — если подключение по ссылке группы ещё не закончено, ведём обратно.
@@ -447,6 +458,8 @@ function AppRoutes() {
   // Запись на курс по закрытой ссылке учителя — открыта гостю и вошедшему.
   const courseLinkToken = parseCourseLinkHash(hash)
   if (courseLinkToken) return <Chunk><CourseLinkJoinPage key={courseLinkToken} token={courseLinkToken} /></Chunk>
+  if (hash === '#/teacher/chat') return <Chunk><TeacherRouteGate session={session} allowStudentFallback={false}><TeacherChatMiniAppPage userId={session?.user.id??''}/></TeacherRouteGate></Chunk>
+
   // Мини-апп Telegram: подключение уведомлений по ссылке группы.
   if (hash.split('?')[0] === '#/tg-join') return <Chunk><TelegramJoinPage session={session} /></Chunk>
   if (hash.startsWith('#/join-teacher')) return <Chunk><JoinTeacherPage /></Chunk>

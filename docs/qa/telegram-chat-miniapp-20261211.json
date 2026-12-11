@@ -1,0 +1,132 @@
+{
+  "base": "da2e81883ecc489f74fa93e43883e796083467d8",
+  "sha256": {
+    "scripts/checkTeacherRouteGate.mjs": "e7f815b69dcf63053354c1a1138980a942448240f30b21463c70003659a4c080",
+    "scripts/checkTelegramWebhook.mjs": "820dd89bd6c9c2123d278add32a9e945a26f90056a589668496d020d79448677",
+    "scripts/serveTelegramConversationFixture.mjs": "d3f3eef8b7def9157a1cf7887885d7347f3150a662340b709b0c57fca5865310",
+    "src/App.tsx": "a1459d163fe1b5cdb0de0e3725fcaed01e700e477b01ce84ee570c3e69694b34",
+    "src/components/teacher/TeacherRouteGate.tsx": "fdc8dfff1249fe6be8868c5ba21d6e0c334f1009a929a6a65075089e5d741d5f",
+    "src/lib/i18nEn.ts": "65f641e2dd97e4570b04417827a00be35767b7a9831b0afa152cfcbae4e6b50e",
+    "src/main.tsx": "d20924726d24daf9dcb2d2918cc089d0f8b02e2f86f46d5807609ad3ca6362d4",
+    "supabase/functions/tg-webhook/index.ts": "7ded66f7c6aac2720f2921d8b55fa3e284645c4f9950ebb4432a946bfdaa5bf6",
+    "scripts/checkTelegramChatMiniApp.mjs": "5e7df5d0ee25f43a820fcedaba66c51f10b18f8276f0576736d10431cabb2cc1",
+    "scripts/checkTelegramComposeLink.mjs": "06c499d762362a8062a22b787d8e579af3879f8a8fee46e4623ab05f495f0c8e",
+    "src/lib/tgClassComposeLink.ts": "bfd33cec83150e5ec9b6c6d8c31d0ff4ddea5233fc21dc914ecd9c0feabbb347",
+    "src/pages/teacher/TeacherChatMiniAppPage.tsx": "07f5e0b7f27e797abb33f5f128f2122fdbd0cd8bf70c2426b76195164ed67c19",
+    "supabase/functions/_shared/tgClassCompose.ts": "bcbba64edf9beaa969d9917596f1bdef43995e1fd0e092160618975df26e7521"
+  },
+  "browser": [
+    {
+      "platform": "pc",
+      "theme": "light",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    },
+    {
+      "platform": "pc",
+      "theme": "dark",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    },
+    {
+      "platform": "iphone",
+      "theme": "light",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    },
+    {
+      "platform": "iphone",
+      "theme": "dark",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    },
+    {
+      "platform": "ipad",
+      "theme": "light",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    },
+    {
+      "platform": "ipad",
+      "theme": "dark",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    },
+    {
+      "platform": "ipad-wide",
+      "theme": "light",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    },
+    {
+      "platform": "ipad-wide",
+      "theme": "dark",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    },
+    {
+      "platform": "android",
+      "theme": "light",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    },
+    {
+      "platform": "android",
+      "theme": "dark",
+      "ownGroups": true,
+      "previewBeforeSend": true,
+      "receiptRetrySameId": true,
+      "closeIPC": true,
+      "loadRetry": true,
+      "emptyGroups": true
+    }
+  ],
+  "webhook": {
+    "baseline": 18,
+    "debts": 7,
+    "miniapp": 10
+  },
+  "link_assertions": 39,
+  "auth_scenarios": 12,
+  "tsc": "PASS",
+  "check_ui": "PASS",
+  "design_detector": [],
+  "scope": "Synthetic transport and UA/viewport Chromium; real Telegram and release checks delegated to release coordinator",
+  "initial_timeout": "ipad-wide-dark retry wait; isolated and full rerun passed"
+}

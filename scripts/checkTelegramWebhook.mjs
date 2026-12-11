@@ -9,15 +9,16 @@ const classModule={exports:{}};
 const classBundle=await build({entryPoints:['supabase/functions/_shared/tgClassConversation.ts'],bundle:true,write:false,platform:'node',format:'cjs'});
 vm.runInNewContext(classBundle.outputFiles[0].text,{module:classModule,exports:classModule.exports,Number,URL});
 const {handleClassCallback,handleClassReply}=classModule.exports;
+const composeModule={exports:{}};const composeBundle=await build({entryPoints:['supabase/functions/_shared/tgClassCompose.ts'],bundle:true,write:false,platform:'node',format:'cjs'});vm.runInNewContext(composeBundle.outputFiles[0].text,{module:composeModule,exports:composeModule.exports,URL});const{handleClassComposeCommand}=composeModule.exports;
 async function invoke(secret,header,body,claim='Анна',parent=false,stops={}){
  let handler,writes=0;const debtCalls=[]
- const rpcs=[],replies=[],logged=[]
+ const rpcs=[],replies=[],logged=[],telegram=[]
  const db={from(table){return {upsert(row){writes++;logged.push(row.last_message_text);return {select(){return {single:async()=>({data:{id:'fixture-thread'},error:null})}}}},async insert(row){writes++;logged.push(row.text);return {error:null}}}},
   async rpc(name,args){rpcs.push([name,args]);return {data:name==='tg_link_claim'?claim:(name in stops?stops[name]:name==='teacher_lesson_telegram_stop'?false:1),error:null}}}
- const fetch=async(url,init)=>{const payload=JSON.parse(init.body);replies.push(payload.text??payload.caption);return Response.json({ok:true})}
- vm.runInNewContext(source,{Request,Response,Date,JSON,fetch,handleClassCallback,handleClassReply,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:'fixture'},serve:fn=>handler=fn},createClient:()=>db,tgImage:(base,name)=>base+'/telegram/cards/'+name+'.jpg?v=20261211-readable',showDebts:async(...args)=>{debtCalls.push(args.slice(2));return true},handleParentCommand:async()=>parent})
+ const fetch=async(url,init)=>{const payload=JSON.parse(init.body);replies.push(payload.text??payload.caption);telegram.push(payload);return Response.json({ok:true})}
+ vm.runInNewContext(source,{Request,Response,Date,JSON,URL,fetch,handleClassComposeCommand,handleClassCallback,handleClassReply,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:n==='TG_LINK_BASE'?'https://iskra.example':'fixture'},serve:fn=>handler=fn},createClient:()=>db,tgImage:(base,name)=>base+'/telegram/cards/'+name+'.jpg?v=20261211-readable',showDebts:async(...args)=>{debtCalls.push(args.slice(2));return true},handleParentCommand:async()=>parent})
  const response=await handler(new Request('https://fixture.invalid',{method:'POST',headers:{'content-type':'application/json',...(header?{'x-telegram-bot-api-secret-token':header}:{})},body:JSON.stringify(body)}))
- return {status:response.status,writes,rpcs,replies,logged,debtCalls}
+ return {status:response.status,writes,rpcs,replies,logged,debtCalls,telegram}
 }
 const pick=({status,writes})=>({status,writes})
 const msg={message:{message_id:1,text:'Synthetic fixture',chat:{id:1,first_name:'Fixture',type:'private'}}}
@@ -79,3 +80,16 @@ for(const update of [
 const pagination=await invoke('configured','configured',{callback_query:{id:'cb',data:'debts:99999',from:{id:1},message:msg.message}});
 assert.deepEqual(JSON.parse(JSON.stringify(pagination.debtCalls)),[[1,99999,1]]);assert.equal(pagination.writes,0);
 console.log('Telegram debts authorization: 7 private/foreign/group/edited/pagination cases passed');
+
+for(const text of ['/post','/chat@IskraPlatformBot','Отправить в чат','/start post','/start','/menu']){
+ const result=await invoke('configured','configured',{message:{...msg.message,from:{id:1},text}})
+ assert.equal(result.writes,0);assert.equal(result.rpcs.length,0)
+ const button=result.telegram[0].reply_markup.inline_keyboard.flat().find(b=>b.text==='Отправить в чат')
+ assert.equal(button.web_app.url,'https://iskra.example/?tgcompose=1')
+ assert.equal(result.telegram[0].chat_id,1)
+}
+for(const chat of [{id:-10,type:'group'},{id:-11,type:'supergroup'},{id:-12,type:'channel'},{id:1,type:'private'}]){
+ const r=await invoke('configured','configured',{message:{...msg.message,from:{id:999},chat,text:'/post'}})
+ assert.equal(r.writes,0);assert.equal(r.telegram.length,0)
+}
+console.log('Telegram Mini App entry: 10 private-only command/menu guards passed; no group publication or database write')

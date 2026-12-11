@@ -1,3 +1,4 @@
+import { handleClassComposeCommand } from '../_shared/tgClassCompose.ts';
 import { showDebts } from '../_shared/tgDebts.ts';
 import { handleClassCallback, handleClassReply } from '../_shared/tgClassConversation.ts';
 import { tgImage } from '../_shared/tgImages.ts';
@@ -80,6 +81,7 @@ Deno.serve(async (req: Request) => {
   const msg = update.message ?? update.edited_message; const chat = msg?.chat;
   if (!msg || !chat) return new Response("ok");
   let text: string = (msg.text ?? msg.caption ?? "[вложение]").toString().slice(0, 4000);
+  if (await handleClassComposeCommand(update,tg,Deno.env.get('TG_LINK_BASE')??'https://iskra-study.ru')) return new Response('ok');
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   if (update.message && (/^\/(debts|summary)(?:@\w+)?\s*$/i.test(text.trim()) || text.trim() === 'Мои долги')) {
     if (chat.type === 'private' && chat.id > 0 && msg.from?.id === chat.id) await showDebts(sb,tg,chat.id);

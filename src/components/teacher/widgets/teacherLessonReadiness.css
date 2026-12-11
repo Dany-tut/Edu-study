@@ -9,12 +9,12 @@
   min-width: 0;
   padding: 10px 12px;
 }
-.teacher-preparation-header, .teacher-preparation-toolbar, .teacher-preparation-telegram {
+.teacher-preparation-header, .teacher-preparation-toolbar {
   align-items: center;
   display: flex;
   gap: 6px;
 }
-.teacher-preparation-toolbar, .teacher-preparation-telegram, .teacher-preparation-actions { flex-wrap: wrap; }
+.teacher-preparation-toolbar, .teacher-preparation-actions { flex-wrap: wrap; }
 .teacher-preparation-toolbar { justify-content: space-between; }
 .teacher-preparation-count { align-items: center; color: var(--color-text-2); display: flex; flex-wrap: wrap; font-size: 11px; gap: 5px; }
 .teacher-preparation .teacher-preparation-more { flex: none; align-self: flex-start; }
@@ -44,8 +44,6 @@
 }
 .teacher-preparation button[aria-pressed="true"] { background: var(--color-bg-2); color: var(--color-text); }
 .teacher-preparation button:disabled { opacity: .6; cursor: wait; }
-.teacher-preparation .teacher-preparation-telegram-toggle { background: var(--color-bg-3); display: grid; place-items: center; min-width: 32px; }
-.teacher-preparation .teacher-preparation-telegram { color: var(--color-text-2); padding: 2px 4px; }
 .teacher-preparation-feed ul { list-style: none; margin: 0; padding: 0; }
 .teacher-preparation-feed > ul > li { border-top: 1px solid var(--color-border-soft); }
 .teacher-preparation .teacher-preparation-lesson {
@@ -105,5 +103,121 @@
 }
 @media (pointer: coarse) {
   .teacher-preparation button, .teacher-preparation a { min-height: 44px; align-content: center; }
-  .teacher-preparation .teacher-preparation-telegram-toggle { min-width: 44px; }
 }
+
+.teacher-preparation .teacher-preparation-telegram-toggle,
+.teacher-preparation-telegram-dock .teacher-preparation-telegram-toggle {
+  align-items: center;
+  background: var(--color-purple-soft);
+  border: 0;
+  border-radius: 10px;
+  color: var(--color-purple-text);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 6px;
+  justify-content: center;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+}
+.teacher-preparation-telegram-dock:empty { display: none; }
+.teacher-preparation-telegram-dock .teacher-preparation-telegram-toggle {
+  border-radius: 999px;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 10px;
+}
+.teacher-preparation-telegram-dot {
+  background: var(--color-green-text);
+  border-radius: 50%;
+  flex: none;
+  height: 6px;
+  width: 6px;
+}
+@container (max-width: 345px) {
+  .teacher-preparation-telegram-toggle .teacher-preparation-telegram-label { display: none; }
+}
+@media (pointer: coarse) {
+  .teacher-preparation .teacher-preparation-telegram-toggle { min-height: 44px; min-width: 44px; }
+}
+.teacher-preparation-telegram-popover {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 8px auto auto 8px;
+  margin: 0;
+  padding: 0;
+  width: min(326px, calc(100vw - 16px));
+  max-height: var(--telegram-panel-height, calc(100dvh - 16px));
+  border: 1px solid var(--color-border-soft);
+  border-radius: 18px;
+  background: var(--color-bg-card);
+  color: var(--color-text);
+  box-shadow: var(--shadow-4);
+  overflow: hidden;
+}
+.teacher-preparation-telegram-popover:popover-open { display: flex; flex-direction: column; }
+.teacher-preparation-telegram-popover:not([data-positioned]) { visibility: hidden; }
+.teacher-preparation-telegram-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 12px 12px 0;
+}
+.teacher-preparation-telegram-head strong { flex: 1; min-width: 0; font-size: 14px; }
+.teacher-preparation-telegram-icon,
+.teacher-preparation .teacher-preparation-telegram-head button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  padding: 0;
+  color: var(--color-text-2);
+  background: var(--color-bg-3);
+}
+.teacher-preparation-telegram-icon {
+  background: var(--color-purple-soft);
+  color: var(--color-purple-text);
+}
+.teacher-preparation-telegram-scroll { min-height: 0; overflow: hidden auto; overscroll-behavior-y: contain; }
+.teacher-preparation-telegram-popover .teacher-preparation-telegram-body { padding: 12px; }
+.teacher-preparation-telegram-body { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+.teacher-preparation-telegram-state {
+  border-radius: 999px;
+  background: var(--color-bg-3);
+  color: var(--color-text-2);
+  font-size: 12px;
+  font-weight: 650;
+  padding: 3px 8px;
+}
+.teacher-preparation-telegram-state[data-connected] { background: var(--color-green-soft); color: var(--color-green-text); }
+.teacher-preparation-telegram-body p { margin: 0; color: var(--color-text-2); font-size: 13px; overflow-wrap: anywhere; }
+.teacher-preparation-telegram-body .teacher-preparation-telegram-error { color: var(--color-red-text); }
+.teacher-preparation-telegram-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.teacher-preparation-telegram-actions :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  border: 0;
+  border-radius: 10px;
+  padding: 6px 11px;
+  color: var(--color-text);
+  background: var(--color-bg-3);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.teacher-preparation-telegram-actions [data-tone="primary"] { color: var(--color-purple-text); background: var(--color-purple-soft); }
+.teacher-preparation-telegram-actions [data-tone="danger"] { color: var(--color-red-text); }
+.teacher-preparation-telegram-actions :disabled { opacity: .6; cursor: wait; }
+.teacher-preparation-telegram-actions :is(button, a):enabled:hover { background: var(--color-bg-4); }
+[data-platform="iphone"] .teacher-preparation-telegram-actions :is(button, a),
+[data-platform="ipad"] .teacher-preparation-telegram-actions :is(button, a) { min-height: 44px; }
+[data-platform="android"] .teacher-preparation-telegram-actions :is(button, a) { min-height: 48px; }

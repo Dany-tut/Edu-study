@@ -336,6 +336,7 @@ export default function MobileTeacherHome({ onNavigate }: { onNavigate: (tab: MT
   const journalPending = useJournalPending(null)
 
   const [linksOpen, setLinksOpen] = useState(false)
+  const [telegramDock, setTelegramDock] = useState<HTMLDivElement | null>(null)
   // Tapping an "требуют внимания" row opens that student's card in place — not
   // the whole Ученики tab. Keep the last selection mounted so the sheet can play
   // its close animation after `open` flips to false.
@@ -414,7 +415,8 @@ export default function MobileTeacherHome({ onNavigate }: { onNavigate: (tab: MT
   )
 
   return (
-    <MobileScreen topZone={topZone} glassHeader={{ leading: model.name ? `${t('Привет')}, ${tn(model.name)}` : t('Кабинет учителя'), trailingText: String(model.studentTotal), trailingSymbol: 'person.2' }} topPad={72} scrollKey="t-home" bottomDockRaise={80} bottomDock={!linksOpen ? (model.totalReview > 0 ? <button data-hover="layer"
+    <MobileScreen topZone={topZone} glassHeader={{ leading: model.name ? `${t('Привет')}, ${tn(model.name)}` : t('Кабинет учителя'), trailingText: String(model.studentTotal), trailingSymbol: 'person.2' }} topPad={72} scrollKey="t-home" bottomDockRaise={80} bottomDock={!linksOpen ? <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      {model.totalReview > 0 ? <button data-hover="layer"
         onClick={() => { tactile(); onNavigate('review') }}
         style={{ width: '100%', minHeight: 48, borderRadius: 14, border: 'none', background: 'var(--grad-purple)', color: '#fff', fontSize: 15, fontWeight: 700 }}
       ><OpticalText as="iskra-button-label">{t('Проверить сейчас')}</OpticalText></button> : <button data-hover="layer"
@@ -428,7 +430,9 @@ export default function MobileTeacherHome({ onNavigate }: { onNavigate: (tab: MT
             <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: PAIR.success.text, opacity: 0.82, marginTop: 2 }}>{t('скопировать ученикам — диагностики и назначения')}</span>
           </span>
           <ChevronRight size={18} style={{ color: PAIR.success.text, opacity: 0.7, flexShrink: 0 }} />
-        </button>) : undefined}>
+        </button>}
+      {!useDemo && <div ref={setTelegramDock} className="teacher-preparation-telegram-dock" />}
+    </div> : undefined}>
       <style>{`@keyframes mth-confetti-fall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(240px) rotate(560deg);opacity:0}}`}</style>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
@@ -455,7 +459,7 @@ export default function MobileTeacherHome({ onNavigate }: { onNavigate: (tab: MT
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <SectionLabel>{t('Расписание')}</SectionLabel>
           <TeacherSchedule mobile onAttendance={() => onNavigate('gradebook')} />
-          {!useDemo && <TeacherLessonReadiness />}
+          {!useDemo && <TeacherLessonReadiness telegramDock={telegramDock} />}
         </div>
 
         {/* журнал не заполнен */}

@@ -7,8 +7,9 @@ const { chromium } = await import(
 )
 const out = process.env.ISKRA_QA_OUTPUT || '/tmp/iskra-teacher-gate-qa'
 mkdirSync(out, { recursive: true })
-const entry = `import React,{useState,useEffect}from'react';import{createRoot}from'react-dom/client';import{createPortal}from'react-dom';import Gate from'./src/components/teacher/TeacherRouteGate';function Editor(){const[v,set]=useState('');useEffect(()=>{window.__mounts++;return()=>window.__unmounts++},[]);return <div data-testid="editor"><input aria-label="Draft" value={v} onChange={e=>set(e.target.value)}/><button>Save</button>{createPortal(<button data-testid="portal">Portal save</button>,document.body)}</div>}const root=createRoot(document.getElementById('root'));window.__render=session=>root.render(<Gate session={session}><Editor/></Gate>);window.__student=()=>root.render(<p>Student lesson</p>);window.__render(null);`
+const entry = `import React,{useState,useEffect}from'react';import{createRoot}from'react-dom/client';import{createPortal}from'react-dom';import Gate from'./src/components/teacher/TeacherRouteGate';function Editor(){const[v,set]=useState('');useEffect(()=>{window.__mounts++;return()=>window.__unmounts++},[]);return <div data-testid="editor"><input aria-label="Draft" value={v} onChange={e=>set(e.target.value)}/><button>Save</button>{createPortal(<button data-testid="portal">Portal save</button>,document.body)}</div>}const root=createRoot(document.getElementById('root'));window.__render=(session,options={})=>root.render(<Gate session={session} {...options}><Editor/></Gate>);window.__student=()=>root.render(<p>Student lesson</p>);window.__render(null);`
 const mocks = {
+  fallback: `export const linkedStudentProfile=async()=>{window.__fallbackCalls=(window.__fallbackCalls||0)+1;return window.__linkedStudent||null}`,
   auth: `export const supabase={rpc:(name)=>{window.__names.push(name);let resolve,reject;const p=new Promise((yes,no)=>{resolve=yes;reject=no});window.__requests.push({resolve,reject});p.abortSignal=()=>p;return p}}`,
   i18n: `export const useT=()=>x=>x`,
   native: `export const useNativeOverlay=()=>{}`,
@@ -28,10 +29,10 @@ const bundle = await build({
         b.onResolve(
           {
             filter:
-              /lib\/(supabase|i18n|nativeGlass)$|pages\/teacher\/TeacherLoginPage$/,
+              /lib\/(supabase|i18n|nativeGlass|authActions)$|pages\/teacher\/TeacherLoginPage$/,
           },
           (a) => ({
-            path: /supabase$/.test(a.path)
+            path: /authActions$/.test(a.path)?'fallback':/supabase$/.test(a.path)
               ? 'auth'
               : /i18n$/.test(a.path)
                 ? 'i18n'
@@ -279,11 +280,18 @@ try {
     start > 0 &&
       app.indexOf('<TeacherRouteGate session={session}', start) > start,
   )
-  assert.equal((app.match(/<TeacherRouteGate session=/g) || []).length, 1)
+  assert.equal((app.match(/<TeacherRouteGate session=/g) || []).length, 2)
+  assert.ok(app.includes('allowStudentFallback={false}'))
   assert.ok(app.includes('import.meta.env.DEV && session === null'))
   results.push(
     'student branch has no mounted gate/RPC; App mounts gate only for teacher and dev demo only after confirmed null',
   )
+  const miniIndex=await p.evaluate(()=>window.__requests.length)
+  await p.evaluate(s=>{window.__linkedStudent={id:'student-linked',name:'Student'};window.__fallbackBefore=window.__fallbackCalls||0;window.__render(s,{allowStudentFallback:false})},session('mini-student','mini-session',1))
+  await calls(miniIndex+1);await resolve(miniIndex,false);await p.getByTestId('login').waitFor()
+  assert.equal(await p.evaluate(()=>window.__fallbackCalls||0),await p.evaluate(()=>window.__fallbackBefore))
+  assert.equal(await p.getByTestId('editor').count(),0)
+  results.push('explicit teacher Mini App denies student without invoking linked-student navigation; no redirect loop')
   await p.screenshot({ path: out + '/final.png' })
   writeFileSync(
     out + '/result.json',

@@ -36,7 +36,7 @@ function accessScope(session: Session | null | undefined) {
   return JSON.stringify([session.user.id, typeof sessionId === 'string' && sessionId ? sessionId : session.access_token, session.user.app_metadata?.role ?? null])
 }
 
-export default function TeacherRouteGate({ session, children }: { session: Session | null | undefined; children: ReactNode }) {
+export default function TeacherRouteGate({ session, children, allowStudentFallback = true }: { session: Session | null | undefined; children: ReactNode; allowStudentFallback?: boolean }) {
   const t = useT()
   const scope = accessScope(session)
   const token = session?.access_token ?? ''
@@ -61,7 +61,7 @@ export default function TeacherRouteGate({ session, children }: { session: Sessi
     setResult({ scope, token, status: 'loading' })
     void run(async signal => {
       const staff = await checkStaffAccess(supabase, signal)
-      if (!staff && await studentFallback(signal, user)) return null
+      if (!staff && allowStudentFallback && await studentFallback(signal, user)) return null
       return staff
     }, staff => {
       if (staff === null) return
@@ -71,7 +71,7 @@ export default function TeacherRouteGate({ session, children }: { session: Sessi
       setResult({ scope, token, status: staff ? 'allowed' : 'denied' })
     }, () => { setSuspended(scope); setResult({ scope, token, status: 'error' }) })
     return cancel
-  }, [scope, token, user, retry, run, cancel])
+  }, [scope, token, user, retry, run, cancel, allowStudentFallback])
 
   // Portalled dialogs are outside the hidden workspace DOM. Block those roots
   // too while keeping their React state, then restore their original inertness.
