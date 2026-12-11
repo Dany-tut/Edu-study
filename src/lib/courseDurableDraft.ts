@@ -4,6 +4,13 @@
 // only a fallback: the session draft wins, and the restored copy goes through
 // the normal recovery path, which checks it against the server version.
 
+import { stampKey } from './courseConfirmedBaseline'
+
+type VersionedDraft = { serverStamp?: string; editorRecovery?: { editedAt?: number } }
+type StoredDraft<T> = { savedAt: number; draft: T }
+
+const snapshotsSeen = new Map<string, string>()
+
 const PREFIX = 'iskra:course-draft:'
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000
 
@@ -49,7 +56,26 @@ export function writeDurableCourseDraft(courseKey: string, draft: unknown) {
   const owner = signedInUserId()
   if (!owner) return
   if (discardedAt(owner, courseKey) >= TAB_OPENED_AT) return
-  try { localStorage.setItem(keyFor(owner, courseKey), JSON.stringify({ savedAt: Date.now(), draft })) } catch { /* quota */ }
+  try {
+    const key = keyFor(owner, courseKey)
+    const current = localStorage.getItem(key)
+    if (current && current !== snapshotsSeen.get(key)) {
+      let previous: StoredDraft<VersionedDraft> | null = null
+      try { previous = JSON.parse(current) } catch { /* A malformed snapshot has no recovery value. */ }
+      if (previous?.draft && Date.now() - previous.savedAt <= MAX_AGE_MS) {
+        const incoming = draft as VersionedDraft
+        const oldStamp = stampKey(previous.draft.serverStamp)
+        const newStamp = stampKey(incoming.serverStamp)
+        if (oldStamp && (!newStamp || newStamp < oldStamp)) return
+        const oldEdit = previous.draft.editorRecovery?.editedAt ?? previous.savedAt
+        const newEdit = incoming.editorRecovery?.editedAt
+        if (newEdit == null || newEdit <= oldEdit) return
+      }
+    }
+    const next = JSON.stringify({ savedAt: Date.now(), draft })
+    localStorage.setItem(key, next)
+    snapshotsSeen.set(key, next)
+  } catch { /* quota */ }
 }
 
 export function readDurableCourseDraft<T>(courseKey: string): T | null {
@@ -64,6 +90,7 @@ export function readDurableCourseDraft<T>(courseKey: string): T | null {
       localStorage.removeItem(keyFor(owner, courseKey))
       return null
     }
+    snapshotsSeen.set(keyFor(owner, courseKey), raw)
     return saved.draft
   } catch { return null }
 }
@@ -71,5 +98,11 @@ export function readDurableCourseDraft<T>(courseKey: string): T | null {
 export function clearDurableCourseDraft(courseKey: string) {
   const owner = signedInUserId()
   if (!owner) return
-  try { localStorage.removeItem(keyFor(owner, courseKey)) } catch { /* blocked storage */ }
+  const key = keyFor(owner, courseKey)
+  try {
+    // A late acknowledgement belongs to the snapshot this editor used. A
+    // different tab may already have put newer unsaved work in the shared slot.
+    if (localStorage.getItem(key) === snapshotsSeen.get(key)) localStorage.removeItem(key)
+    snapshotsSeen.delete(key)
+  } catch { /* blocked storage */ }
 }

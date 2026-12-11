@@ -8,7 +8,7 @@ type Change = { set: true } | { fields: Record<string, Change> } | {
   items: Record<string, Change>; removed: string[]; order?: string[]
 }
 type Intent = { [key: string]: Change }
-export type CourseDraft = CourseEdData & { editorRecovery?: { revision: number; intent?: Intent } }
+export type CourseDraft = CourseEdData & { editorRecovery?: { revision: number; editedAt?: number; intent?: Intent } }
 
 const courseFields = ['title', 'subject', 'level', 'status', 'description', 'color', 'bg', 'seedStamp',
   'numberStart', 'groupIds', 'studentIds', 'accessChanges', 'lessons', 'modules'] as const
@@ -98,15 +98,41 @@ export function applyCourseDraftIntent(fresh: CourseEdData, local: CourseEdData,
   } catch { return null }
 }
 
+/** Rebase a disjoint edit when the only server change is a video URL.
+ * The caller verifies the fresh read and owns the new CAS version. */
+export function rebaseCourseAfterVideoUpdate(source: CourseEdData, local: CourseEdData, fresh: CourseEdData) {
+  const remote = courseDraftIntent(source, fresh)
+  if (Object.keys(remote).length !== 1) return null
+  const videoEdits = remote.lessons
+  if (!videoEdits || !('items' in videoEdits) || videoEdits.order || videoEdits.removed.length) return null
+  const changes = courseDraftIntent(source, local)
+  const localLessons = changes.lessons
+  if (changes.modules || (localLessons && (!('items' in localLessons) || localLessons.order || localLessons.removed.length))) return null
+  for (const [id, change] of Object.entries(videoEdits.items)) {
+    if (!('fields' in change) || Object.keys(change.fields).length !== 1 || !change.fields.videoUrl) return null
+    const edit = localLessons && 'items' in localLessons ? localLessons.items[id] : undefined
+    if (edit && (!('fields' in edit) || edit.fields.videoUrl || edit.fields.edit || edit.fields.transcript || edit.fields.timecodes || edit.fields.chapterVariants)) return null
+  }
+  return applyCourseDraftIntent(fresh, local, changes)
+}
+
 export function openCourseRecovery(base: CourseDraft, stored: CourseDraft | null) {
-  const draft = base.editorRecovery && (!stored?.editorRecovery || base.editorRecovery.revision >= stored.editorRecovery.revision)
-    ? base : stored
+  const baseRecovery = base.editorRecovery
+  const storedRecovery = stored?.editorRecovery
+  // Revisions are local to one editor mount. Edited timestamps compare two
+  // snapshots even after the earlier tab has reopened with a new counter.
+  const baseIsNewer = baseRecovery?.editedAt != null && storedRecovery?.editedAt != null
+    ? baseRecovery.editedAt > storedRecovery.editedAt
+      || (baseRecovery.editedAt === storedRecovery.editedAt && baseRecovery.revision >= storedRecovery.revision)
+    : !!baseRecovery && (!storedRecovery || baseRecovery.revision >= storedRecovery.revision)
+  const draft = baseIsNewer ? base : stored
   const selected = draft ?? base
   const { editorRecovery, ...course } = selected
   return {
     course: course.dbCourseId ? { ...course, metadataPending: true, heavyPending: true } : course,
     recoveredDraft: !!draft, editRevision: draft ? Math.max(1, editorRecovery?.revision ?? 1) : 0,
     recoveryIntent: draft ? editorRecovery?.intent : undefined, needsHeavyFill: !!selected.heavyPending,
+    editedAt: draft ? editorRecovery?.editedAt : undefined, fromMirror: draft === base,
   }
 }
 

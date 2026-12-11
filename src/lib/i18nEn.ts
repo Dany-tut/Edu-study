@@ -1386,6 +1386,8 @@ export const EN: Record<string, string> = {
   "Уроки ещё догружаются — секунду, и можно сохранять.": "Lessons are still loading — one moment, then you can save.",
   "Не удалось догрузить уроки — перезагрузите страницу": "Could not load the lessons — reload the page",
   "Сохранено": "Saved",
+  "У этих уроков есть занятия в календаре. Чтобы сохранить историю, их можно скрыть кнопкой с глазом.": "These lessons have calendar entries. Use the eye button to hide them and keep their history.",
+  "Не удалось проверить расписание. Уроки остались в курсе.": "Could not check the schedule. The lessons are still in the course.",
   "Сохранить правки и оставить уроки": "Save changes and keep the lessons",
   "При сохранении вернутся уроки из базы": "Saving will restore these lessons",
   "Сохранить": "Save",

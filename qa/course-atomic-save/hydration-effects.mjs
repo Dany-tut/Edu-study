@@ -8,7 +8,7 @@ const repo=process.cwd(),require=createRequire(resolve(repo,'package.json'))
 const {build}=require('esbuild'),{chromium}=require('playwright')
 const source=readFileSync(resolve(repo,'src/pages/teacher/TeacherCourseEditorPage.tsx'),'utf8')
 const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);assert.ok(i>=0&&j>i,a);return source.slice(i,j)}
-const init=part('  const [{ course, editRevision, recoveredDraft','  const metadataRead =')
+const init=part('  const [{ course, editRevision,','  const metadataRead =')
 const hydration=part('  const metadataRead =','  // Complete an unsaved template locally.')
 const fileSource=readFileSync(resolve(repo,'src/lib/lessonFiles.ts'),'utf8')
 const fileParser=fileSource.slice(fileSource.indexOf('export function parseLessonFiles'),fileSource.indexOf('export function makeLinkFile')).replace('export function','function')
@@ -26,20 +26,23 @@ import{captureConfirmedBaseline,baselineCanDriveDelta,stampKey}from'./src/lib/co
 import{courseContentSnapshot,courseDeltaProbeEnabled}from'./src/lib/courseContentDelta';
 import{createAuthDataChangeGuard}from'./src/lib/authDataChange';
 import{openCourseRecovery,courseDraftIntent,applyCourseDraftIntent,isAmbiguousLegacyRecovery,normalizeLegacyDraftFiles}from'./src/lib/courseDraftRecovery';
+import {readDurableCourseDraft,writeDurableCourseDraft} from './src/lib/courseDurableDraft';
 import{ordinaryContentPlan}from'./src/lib/courseOrdinaryDelta';
 let metadataResolve,heavyResolve,metadataCalls=0,heavyCalls=0,authHandler,calls=[];
 const getOwnerId=async()=>window.__fixture.owner;
 const getSessionUser=async()=>({id:window.__fixture.owner});
-const supabase={auth:{onAuthStateChange(cb){authHandler=cb;queueMicrotask(()=>cb('INITIAL_SESSION',{user:{id:window.__fixture.owner,role:'authenticated',app_metadata:{}}}));return{data:{subscription:{unsubscribe(){}}}}}},from(){return{select(){return this},eq(){return this},single(){heavyCalls++;return new Promise(r=>heavyResolve=r)}}}};
+const supabase={auth:{onAuthStateChange(cb){authHandler=cb;queueMicrotask(()=>cb('INITIAL_SESSION',{user:{id:window.__fixture.owner,role:'authenticated',app_metadata:{}}}));return{data:{subscription:{unsubscribe(){}}}}}},from(){return{select(){return this},eq(){return this},abortSignal(){return this},single(){heavyCalls++;return new Promise(r=>heavyResolve=r)}}}};
 const loadCourseEditorMetadata=()=>{metadataCalls++;return new Promise(r=>metadataResolve=r)};
 const readDraft=()=>window.__fixture.draft,uid=()=>'',t=x=>x;
 const paragraphsToTheory=()=>({theory:'',images:[]}),authoredLesson=()=>null,readTranscript=x=>x;
+import{readEdit}from"./src/lib/lessonEdit";
 ${fileParser}
 ${heavy}
 function App(){const editingCourseJson=JSON.stringify(window.__fixture.base);
 ${init}
 ${hydration}
 const publicationPending=false,unsaved=useRef(false),setCourseEdited=()=>{};
+const pendingAutosave=useRef(null),latestDraftKey=useRef("fixture"),latestSnapshot=useRef(c=>c),latestCourse=useRef(course);latestCourse.current=course;
 function runAutosave(c){calls.push(structuredClone(c));return Promise.resolve(true)}
 ${autosave}
 window.api={get(){return{course,editRevision,baseline:confirmedContent.current,scope:readScope.current,calls,metadataCalls,heavyCalls}},edit(title){setCourse(c=>({...c,title}))},
@@ -50,7 +53,7 @@ const out=await build({stdin:{contents:code,resolveDir:repo,loader:'tsx'},bundle
 const browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'})
 const errors=[]
 const server=createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end('<div id="root"></div>')});await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/?qa_course_save=20261122&qa_course_delta=20261122`
-async function fixture(options={}){const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await page.evaluate(f=>{window.__fixture=f},{owner,base,rows,witness,draft:null,...options,envelope:{metadata,witness,numberStart:{included:true,readCourseUpdatedAt:stamp},rawCourse:{...metadata},rawLessons:rows}});await page.addScriptTag({content:out.outputFiles[0].text});await page.waitForFunction(()=>!!window.api);return page}
+async function fixture(options={}){const page=await browser.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error('fixture pageerror',e.message)});await page.goto(url);await page.evaluate(f=>{window.__fixture=f},{owner,base,rows,witness,draft:null,...options,envelope:{metadata,witness,numberStart:{included:true,readCourseUpdatedAt:stamp},rawCourse:{...metadata},rawLessons:rows}});await page.addScriptTag({content:out.outputFiles[0].text});await page.waitForFunction(()=>!!window.api);return page}
 const get=p=>p.evaluate(()=>window.api.get())
 async function finishHydration(page){
  await page.waitForFunction(()=>window.api.get().metadataCalls===1,null,{timeout:5000});

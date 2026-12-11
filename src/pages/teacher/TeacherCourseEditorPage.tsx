@@ -56,8 +56,9 @@ import { createAuthDataChangeGuard } from '../../lib/authDataChange'
 import { captureConfirmedBaseline, baselineCanDriveDelta, stampKey, type ConfirmedBaseline, type MetadataRead, type ReadToken, type Scope, type Witness } from '../../lib/courseConfirmedBaseline'
 import { prepareConfirmedSnapshot, advanceConfirmedContent } from '../../lib/courseContentAcknowledgement'
 import { createWideContentDelta, prepareWideConfirmedSnapshot, createWideContentAcknowledgement, WideContentPreservationError, type WideContentDelta } from '../../lib/courseWideDelta'
+import { checkCourseLessonRemoval } from '../../lib/courseLessonRemoval'
 import { isScheduledDeletionBlocked, keepOmittedCourseLessons } from '../../lib/courseScheduledSaveRecovery'
-import { applyCourseDraftIntent, courseDraftIntent, isAmbiguousLegacyRecovery, normalizeLegacyDraftFiles, openCourseRecovery, type CourseDraft } from '../../lib/courseDraftRecovery'
+import { applyCourseDraftIntent, courseDraftIntent, isAmbiguousLegacyRecovery, normalizeLegacyDraftFiles, openCourseRecovery, rebaseCourseAfterVideoUpdate, type CourseDraft } from '../../lib/courseDraftRecovery'
 import { courseContentSnapshot, courseContentDelta, courseDeltaProbeEnabled, type CourseContentSnapshot } from '../../lib/courseContentDelta'
 import CourseVisibilityButton from '../../components/teacher/CourseVisibilityButton'
 import { isUuid } from '../../lib/db'
@@ -5773,6 +5774,13 @@ export function RightPanelLessons({
   const [dragging, setDragging] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<{ moduleId: string; index: number } | null>(null)
   // Multi-select (Shift/Ctrl) + active-module target for new lessons
+  const removalCheck = useRef<AbortController | null>(null)
+  const removalScope = useRef(visibilityCourse)
+  removalScope.current = visibilityCourse
+  const removalSelection = useRef(selectedLessonId)
+  removalSelection.current = selectedLessonId
+  const [removalNotice, setRemovalNotice] = useState<{ course: string; text: string } | null>(null)
+  useEffect(() => () => removalCheck.current?.abort(), [visibilityCourse])
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [anchorId, setAnchorId] = useState<string | null>(null)
   const [activeModuleId, setActiveModuleId] = useState<string | null>(null)
@@ -5888,13 +5896,59 @@ export function RightPanelLessons({
     if (activeModuleId === id) setActiveModuleId(null)
   }
 
+  async function removeLessons(ids: ReadonlySet<string>) {
+    if (removalCheck.current || course.metadataPending || course.heavyPending || !ids.size) return
+    const scope = visibilityCourse
+    const notify = (text: string) => setRemovalNotice({ course: scope, text })
+    setRemovalNotice(null)
+    if (course.dbCourseId) {
+      const requested = course.lessons.filter(lesson => ids.has(lesson.id)).map(lesson => ({
+        id: lesson.id,
+        shortId: lesson.persistedShortId ?? lessonShortIdById[lesson.id] ?? lesson.id,
+        persisted: !!lesson.persistedShortId,
+      }))
+      if (!requested.length) return
+      const controller = new AbortController()
+      removalCheck.current = controller
+      const active = () => !controller.signal.aborted && removalScope.current === scope
+      try {
+        const { data, error } = await supabase.from('lessons')
+          .select('short_id, schedule_lessons(id)').in('short_id', requested.map(lesson => lesson.shortId))
+          .abortSignal(controller.signal)
+        if (!active()) return
+        if (error || !data) throw error ?? new Error('Schedule check unavailable')
+        const result = checkCourseLessonRemoval(requested, data)
+        if (result.status === 'unverified') throw new Error('Lesson identity could not be verified')
+        if (result.status === 'scheduled') {
+          notify(t('У этих уроков есть занятия в календаре. Чтобы сохранить историю, их можно скрыть кнопкой с глазом.'))
+          try {
+            trackEvent('course_lesson_removal_blocked', {
+              course: scope,
+              lesson_refs: requested.filter(lesson => result.ids.includes(lesson.id)).map(lesson => lesson.shortId),
+            })
+          } catch { /* Telemetry does not affect course edits. */ }
+          return
+        }
+      } catch {
+        if (active()) notify(t('Не удалось проверить расписание. Уроки остались в курсе.'))
+        return
+      } finally {
+        if (removalCheck.current === controller) removalCheck.current = null
+      }
+    }
+    setCourse(current => (current.dbCourseId ?? current.id) !== scope ? current : {
+      ...current,
+      lessons: current.lessons.filter(lesson => !ids.has(lesson.id)),
+      modules: current.modules.map(module => ({ ...module, lessonIds: module.lessonIds.filter(id => !ids.has(id)) })),
+    })
+    if (removalSelection.current && ids.has(removalSelection.current)) onSelectLesson('')
+    setSelectedIds(current => new Set([...current].filter(id => !ids.has(id))))
+    setAnchorId(current => current && ids.has(current) ? null : current)
+    setMoveMenuOpen(false)
+  }
+
   function deleteLesson(lessonId: string) {
-    setCourse(c => ({
-      ...c,
-      lessons: c.lessons.filter(l => l.id !== lessonId),
-      modules: c.modules.map(m => ({ ...m, lessonIds: m.lessonIds.filter(id => id !== lessonId) })),
-    }))
-    if (selectedLessonId === lessonId) onSelectLesson('')
+    void removeLessons(new Set([lessonId]))
   }
 
   function moveLessonToModule(lessonId: string, targetModuleId: string, targetIndex: number) {
@@ -5987,13 +6041,7 @@ export function RightPanelLessons({
   }
 
   function bulkDelete() {
-    setCourse(c => ({
-      ...c,
-      lessons: c.lessons.filter(l => !selectedIds.has(l.id)),
-      modules: c.modules.map(m => ({ ...m, lessonIds: m.lessonIds.filter(id => !selectedIds.has(id)) })),
-    }))
-    if (selectedLessonId && selectedIds.has(selectedLessonId)) onSelectLesson('')
-    clearSelection()
+    void removeLessons(selectedIds)
   }
 
   return (
@@ -6006,6 +6054,9 @@ export function RightPanelLessons({
         <span style={{ fontSize: 11, color: 'var(--color-muted)' }}>{course.lessons.length} {t('шт.')}</span>
       </div>
 
+      {removalNotice?.course === visibilityCourse && (
+        <Alert tone="warning" text={removalNotice.text} onClose={() => setRemovalNotice(null)} />
+      )}
       {visibility.error && <div role="alert" className="course-visibility-note">
         {t(visibility.error)} <button type="button" data-hover="layer" onClick={() => void loadCourseVisibility(visibilityCourse)}><OpticalText as="iskra-button-label">{t('Повторить')}</OpticalText></button>
       </div>}
@@ -6566,7 +6617,7 @@ export default function TeacherCourseEditorPage() {
   const { groups, addIndividualCard, addIndividualStudent } = useGroups()
   const allStudents = useAllStudents()
 
-  const [{ course, editRevision, recoveredDraft, recoveryIntent, needsHeavyFill, tabSource }, setCourseState] = useState(() => {
+  const [{ course, editRevision, editedAt, recoveredDraft, recoveryIntent, needsHeavyFill, tabSource }, setCourseState] = useState(() => {
     const base: CourseEdData = editingCourseJson
       ? JSON.parse(editingCourseJson) as CourseEdData
       : {
@@ -6583,16 +6634,15 @@ export default function TeacherCourseEditorPage() {
     const opened = openCourseRecovery(base, draft)
     // Для аналитики окна сверки: откуда взялась версия вкладки (то же правило
     // выбора, что в openCourseRecovery).
-    const baseRecovery = (base as CourseDraft).editorRecovery
-    const fromBase = !!baseRecovery && (!draft?.editorRecovery || baseRecovery.revision >= draft.editorRecovery.revision)
     const tabSource: ConflictTabSource = !opened.recoveredDraft ? 'live'
-      : fromBase ? 'ce_session' : sessionDraft ? 'session_draft' : durableDraft ? 'durable_copy' : 'live'
+      : opened.fromMirror ? 'ce_session' : sessionDraft ? 'session_draft' : durableDraft ? 'durable_copy' : 'live'
     return { ...opened, tabSource }
   })
   const setCourse = useCallback<React.Dispatch<React.SetStateAction<CourseEdData>>>(edit => {
+    const at = Date.now()
     setCourseState(previous => {
       const course = typeof edit === 'function' ? edit(previous.course) : edit
-      return course === previous.course ? previous : { ...previous, course, editRevision: previous.editRevision + 1 }
+      return course === previous.course ? previous : { ...previous, course, editRevision: previous.editRevision + 1, editedAt: Math.max(at, (previous.editedAt ?? 0) + 1) }
     })
   }, [])
   // Server acknowledgements update editor data without counting as new teacher edits.
@@ -6775,7 +6825,7 @@ export default function TeacherCourseEditorPage() {
     if (!pending) return saved
     const intent = draftSource.current && !c.metadataPending && !c.heavyPending
       ? courseDraftIntent(draftSource.current, c) : recoveryIntent
-    return { ...saved, editorRecovery: { revision: draftSeq.current, intent } }
+    return { ...saved, editorRecovery: { revision: draftSeq.current, editedAt, intent } }
   }
   useEffect(() => {
     if (persistedDraftRevision.current === editRevision) return
@@ -7568,7 +7618,7 @@ export default function TeacherCourseEditorPage() {
     })
   }
   function syncAccessToSupabase(c: CourseEdData, autosave = false): Promise<boolean> {
-    const write = (snapshot: CourseEdData) => syncCourseNow(rebaseChapters(snapshot))
+    const write = (snapshot: CourseEdData) => syncCourseNow(rebaseChapters(snapshot), snapshot)
     if (autosave) return enqueueCourseAutosave(c.dbCourseId ?? c.id, c, write)
     // Explicit saves and publication are barriers; only autosaves may collapse.
     const run = saveChain.current.then(() => write(c), () => write(c))
@@ -7576,7 +7626,7 @@ export default function TeacherCourseEditorPage() {
     return run
   }
 
-  async function syncCourseNow(edited: CourseEdData): Promise<boolean> {
+  async function syncCourseNow(edited: CourseEdData, rebaseSource?: CourseEdData): Promise<boolean> {
     // Убранные только в редакторе файлы урока не стираем у учеников: пишем
     // прежние, подтверждённые сервером, пока учитель не нажмёт «Убрать у учеников».
     const confirmedFiles = confirmedLessonFiles(confirmedContent.current?.serialized.lessons)
@@ -7599,6 +7649,45 @@ export default function TeacherCourseEditorPage() {
     // Страховка на случай нового пути в сохранение: запись идёт курсом целиком,
     // а недогруженный курс — это курс без конспектов и домашек.
     if (c.metadataPending || c.heavyPending) return false
+
+    async function resolveSaveConflict(stamp: string, code?: string) {
+      const origin = draftSource.current
+      const scope = { ...readScope.current }
+      const revision = draftSeq.current
+      const active = () => latestCourse.current === rebaseSource && draftSeq.current === revision
+        && readScope.current.authEpoch === scope.authEpoch && readScope.current.ownerId === scope.ownerId
+      if (origin?.dbCourseId === shortId && active()) {
+        try {
+          const signal = AbortSignal.timeout(10000)
+          const token: ReadToken = { courseShortId: shortId, scope, requestId: ++readSequence.current }
+          const loaded = await loadCourseEditorMetadata(shortId, signal)
+          const { data, error } = await supabase.from('courses').select(heavyCourseFields)
+            .eq('short_id', shortId).abortSignal(signal).single()
+          if (!active()) return false
+          const pair = error ? null : matchedEditorRead(editorMetadataRead(token, loaded), data, token, token, readScope.current)
+          const freshStamp = stampKey(pair?.baseline.stamp)
+          const expected = stampKey(stamp)
+          if (pair && freshStamp && expected && freshStamp >= expected) {
+            const recovered = rebaseCourseAfterVideoUpdate(origin, edited, pair.fresh)
+            if (recovered) {
+              const next = { ...recovered, serverStamp: pair.baseline.stamp }
+              confirmedContent.current = pair.baseline
+              freshEditor.current = pair.fresh
+              draftSource.current = pair.fresh
+              baselineStamp.current = pair.baseline.stamp
+              latestCourse.current = next
+              reconcileCourse(current => current === rebaseSource ? next : current)
+              writeDraft(draftKey, persistedSnapshot(next, true))
+              try { trackEvent('course_save_rebased', { course: shortId, trigger: 'video_url_change' }) }
+              catch { /* Telemetry does not affect the retry. */ }
+              return syncCourseNow(next)
+            }
+          }
+        } catch { /* A failed refresh leaves the original draft and conflict flow intact. */ }
+      }
+      setConflict(await buildConflict(shortId, c, stamp, code))
+      return false
+    }
 
     let courseDbId: string | undefined
     let writeStamp: string | null = null
@@ -7873,8 +7962,7 @@ export default function TeacherCourseEditorPage() {
           recovering.current = false
           return true
         }
-        setConflict(await buildConflict(shortId, c, contentBase.stamp))
-        return false
+        return await resolveSaveConflict(contentBase.stamp)
       }
       if (!draftSource.current && isAmbiguousLegacyRecovery(contentBase, c.serverStamp, ordinaryCanonical)) {
         return blocked('lessons', 'preservation', t('Другие уроки изменились после создания старого черновика. Скопируйте свои правки, затем откройте версию из базы. Черновик сохранён на устройстве.'))
@@ -7899,7 +7987,7 @@ export default function TeacherCourseEditorPage() {
         }))
         if (error || !saved) {
           if ((error?.code === 'PT409' || error?.code === '40001') && error.message?.startsWith('ISKRA_COURSE_CONFLICT:')) {
-            setConflict(await buildConflict(shortId, c, error.message.slice('ISKRA_COURSE_CONFLICT:'.length), error.code))
+            return await resolveSaveConflict(error.message.slice('ISKRA_COURSE_CONFLICT:'.length), error.code)
           } else saveIssue.current = courseSaveReason('course', error, shortId)
           return false
         }
@@ -7959,7 +8047,7 @@ export default function TeacherCourseEditorPage() {
         if (error || !saved) {
           setScheduledDeletionBlocked(isScheduledDeletionBlocked(error))
           if ((error?.code === 'PT409' || error?.code === '40001') && error.message?.startsWith('ISKRA_COURSE_CONFLICT:')) {
-            setConflict(await buildConflict(shortId, c, error.message.slice('ISKRA_COURSE_CONFLICT:'.length), error.code))
+            return await resolveSaveConflict(error.message.slice('ISKRA_COURSE_CONFLICT:'.length), error.code)
           } else saveIssue.current = courseSaveReason('course', error, shortId)
           return false
         }
