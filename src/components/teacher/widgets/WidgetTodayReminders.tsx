@@ -1,8 +1,10 @@
+import TeacherChatAction from '../TeacherChatAction'
 import OpticalText from '../../OpticalText'
 import { useRef, useState, useId } from 'react'
 import { Bell, ChevronRight, CheckCircle2 } from '../../icons/appIcons'
 import WidgetOpenButton from './WidgetOpenButton'
 import { useHomeData } from '../../../lib/useHomeData'
+import { scheduleHasEnded, todayMsk } from '../../../lib/teacherSchedule'
 import { useT, useLang } from '../../../lib/i18n'
 import { useScrollFades } from '../../../lib/useScrollFades'
 import { metricObjects } from '../../../lib/widgetMetricObjects'
@@ -21,7 +23,13 @@ const categories: {type:Reminder['type'];label:string;action:string;art:string}[
 export default function WidgetTodayReminders() {
   const queueId=useId()
   const t=useT(), lang=useLang(s=>s.lang)
-  const {reminders,reminderAction,reminderDone,loading}=useHomeData()
+  const {reminders,reminderAction,reminderDone,loading,groups:teachingGroups,todaySchedule}=useHomeData()
+  const groupLessons=todaySchedule.filter(item=>item.groupId&&!item.studentId&&
+    (item.status==='live'||item.status==='upcoming'||item.status==='completed')&&
+    teachingGroups.some(group=>group.id===item.groupId&&!group.isIndividual))
+  const chatLesson=groupLessons.find(item=>item.status==='live')??
+    groupLessons.find(item=>item.status==='upcoming'&&!scheduleHasEnded(todayMsk(),item.time,item.endTime))??
+    groupLessons[groupLessons.length-1]
   const [selected,setSelected]=useState<Reminder['type']>('check-hw')
   const nav=useRef<HTMLDivElement>(null),body=useRef<HTMLDivElement>(null)
   useScrollFades(nav,true,':scope')
@@ -46,6 +54,7 @@ export default function WidgetTodayReminders() {
           {onAction&&<ChevronRight size={16}/>}</button>})}
       </>}
     </div>
+    <div style={{padding:12,flexShrink:0}}><TeacherChatAction style={{width:'100%'}} context={chatLesson?.groupId ? {scheduleId:chatLesson.id,groupId:chatLesson.groupId,title:chatLesson.topic||t('Занятие')} : undefined}/></div>
     {/* «Открыть раздел» — одна кнопка в шапке (WidgetOpenButton). Второй
         «Открыть ↗» в подвале был дублем той же ссылки. */}
   </section>

@@ -1,0 +1,108 @@
+{
+  "base": "0bdf014488fda5743804d1a3a1ef2cbcf92de8f7",
+  "source_sha256": {
+    "scripts/checkTelegramClassMaterialsDb.mjs": "6ce1b10cc96d818636fb8dbe42b3cd26eebba98c6ad86771291c670286fe26f4",
+    "scripts/checkTelegramConversationStates.mjs": "de7e5d8376540aa848b5a98bbaf21885ac6511b41136cb5ac2caaab5a610dd25",
+    "scripts/serveTelegramConversationFixture.mjs": "c671e985f97dd8d162c9c52e315d2a73e1a720faacef8e97c418b5baca06e825",
+    "src/components/teacher/TeacherTelegramConnection.tsx": "9388e0afddd289c5d60d97a2ebabddbb20a5bd6614f86526c2c92cdf96128523",
+    "src/components/teacher/TeacherTelegramGroupChat.tsx": "38e5c3ba5c3111ba3acad606ee2cb021c33de4b879182226f999841912789322",
+    "src/components/teacher/mobile/MobileTeacherDay.tsx": "9071cd2e086997bd1c3599fd9e3a348f8ca18b68211af8ee7ba503c42a9024d6",
+    "src/components/teacher/schedule/TeacherSchedule.tsx": "4608c3fbf61ab8c93964680411742435019fc34a186f4bf78a4920300d2ae8df",
+    "src/components/teacher/widgets/WidgetTodayReminders.tsx": "b8a2b511abd4684885645a1a17cdc910a7549acf5446754b4ace61912dddb5d0",
+    "src/lib/i18nEn.ts": "d45fc71f5512dab440c12da96f13670e048b9bf441d0f7a5a795ff03e277cb16",
+    "src/pages/teacher/TeacherLessonEditorPage.tsx": "a428b2810eef20fc8bde02d093de441651dcf773ebd8d202593efe00768297f3",
+    "scripts/checkTelegramLessonEntry.mjs": "0d6f2c00f5ec19a7c941f50e6052a769a8ea1a224192e1a9357f2e2f7ea32ea8",
+    "src/components/teacher/TeacherChatAction.tsx": "f603be31a4e122e87c0a023df478ef1274a5cc09e1d29cc8d5bf24fd80f1dafa",
+    "supabase/migrations/20261211103000_telegram_schedule_material.sql": "668810892efbb206ae40d9800f44f738ab980085b127144be2238d63ae3ba1f3"
+  },
+  "fixture_entry_flows": [
+    {
+      "platform": "pc",
+      "theme": "light",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    },
+    {
+      "platform": "pc",
+      "theme": "dark",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    },
+    {
+      "platform": "iphone",
+      "theme": "light",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    },
+    {
+      "platform": "iphone",
+      "theme": "dark",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    },
+    {
+      "platform": "ipad",
+      "theme": "light",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    },
+    {
+      "platform": "ipad",
+      "theme": "dark",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    },
+    {
+      "platform": "ipad-wide",
+      "theme": "light",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    },
+    {
+      "platform": "ipad-wide",
+      "theme": "dark",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    },
+    {
+      "platform": "android",
+      "theme": "light",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    },
+    {
+      "platform": "android",
+      "theme": "dark",
+      "lessonContext": "PASS",
+      "manualPreview": "PASS",
+      "settingsOnly": "PASS",
+      "missingAndRetry": "PASS"
+    }
+  ],
+  "sql_assertions": 54,
+  "dropdown_flows": 10,
+  "worker_scenarios": 10,
+  "states": "PASS",
+  "check_ui": "PASS",
+  "tsc": "PASS",
+  "scope": "Synthetic transport and UA/viewport Chromium emulation; no authenticated product flow or physical device",
+  "design_detector": "[]"
+}

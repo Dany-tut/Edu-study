@@ -1,3 +1,4 @@
+import TeacherChatAction from '../../components/teacher/TeacherChatAction'
 import OpticalText from '../../components/OpticalText'
 import { textFadeStyle } from '../../lib/textFades'
 import { plainTitle } from '../../lib/lessonKey'
@@ -980,6 +981,7 @@ export default function TeacherLessonEditorPage() {
   const setActivePage = useTeacher(s => s.setActivePage)
   const editingScheduleId = useTeacher(s => s.editingScheduleId)
 
+  const [sourceGroupAllowed,setSourceGroupAllowed]=useState(false)
   const [source, setSource] = useState<ScheduleItem | null>(null)
   // uuid строки `lessons`, к которой привязано занятие расписания. Есть только
   // у занятий, порождённых уроком курса (schedule_lessons.lesson_id) — именно
@@ -1002,11 +1004,12 @@ export default function TeacherLessonEditorPage() {
     let active = true
     supabase
       .from('schedule_lessons')
-      .select('*, groups(name, icon, color, color_soft, subject)')
+      .select('*, groups(name, icon, color, color_soft, subject, is_individual)')
       .eq('id', editingScheduleId)
       .single()
       .then(({ data }) => {
         if (!active || !data) return
+        setSourceGroupAllowed(data.groups?.is_individual===false)
         setLessonRowId(data.lesson_id ?? null)
         setCourseTarget(undefined)
         if (!data.lesson_id) {
@@ -1425,6 +1428,7 @@ export default function TeacherLessonEditorPage() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+            {sourceGroupAllowed&&source?.id===editingScheduleId&&source?.groupId&&<TeacherChatAction context={{scheduleId:source.id,groupId:source.groupId,title:source.topic}}/>}
             <DraftPublishToggle published={published} onPublish={handlePublish}
               publishLabel={t('Опубликовать')} publishedLabel={t('Опубликован')} />
           </div>

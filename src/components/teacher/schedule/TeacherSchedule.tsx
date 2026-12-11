@@ -1,9 +1,10 @@
+import TeacherTelegramGroupChat from '../TeacherTelegramGroupChat'
 import TestDataCalendarTask from '../TestDataCalendarTask'
 import OpticalText from '../../OpticalText'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, useIsPresent, useReducedMotion } from 'framer-motion'
-import { ArrowUpRight, CalendarDays, LayoutList, CalendarClock, CalendarX, CalendarCheck, ChevronLeft, ChevronRight, ChevronDown, ArrowRightToLine, UserCheck, Plus, Play, Square } from '../../icons/appIcons'
+import { ArrowUpRight, CalendarDays, LayoutList, CalendarClock, CalendarX, CalendarCheck, ChevronLeft, ChevronRight, ChevronDown, ArrowRightToLine, UserCheck, Plus, Play, Square, Send } from '../../icons/appIcons'
 import { lessonLifecycleAction, runLessonLifecycle, type LessonLifecycleAction } from '../../../lib/lessonLifecycle'
 import Modal, { ModalClose } from '../../Modal'
 import MobileSheet from '../../MobileSheet'
@@ -647,6 +648,8 @@ export const CalendarOverlays = forwardRef<CalendarOverlayHandle, {
     pendingMenuAction.current = afterClose ?? null
     setMenu(null)
   }
+  const [chat,setChat]=useState<SchedItem|null>(null)
+  const [chatOpen,setChatOpen]=useState(false)
   const [sheet, setSheet] = useState<SchedItem | null>(null)
   const [addDay, setAddDay] = useState<string | null>(null)
 
@@ -660,6 +663,7 @@ export const CalendarOverlays = forwardRef<CalendarOverlayHandle, {
 
   return (
     <>
+      <TeacherTelegramGroupChat key={chat?.id??'closed'} open={chatOpen} onClose={()=>setChatOpen(false)} groups={chat?.groupId?[{id:chat.groupId,name:chat.who}]:[]} context={chat?.groupId?{scheduleId:chat.id,groupId:chat.groupId,title:chat.title}:undefined}/>
       {/* A new opening replaces an unfinished exit immediately: never stack glass layers. */}
       <AnimatePresence key={menuSession.current} onExitComplete={() => {
         const action = pendingMenuAction.current
@@ -675,6 +679,7 @@ export const CalendarOverlays = forwardRef<CalendarOverlayHandle, {
             expand={menu.expand}
             onClose={() => dismissMenu()}
             onOpen={onOpen && (() => dismissMenu(() => onOpen(menu.item)))}
+            onChat={menu.item.groupId&&!menu.item.isIndividual?()=>dismissMenu(()=>{setChat(menu.item);setChatOpen(true)}):undefined}
             onAttendance={() => dismissMenu(() => onAttendance(menu.item))}
             onLifecycle={lifecycle ? action => {
               const it = menu.item
@@ -741,7 +746,7 @@ export const CalendarOverlays = forwardRef<CalendarOverlayHandle, {
 // only after the final owner leaves, using the visibility from before any menu.
 const hiddenMenuSources = new WeakMap<HTMLElement, { visibility: string; owners: number }>()
 
-function ContextMenu({ item, rect: anchorRect, source, expand, onClose, onOpen, onAttendance, onLifecycle, onMove, onShift, onCancel, onRestore, onDeep }: {
+function ContextMenu({ item, rect: anchorRect, source, expand, onClose, onOpen, onChat, onAttendance, onLifecycle, onMove, onShift, onCancel, onRestore, onDeep }: {
   item: SchedItem
   onLifecycle?: (action: LessonLifecycleAction) => void
   rect: DOMRect
@@ -749,6 +754,7 @@ function ContextMenu({ item, rect: anchorRect, source, expand, onClose, onOpen, 
   expand?: number
   onClose: () => void
   onOpen?: () => void
+  onChat?: () => void
   onAttendance: () => void
   onMove: (days: number) => void
   onShift: () => void
@@ -901,6 +907,7 @@ function ContextMenu({ item, rect: anchorRect, source, expand, onClose, onOpen, 
           <div style={{ marginTop: -1 }}>
             {lifecycle && row(t(lifecycle === 'start' ? 'Начать урок' : 'Завершить урок'), lifecycle === 'start' ? Play : Square, () => onLifecycle!(lifecycle), { primary: true })}
             {onOpen && row(t('Открыть урок'), ArrowUpRight, onOpen, { primary: true })}
+            {onChat && row(t('Написать в чат группы'), Send, onChat)}
             {!item.cancelled && row(t('Перенести'), CalendarClock, () => setSub(s => !s), { open: sub })}
           </div>
           <AnimatePresence initial={false}>

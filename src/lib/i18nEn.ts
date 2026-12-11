@@ -7590,4 +7590,12 @@ export const EN: Record<string, string> = {
   "Одна ссылка для всех: и группы, и индивидуальные, и те, кто занимается только по курсу.": "One link for group students, one-to-one students, and students enrolled only in a course.",
   "Ссылка для всех учеников": "Link for all students",
   "Чужой человек по ссылке не подключится: бот попросит войти в Искру, и подключится только твой ученик.": "The bot asks recipients to sign in to Iskra. Only your students can connect.",
+  "Написать в чат группы": "Message the group chat",
+  "В чат": "Chat",
+  "Не удалось открыть чат группы. Попробуй ещё раз.": "Could not open the group chat. Try again.",
+  "Подключение чата Telegram": "Connect a Telegram chat",
+  "Подключи Telegram-чат к группе Искры. Отправлять сообщения можно из занятия или с главной — в блоке «Напоминания».": "Connect a Telegram chat to an Iskra group. Send messages from a lesson or from Reminders on the home screen.",
+  "Проверяем доступность урока…": "Checking lesson access…",
+  "Не удалось загрузить урок.": "Could not load the lesson.",
+  "Этот урок пока недоступен ученикам. Можно отправить объявление без материала.": "This lesson is not available to students yet. You can send an announcement without a material.",
 }

@@ -1,3 +1,4 @@
+import TeacherChatAction from '../TeacherChatAction'
 import TestDataCalendarTask from '../TestDataCalendarTask'
 import OpticalText from '../../OpticalText'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -27,7 +28,7 @@ import { useFinanceSummary } from '../../../lib/useFinances'
 import { getViewAs } from '../../../lib/owner'
 import { supabase } from '../../../lib/supabase'
 import { sanitizeHtml } from '../../../lib/sanitizeHtml'
-import { addDays, todayMsk, weekStart, useTeacherWeek, type SchedItem } from '../../../lib/teacherSchedule'
+import { addDays, scheduleHasEnded, todayMsk, weekStart, useTeacherWeek, type SchedItem } from '../../../lib/teacherSchedule'
 import { loadTeacherLesson, saveTeacherLesson, publishTeacherLesson, lessonSessionError,
   type LessonDetail, type LessonAttendance, type LessonHomeworkDraft, type TeacherLessonSession } from '../../../lib/teacherLessonSession'
 import { useTeacherSession } from '../../../lib/useTeacherSession'
@@ -319,6 +320,10 @@ export default function MobileTeacherDay({ onNavigate, onDetailChange, onOpenNot
   const markedDays = useMemo(() => new Set((items ?? []).filter(item => !item.cancelled).map(item => item.date)), [items])
   const status = (item: SchedItem) => sessions[item.id]?.completed_at ? 'completed' : sessions[item.id]?.started_at ? 'live' : item.status ?? (item.cancelled ? 'cancelled' : 'upcoming')
   const next = list.find(i => status(i) === 'live') ?? list.find(i => status(i) === 'upcoming' && !i.recording)
+  const groupLessons = list.filter(item => item.groupId && !item.studentId && !item.isIndividual && !item.cancelled && status(item) !== 'cancelled')
+  const chatLesson = groupLessons.find(item => status(item) === 'live') ??
+    groupLessons.find(item => status(item) === 'upcoming' && !scheduleHasEnded(day, item.time, item.endTime)) ??
+    groupLessons[groupLessons.length-1]
   const reviewCount = homework.filter(h => h.status !== 'closed').reduce((n, h) => n + Math.max(0, h.submittedCount - h.reviewedCount), 0)
   const dateLabel = (value: string) => { const label = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', weekday: 'long' }).format(new Date(`${value}T12:00:00`)); return label.charAt(0).toUpperCase() + label.slice(1) }
   const selectedStatus = selected ? detail?.session?.completed_at ? 'completed' : detail?.session?.started_at ? 'live' : selected.status ?? 'upcoming' : 'upcoming'
@@ -496,6 +501,7 @@ export default function MobileTeacherDay({ onNavigate, onDetailChange, onOpenNot
         {info && <Alert tone="info" text={info} />}
         {readOnly && <Alert tone="info" text={t('Просмотр кабинета: изменения недоступны')} />}
         {!selected ? <>
+          <TeacherChatAction disabled={readOnly} context={chatLesson?.groupId ? {scheduleId:chatLesson.id,groupId:chatLesson.groupId,title:chatLesson.title||t('Занятие')} : undefined}/>
           <TestDataCalendarTask start={day} />
           {unifiedHome && preferences.calendarVisible ? <TeacherDayCalendar key={calendarReset} day={day} today={today} mode={calendarMode} locale={locale}
             markedDays={markedDays} onPick={setDay} onMode={changeCalendarMode} summary={preferences.widgets.includes('schedule') ? lessonSummary : null} pinnedHost={calendarHost}
@@ -543,6 +549,7 @@ export default function MobileTeacherDay({ onNavigate, onDetailChange, onOpenNot
               <p style={{ ...muted, textAlign: 'center' }}>{t(selectedStatus === 'live' ? 'Занятие идёт' : selectedStatus === 'completed' ? 'Занятие завершено' : 'Тема занятия')}</p>
               <h2 style={heading}>{tc(selected.title) || t('Тема не указана')}</h2>
               <Action secondary onClick={() => setView('materials')}>{t('Открыть материалы')}</Action>
+              {selected.groupId&&!selected.isIndividual&&<TeacherChatAction disabled={busy||readOnly} context={{scheduleId:selected.id,groupId:selected.groupId,title:selected.title}}/>}
             </Card>
             <Card><PersonLine icon="students"><strong>{t('Посещаемость')}: {presentCount + absentCount} / {rosterCount}</strong><p style={muted}>{attSummary}{unmarked ? ` · ${t('Без отметки')}: ${unmarked}` : ''}</p></PersonLine><Action secondary disabled={!rosterCount} onClick={() => { setAttendance(detail.attendance); setView('attendance') }}>{t('Отметить посещаемость')}</Action></Card>
             {selectedStatus === 'completed' ? <Card tone={!isPublished ? 'warning' : undefined}><PersonLine icon="courses"><strong>{t(isPublished ? 'Домашняя работа выдана' : 'Домашняя работа пока не выдана')}</strong><p style={muted}>{isPublished ? detail.published?.title : `${t('Заданий в черновике')}: ${draft.tasks.length}`}</p></PersonLine><Action secondary onClick={() => setView(isPublished ? 'receipt' : 'homework')}>{t(isPublished ? 'Сводка выдачи' : 'Подготовить ДЗ')}</Action></Card> : <Card><PersonLine icon="courses"><strong>{t('Черновик ДЗ')}</strong><p style={muted}>{t('Заданий')}: {draft.tasks.length} · {t('Пока виден только вам')}</p></PersonLine></Card>}

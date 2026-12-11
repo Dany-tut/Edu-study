@@ -27,30 +27,35 @@ import {classMaterialTitle,classMaterialDue,type ClassMaterial} from '../../../s
 import '../studentTelegram.css'
 import './teacherTelegramConnection.css'
 
+export type ClassLessonContext={scheduleId:string;groupId:string;title:string}
 type Connection={id:string;chat_id:number|null;chat_title:string|null;confirmed_at:string|null;revoked_at:string|null;token:string;expires_at:string}
-export default function TeacherTelegramGroupChat({open,onClose,groups}:{open:boolean;onClose:()=>void;groups:TgGroupOption[]}) {
+export default function TeacherTelegramGroupChat({open,onClose,groups,mode='compose',context}:{open:boolean;onClose:()=>void;groups:TgGroupOption[];mode?:'compose'|'connection';context?:ClassLessonContext}) {
+ const managing=mode==='connection'
+ const [contextState,setContextState]=useState<'loading'|'ready'|'missing'|'error'>(context?'loading':'ready')
+ const [contextRevision,setContextRevision]=useState(0)
  const isDesktop=useIsDesktop(),isPad=PLATFORM==='ipad',windowed=isPad||isDesktop,root=useRef<HTMLDivElement>(null)
  useScrollFades(root,open,'textarea')
  const t=useT(),[group,setGroup]=useState(''),[connection,setConnection]=useState<Connection|null>(null),[text,setText]=useState(''),[preview,setPreview]=useState(false),[message,setMessage]=useState(''),[sent,setSent]=useState(false)
  const [materials,setMaterials]=useState<ClassMaterial[]>([]),[material,setMaterial]=useState<ClassMaterial|null>(null),[search,setSearch]=useState(''),[materialsBusy,setMaterialsBusy]=useState(false),[materialsError,setMaterialsError]=useState(false),[uncertain,setUncertain]=useState(false)
  const [loadedGroup,setLoadedGroup]=useState(''),[previewTarget,setPreviewTarget]=useState<Connection|null>(null),[materialsRevision,setMaterialsRevision]=useState(0)
  const [softFrame,setSoftFrame]=useState<HTMLElement|null>(null),[softFade,setSoftFade]=useState({top:0,bottom:0})
+ const contextResolved=useRef(false),contextMaterial=useRef<ClassMaterial|null>(null)
  const draftGroup=useRef(''),request=useRef(0),postId=useRef(crypto.randomUUID()),task=useAsyncTask(25000)
- useEffect(()=>{if(open&&!group)setGroup(groups[0]?.id??'')},[open])
+ useEffect(()=>{if(open&&!group)setGroup(context?.groupId??groups[0]?.id??'')},[open])
  useEffect(()=>{
   const generation=++request.current
   if(!open&&task.busy&&preview){setUncertain(true);setMessage('Не удалось подтвердить отправку. Проверь общий чат. Можно проверить отправку ещё раз: повторный запрос не создаёт дубликат.')}
   task.cancel();setConnection(null);setLoadedGroup('')
-  if(draftGroup.current!==group){
-   draftGroup.current=group;setMessage('');setText('');setPreview(false);setSent(false);setMaterial(null);setMaterials([]);setSearch('');setUncertain(false);postId.current=crypto.randomUUID()
+  if(draftGroup.current!==`${group}:${context?.scheduleId??''}:${mode}`){
+   draftGroup.current=`${group}:${context?.scheduleId??''}:${mode}`;contextResolved.current=false;contextMaterial.current=null;setContextState(context?'loading':'ready');setMessage('');setText('');setPreview(false);setSent(false);setMaterial(null);setMaterials([]);setSearch('');setUncertain(false);postId.current=crypto.randomUUID()
   }
   if(!open||!group)return
   let active=true
   async function load(){const r=await supabase.from('tg_class_chats').select('id,chat_id,chat_title,confirmed_at,revoked_at,token,expires_at').eq('group_id',group).maybeSingle();if(active&&generation===request.current){if(r.error)setMessage('Не удалось проверить подключение. Попробуй открыть окно ещё раз.');else{setLoadedGroup(group);setConnection(previous=>previous?.id===r.data?.id&&previous?.token===r.data?.token&&previous?.confirmed_at&&!r.data?.revoked_at?previous:r.data&&!r.data.revoked_at?r.data as Connection:null)}}}
   void load()
   return()=>{active=false;request.current++}
- },[open,group]) // task.cancel is stable
- useEffect(()=>{if(open&&(!group||!groups.some(item=>item.id===group)))setGroup(groups[0]?.id??'')},[open,group,groups])
+ },[open,group,context?.scheduleId,mode]) // task.cancel is stable
+ useEffect(()=>{if(open&&(!group||!groups.some(item=>item.id===group)))setGroup(context?.groupId??groups[0]?.id??'')},[open,group,groups,context?.groupId])
  const ready=loadedGroup===group&&!!connection?.confirmed_at&&!connection.revoked_at
  useEffect(()=>{
   if(!open||loadedGroup!==group||!connection||connection.confirmed_at||connection.revoked_at||new Date(connection.expires_at).getTime()<=Date.now())return
@@ -66,7 +71,7 @@ export default function TeacherTelegramGroupChat({open,onClose,groups}:{open:boo
   return()=>{active=false;clearTimeout(timer)}
  },[open,group,loadedGroup,connection?.id,connection?.token,connection?.confirmed_at,connection?.revoked_at])
  useEffect(()=>{
-  if(!open||!group||!ready)return
+  if(!open||!group||!ready||managing)return
   let active=true
   setMaterialsBusy(true);setMaterialsError(false)
   const timer=setTimeout(()=>{void (async()=>{
@@ -75,7 +80,18 @@ export default function TeacherTelegramGroupChat({open,onClose,groups}:{open:boo
    setMaterialsBusy(false);setMaterialsError(!!r.error);setMaterials(r.error?[]:(r.data??[]) as ClassMaterial[])
   })()},250)
   return()=>{active=false;clearTimeout(timer)}
- },[open,group,ready,search,materialsRevision])
+ },[open,group,ready,search,materialsRevision,managing])
+ useEffect(()=>{
+  if(!open||!ready||!context||context.groupId!==group||managing||contextResolved.current)return
+  let active=true
+  setContextState('loading')
+  void supabase.rpc('tg_class_schedule_material',{p_schedule:context.scheduleId,p_group:group}).then(r=>{
+   if(!active)return
+   if(r.error){setContextState('error');return}
+   contextResolved.current=true;contextMaterial.current=r.data as ClassMaterial|null;setMaterial(contextMaterial.current);setContextState(r.data?'ready':'missing')
+  })
+  return()=>{active=false}
+ },[open,group,ready,context?.scheduleId,managing,contextRevision])
  function action(work:(signal:AbortSignal)=>Promise<unknown>,success:()=>void){setMessage('');void task.run(work,success,()=>setMessage('Не удалось выполнить действие. Проверь подключение и попробуй ещё раз.'))}
  function connect(){setMessage('');void task.run(async()=>{const r=await supabase.rpc('tg_class_connect',{p_group:group});if(r.error||!r.data)throw r.error;return (Array.isArray(r.data)?r.data[0]:r.data) as Connection},value=>{setLoadedGroup(group);setConnection(value)},()=>setMessage('Не удалось выполнить действие. Проверь подключение и попробуй ещё раз.'))}
  function approve(){if(!connection?.chat_id)return;action(async()=>{const r=await supabase.rpc('tg_class_confirm',{p_id:connection.id,p_chat:connection.chat_id});if(r.error||r.data!==true)throw r.error;},()=>setConnection(c=>c?{...c,confirmed_at:new Date().toISOString()}:c))}
@@ -142,26 +158,28 @@ export default function TeacherTelegramGroupChat({open,onClose,groups}:{open:boo
   postId.current=crypto.randomUUID();setUncertain(false);setPreview(false);setSent(false);setMessage('')
  }
  const actionStyle=(primary=false)=>isPad?undefined:btn('L',primary?'primary':'secondary',{background:primary?'var(--color-control-accent)':'var(--color-bg-3)',whiteSpace:'normal',...(windowed?{}:{padding:'0 12px',fontSize:14})})
+ const offeredMaterials=[...materials]
+ for(const pinned of [contextMaterial.current,material])if(pinned&&!offeredMaterials.some(m=>m.key===pinned.key))offeredMaterials.unshift(pinned)
  const pendingConnection=!!connection&&new Date(connection.expires_at).getTime()>=Date.now()
  const primaryAction=group&&!ready?(!pendingConnection?
   <button type="button" data-hover="layer" className="tgg-btn is-accent" style={actionStyle(true)} disabled={task.busy||loadedGroup!==group} onClick={connect} aria-label={t('Получить ссылку для чата')}><Link2 size={20}/><OpticalText as="iskra-button-label">{t(isPad?'Ссылка':'Получить ссылку для чата')}</OpticalText></button>:
   connection?.chat_id?<button type="button" data-hover="layer" className="tgg-btn is-accent" style={actionStyle(true)} disabled={task.busy} onClick={approve} aria-label={t('Подтвердить чат')}><Check size={20}/><OpticalText as="iskra-button-label">{t(isPad||!windowed?'Этот чат':'Подтвердить чат')}</OpticalText></button>:
   <a data-hover="layer" className="tgg-btn is-accent" style={actionStyle(true)} href={`https://t.me/IskraPlatformBot?startgroup=${connection?.token}`} target="_blank" rel="noreferrer" aria-label={t('Добавить бота в общий чат')}><Link2 size={20}/><OpticalText as="iskra-button-label">{t(isPad?'Добавить':'Добавить бота в общий чат')}</OpticalText></a>
- ):sent?<button type="button" data-hover="layer" className={'tgg-btn'+(isPad?' is-accent':'')} style={actionStyle()} onClick={()=>{setText('');setPreview(false);setSent(false);setMessage('');postId.current=crypto.randomUUID()}} aria-label={t('Новое сообщение')}><Plus size={20}/><OpticalText as="iskra-button-label">{t(isPad?'Новое':'Новое сообщение')}</OpticalText></button>:
+ ):managing?null:sent?<button type="button" data-hover="layer" className={'tgg-btn'+(isPad?' is-accent':'')} style={actionStyle()} onClick={()=>{setText('');setPreview(false);setSent(false);setMessage('');postId.current=crypto.randomUUID()}} aria-label={t('Новое сообщение')}><Plus size={20}/><OpticalText as="iskra-button-label">{t(isPad?'Новое':'Новое сообщение')}</OpticalText></button>:
  preview?<button type="button" data-hover="layer" className="tgg-btn is-accent" style={actionStyle(true)} disabled={!ready||task.busy} onClick={send} aria-label={t(task.busy?'Отправляем…':uncertain?'Проверить отправку':'Отправить в общий чат')}><Send size={20}/><OpticalText as="iskra-button-label">{t(task.busy?(isPad?'Ждём':windowed?'Отправляем…':'Отправка'):uncertain?'Проверить':isPad?'Послать':'Отправить')}</OpticalText></button>:
- ready?<button type="button" data-hover="layer" className="tgg-btn is-accent" style={actionStyle(true)} disabled={(!text.trim()&&!material)||text.length>(material?500:850)} onClick={()=>{setPreviewTarget(connection);setPreview(true)}} aria-label={t('Предпросмотр')}><Eye size={20}/><OpticalText as="iskra-button-label">{t(isPad?'Просмотр':'Предпросмотр')}</OpticalText></button>:null
+ ready?<button type="button" data-hover="layer" className="tgg-btn is-accent" style={actionStyle(true)} disabled={contextState==='loading'||contextState==='error'||(!text.trim()&&!material)||text.length>(material?500:850)} onClick={()=>{setPreviewTarget(connection);setPreview(true)}} aria-label={t('Предпросмотр')}><Eye size={20}/><OpticalText as="iskra-button-label">{t(isPad?'Просмотр':'Предпросмотр')}</OpticalText></button>:null
  const newDraftAction=uncertain&&<button type="button" data-hover="layer" className="tgg-btn teacher-tg-new-draft" style={actionStyle()} disabled={task.busy} onClick={()=>void startNewDraft()} aria-label={t('Начать новое сообщение')}><Plus size={20}/><OpticalText as="iskra-button-label">{t(isPad?'Новое':'Начать новое сообщение')}</OpticalText></button>
  const footer=<div className={'teacher-tg-actions'+(isPad?' is-ipad':'')}>
   {group&&!ready&&pendingConnection&&connection?.chat_id&&<button type="button" data-hover="layer" className="tgg-btn" style={actionStyle()} disabled={task.busy} onClick={()=>void disconnect()} aria-label={t('Это другой чат')}><X size={20}/><OpticalText as="iskra-button-label">{t(isPad?'Другой':'Это другой чат')}</OpticalText></button>}
   {preview&&!sent&&<button type="button" data-hover="layer" className="tgg-btn" style={actionStyle()} disabled={task.busy||uncertain} onClick={()=>setPreview(false)} aria-label={t('Редактировать')}><Pencil size={20}/><OpticalText as="iskra-button-label">{t(isPad||!windowed?'Править':'Редактировать')}</OpticalText></button>}
   {isPad&&newDraftAction}
-  {isPad&&<>{ready&&<button type="button" data-hover="layer" className="tgg-reset" disabled={task.busy} onClick={()=>void disconnect()} aria-label={t('Отключить общий чат')}><LogOut size={20}/><OpticalText as="iskra-button-label">{t('Чат')}</OpticalText></button>}<button type="button" data-hover="layer" className="tgg-btn" onClick={onClose} aria-label={t('Закрыть')}><X size={20}/><OpticalText as="iskra-button-label">{t('Закрыть')}</OpticalText></button></>}
+  {isPad&&<>{ready&&managing&&<button type="button" data-hover="layer" className="tgg-reset" disabled={task.busy} onClick={()=>void disconnect()} aria-label={t('Отключить общий чат')}><LogOut size={20}/><OpticalText as="iskra-button-label">{t('Чат')}</OpticalText></button>}<button type="button" data-hover="layer" className="tgg-btn" onClick={onClose} aria-label={t('Закрыть')}><X size={20}/><OpticalText as="iskra-button-label">{t('Закрыть')}</OpticalText></button></>}
   {primaryAction}
   {!isPad&&newDraftAction}
  </div>
  const content=<div ref={root} className={'tgg teacher-tg-class'+(windowed?' is-window':'')}>
-   <p className="tgg-lead">{t('Преподаватель выбирает сообщение и подтверждает отправку. Оценки и личные разборы остаются в личке.')}</p>
-   <ClassSelectField label={t('Группа Искры')} value={group} disabled={task.busy} onChange={setGroup} options={groups.map(g=>({value:g.id,label:g.name}))}/>
+   <p className="tgg-lead">{t(managing?'Подключи Telegram-чат к группе Искры. Отправлять сообщения можно из занятия или с главной — в блоке «Напоминания».':'Преподаватель выбирает сообщение и подтверждает отправку. Оценки и личные разборы остаются в личке.')}</p>
+   {context?<div className="tgg-card"><div className="tgg-card-main"><strong>{name}</strong><span>{context.title}</span></div></div>:<ClassSelectField label={t('Группа Искры')} value={group} disabled={task.busy} onChange={setGroup} options={groups.map(g=>({value:g.id,label:g.name}))}/>}
    {!groups.length&&<p className="tgg-lead">{t('Сначала создай группу в Искре.')}</p>}
    {group&&!ready&&connection&&new Date(connection.expires_at).getTime()>=Date.now()&&<>
     <p className="tgg-lead">{t('Выбери чат в Telegram, затем вернись сюда. Ссылка действует 15 минут.')}</p>
@@ -169,18 +187,19 @@ export default function TeacherTelegramGroupChat({open,onClose,groups}:{open:boo
    </>}
    {ready&&<>
     <p className="tgg-lead">{t('Чат')}: <strong>{connection?.chat_title}</strong></p>
-    {!preview&&!sent&&<>
+    {!managing&&!preview&&!sent&&<>
+     {context&&contextState!=='ready'&&<p className="tgg-lead" role={contextState==='error'?'alert':'status'}>{t(contextState==='loading'?'Проверяем доступность урока…':contextState==='error'?'Не удалось загрузить урок.': 'Этот урок пока недоступен ученикам. Можно отправить объявление без материала.')} {contextState==='error'&&<button type="button" className="tgg-btn" onClick={()=>setContextRevision(v=>v+1)}>{t('Повторить')}</button>}</p>}
      <FloatField label={t('Найти задание или урок')} value={search} maxLength={100} onChange={setSearch}/>
-     <ClassSelectField label={t('Материал для группы')} value={material?.key??''} disabled={materialsBusy} onChange={value=>{setMaterial(materials.find(m=>m.key===value)??null);postId.current=crypto.randomUUID();setMessage('')}} options={[{value:'',label:t('Объявление без материала')},...(material&&!materials.some(m=>m.key===material.key)?[{value:material.key,label:classMaterialTitle(material)}]:[]),...materials.map(m=>({value:m.key,label:classMaterialTitle(m)}))]}/>
+     <ClassSelectField label={t('Материал для группы')} value={material?.key??''} disabled={materialsBusy||contextState==='loading'||contextState==='error'} onChange={value=>{setMaterial(offeredMaterials.find(m=>m.key===value)??null);postId.current=crypto.randomUUID();setMessage('')}} options={[{value:'',label:t('Объявление без материала')},...offeredMaterials.map(m=>({value:m.key,label:classMaterialTitle(m)}))]}/>
      <p className="tgg-lead" role="status">{t(materialsBusy?'Загружаем материалы…':materialsError?'Материалы не загрузились. Измени поиск, чтобы повторить.':materials.length===100?'Показаны 100 последних материалов. Уточни название в поиске.':!materials.length?'Материалов не найдено. Можно отправить объявление.':'Доступны задания этой группы и уроки назначенных ей опубликованных курсов.')}</p>
      <FloatField multiline label={t(material?'Комментарий к материалу':'Сообщение для группы')} value={text} maxLength={material?500:850} rows={4} hint={`${text.length} / ${material?500:850}`} error={text.length>(material?500:850)?t('Сократи комментарий до 500 символов. Введённый текст сохранён.'):undefined} onChange={value=>{setText(value);postId.current=crypto.randomUUID();setMessage('')}}/>
     </>}
     {preview&&<div className="teacher-tg-preview"><img src="/telegram/cards/group.jpg" width={1280} height={720} alt=""/><strong>{classMaterialTitle(material)}</strong>{classMaterialDue(material)&&<p>{classMaterialDue(material)}</p>}{text.trim()&&<p>{text.trim()}</p>}{material&&<><p>{t('Вопросы преподавателю — ответом на эту карточку.')}</p><p>{t(material.view==='work'?'Открыть задание':'Открыть урок')} · {t('Задать вопрос')}</p></>}{!material&&<p>{t('Открыть Искру')}</p>}<span>{t('Получатель')}: {previewTarget?.chat_title}</span></div>}
-    {!isPad&&<button type="button" data-hover="layer" className="tgg-reset" disabled={task.busy} onClick={()=>void disconnect()}>{t('Отключить общий чат')}</button>}
+    {!isPad&&managing&&<button type="button" data-hover="layer" className="tgg-reset" disabled={task.busy} onClick={()=>void disconnect()}>{t('Отключить общий чат')}</button>}
    </>}
    {message&&<p className={'teacher-tg-status'+(sent?' is-success':' is-error')} role={sent?'status':'alert'}>{sent&&<Check size={18} aria-hidden="true"/>}<span>{t(message).replace(/([.!?])\s+/,'$1\n')}</span></p>}
   </div>
- return <MotionConfig reducedMotion="user">{windowed?<><AnimatePresence>{open&&<Modal onClose={onClose} title={t('Общий чат Telegram')} icon={<TgBadge size={28}/>} width={isPad?640:540} footer={footer} cardStyle={{position:'relative',...(isPad?{marginLeft:'auto',marginRight:12,paddingRight:88,height:'min(90dvh,900px)'}:{})}} closeButtonStyle={isPad?{display:'none'}:undefined}>{content}</Modal>}</AnimatePresence>{open&&isPad&&softFrame&&createPortal(<><SoftEdge edge="top" size="28px" strength={softFade.top} zIndex={1}/><SoftEdge edge="bottom" size="28px" strength={softFade.bottom} zIndex={1}/></>,softFrame)}</>:<MobileSheet open={open} onClose={onClose} title={t('Общий чат Telegram')} footer={footer} softEdge={IS_IOS}>{content}</MobileSheet>}</MotionConfig>
+ return <MotionConfig reducedMotion="user">{windowed?<><AnimatePresence>{open&&<Modal onClose={onClose} title={t(managing?'Подключение чата Telegram':'Написать в чат группы')} icon={<TgBadge size={28}/>} width={isPad?640:540} footer={footer} cardStyle={{position:'relative',...(isPad?{marginLeft:'auto',marginRight:12,paddingRight:88,height:'min(90dvh,900px)'}:{})}} closeButtonStyle={isPad?{display:'none'}:undefined}>{content}</Modal>}</AnimatePresence>{open&&isPad&&softFrame&&createPortal(<><SoftEdge edge="top" size="28px" strength={softFade.top} zIndex={1}/><SoftEdge edge="bottom" size="28px" strength={softFade.bottom} zIndex={1}/></>,softFrame)}</>:<MobileSheet open={open} onClose={onClose} title={t(managing?'Подключение чата Telegram':'Написать в чат группы')} footer={footer} softEdge={IS_IOS}>{content}</MobileSheet>}</MotionConfig>
 }
 
 type ClassOption={value:string;label:string}

@@ -40,7 +40,7 @@ export default function TeacherTelegramConnection({ showHeading = true }: { show
     </button>
     <button type="button" className="tgg-btn" disabled={busy} onClick={() => connect(true)} style={{marginTop:10}}><OpticalText as="iskra-button-label">{t('Общий чат Telegram')}</OpticalText></button>
     {error && <Alert tone="danger" text={t('Не удалось загрузить группы. Нажмите Telegram ещё раз.')} />}
-    <TeacherTelegramGroupChat open={classOpen} onClose={() => setClassOpen(false)} groups={groups}/>
+    <TeacherTelegramGroupChat open={classOpen} onClose={() => setClassOpen(false)} groups={groups} mode="connection"/>
     <TgGroupLink open={open} onClose={() => setOpen(false)} groups={groups}/>
   </section>
 }
