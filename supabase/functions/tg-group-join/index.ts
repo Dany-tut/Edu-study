@@ -1,3 +1,4 @@
+import { tgImage } from '../_shared/tgImages.ts';
 // tg-group-join — ученик открыл бота по ссылке группы, вошёл в Искру внутри
 // Telegram (мини-апп) и нажал «Подключить». verify_jwt=true: кто вошёл, знаем
 // по JWT; какой это Telegram-аккаунт — по initData, подписанному Telegram
@@ -10,7 +11,7 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 async function hmac(key: ArrayBuffer | Uint8Array, data: string): Promise<ArrayBuffer> {
-  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const k = await crypto.subtle.importKey("raw", new Uint8Array(key).buffer, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return crypto.subtle.sign("HMAC", k, enc.encode(data));
 }
 
@@ -61,7 +62,7 @@ if (import.meta.main) Deno.serve(async (req: Request) => {
   const app = (Deno.env.get("TG_LINK_BASE") ?? "https://iskra-study.ru").replace(/\/$/, "");
   const caption = `<b>${res.replace(/[<>&]/g, "")}, готово!</b>\nСюда будут приходить задания, оценки и уроки — одна карточка на каждое дело, без спама. Ночью тихо.\n\nЧто присылать, настраивается в Искре: Профиль → Настройки. Отключиться — /stop`;
   const markup = { inline_keyboard: [[{ text: "Открыть Искру", url: `${app}/?open=home` }]] };
-  const sent = await tg(token, "sendPhoto", { chat_id: tgUser.id, photo: `${img}/telegram/cards/welcome.jpg`, caption, parse_mode: "HTML", reply_markup: markup });
+  const sent = await tg(token, "sendPhoto", { chat_id: tgUser.id, photo: tgImage(img, 'welcome'), caption, parse_mode: "HTML", reply_markup: markup });
   if (!sent || !sent.ok) await tg(token, "sendMessage", { chat_id: tgUser.id, text: caption, parse_mode: "HTML", reply_markup: markup });
   return json({ ok: true, name: res });
 });

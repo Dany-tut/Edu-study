@@ -62,8 +62,11 @@ function StudentLoginForm({ recovery = false, linkExpired = false, onRecoveryCom
   // Recovery returns through the root route. Carry the confirmation across
   // the resulting remount and consume it once on the student login screen.
   useEffect(() => {
-    if (recovery || !sessionStorage.getItem('iskra:student-password-updated')) return
-    sessionStorage.removeItem('iskra:student-password-updated')
+    if (recovery || fromTelegram) return
+    try {
+      if (!sessionStorage.getItem('iskra:student-password-updated')) return
+      sessionStorage.removeItem('iskra:student-password-updated')
+    } catch { return }
     feedback.begin({ tone: 'success', title: 'Пароль обновлён', text: 'Теперь войдите с новым паролем.' })
   }, [recovery, feedback.begin])
 
@@ -92,6 +95,15 @@ function StudentLoginForm({ recovery = false, linkExpired = false, onRecoveryCom
     if (mode === 'login') {
       // Normalize email only; whitespace can be part of the password.
       void action.run(signal => studentPasswordSignIn(email.trim().toLowerCase(), password, signal), srow => {
+        const requestedNext = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('next')
+        if (requestedNext === '#/tg-join') {
+          // Auth is committed in the shared in-memory client. Reload would lose both
+          // that session and signed Telegram data when Web Storage is unavailable.
+          if (srow) { try { setStudentSession({ id: srow.id, name: srow.name, groupId: srow.group_id ?? '' }) } catch { /* optional legacy hint */ } }
+          rememberCabinet('student')
+          window.location.hash = requestedNext
+          return
+        }
         if (srow || !switchingCabinet) feedback.report({ tone: 'success', title: 'Вход подтверждён', text: 'Открываем ваш кабинет.' })
         if (srow) {
           setStudentSession({ id: srow.id, name: srow.name, groupId: srow.group_id ?? '' })
@@ -156,7 +168,7 @@ function StudentLoginForm({ recovery = false, linkExpired = false, onRecoveryCom
         <AuthHero
           object={mode === 'reset' || mode === 'newpassword' ? 'focus' : 'practice'}
           title={mode === 'reset' ? t('Восстановить пароль') : mode === 'newpassword' ? t('Новый пароль') : t('Вход для ученика')}
-          subtitle={mode === 'login' ? t('Введите email и пароль') : mode === 'reset' ? t('Отправим ссылку для смены пароля') : t('Придумайте пароль не короче 6 символов')}
+          subtitle={mode === 'login' ? fromTelegram ? t('Войди в свой аккаунт Искры, чтобы подключить Telegram. Если аккаунта ещё нет, попроси преподавателя выдать доступ.') : t('Введите email и пароль') : mode === 'reset' ? t('Отправим ссылку для смены пароля') : t('Придумайте пароль не короче 6 символов')}
         />
 
         <form noValidate aria-busy={feedback.busy}

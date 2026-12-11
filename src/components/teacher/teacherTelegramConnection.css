@@ -9,3 +9,14 @@
 .teacher-tg-connection-copy>span{font-size:13px;color:var(--color-text-2);overflow-wrap:anywhere}
 .teacher-tg-connection-copy>.teacher-tg-connection-action{font-size:12px;color:var(--color-accent)}
 @media(max-width:600px){.teacher-tg-connection-row{gap:12px;padding:14px}.teacher-tg-connection-copy>span{font-size:14px}}
+.teacher-tg-field{display:grid;gap:8px;margin:16px 0;font-size:14px;color:var(--color-text-2)}
+.teacher-tg-field>select,.teacher-tg-field>textarea{box-sizing:border-box;width:100%;padding:12px 14px;border:1px solid var(--color-border-medium);border-radius:14px;background:var(--color-bg-2);color:var(--color-text);font:inherit;font-size:16px;line-height:1.5}
+.teacher-tg-field>textarea{resize:vertical;min-height:132px}
+.teacher-tg-preview{margin:16px 0;border:1px solid var(--color-border-medium);border-radius:18px;overflow:hidden;background:var(--color-bg-2)}
+.teacher-tg-preview>img{display:block;width:100%;height:auto}
+.teacher-tg-preview>strong,.teacher-tg-preview>p,.teacher-tg-preview>span{display:block;margin:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.teacher-tg-preview>span{font-size:13px;color:var(--color-text-2)}
+
+.teacher-tg-class .tgg-btn{min-height:44px}
+
+.teacher-tg-field-label{padding-inline:14px}

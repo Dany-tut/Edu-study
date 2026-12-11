@@ -63,6 +63,12 @@ Deno.serve(async (req: Request) => {
   if (!msg || !chat) return new Response("ok");
   let text: string = (msg.text ?? msg.caption ?? "[вложение]").toString().slice(0, 4000);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const classStart = update.message && ['group','supergroup'].includes(chat.type) ? /^\/start(?:@\w+)?\s+(c_[0-9a-f]{32})$/i.exec(text.trim()) : null;
+  if (classStart) {
+    // No class message is sent during connection. Teacher must approve the target in Iskra.
+    await sb.rpc('tg_class_capture', { p_token: classStart[1].toLowerCase(), p_chat: chat.id, p_title: String(chat.title ?? 'Telegram') });
+    return new Response('ok');
+  }
   const teacherStart = update.message && chat.type === "private" ? /^\/start\s+t_([a-f0-9]{32})$/i.exec(text.trim()) : null;
   if (teacherStart) {
     const { data } = await sb.rpc("teacher_lesson_telegram_claim", { p_code: teacherStart[1].toLowerCase(), p_chat: chat.id });

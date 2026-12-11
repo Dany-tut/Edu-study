@@ -36,14 +36,15 @@ export default function TelegramJoinPage({ session }: { session: Session | null 
 
   useEffect(() => {
     if (session === undefined) return
-    if (!join) { setError(ERRORS.link); setStep('error'); return }
+    if (!join) { setError('Не удалось восстановить подключение. Закрой окно и снова нажми «Войти в Искру» в чате с ботом.'); setStep('error'); return }
     if (!join.initData) { setError(ERRORS.noapp); setStep('error'); return }
     if (!signedIn) { window.location.hash = '#/login?next=' + encodeURIComponent('#/tg-join'); return }
     let alive = true
     void supabase.rpc('tg_group_info', { p_token: join.token }).then(({ data, error: e }) => {
       if (!alive) return
       const row = (Array.isArray(data) ? data[0] : data) as Info | null
-      if (e || !row || !row.valid) { setError(ERRORS.link); setStep('error'); return }
+      if (e) { setError('Не удалось проверить ссылку. Проверь интернет и попробуй ещё раз.'); setStep('error'); return }
+      if (!row || !row.valid) { setError(ERRORS.link); setStep('error'); return }
       setInfo(row)
       setStep(row.student_name ? 'confirm' : 'error')
       if (!row.student_name) setError(`${t('Этого аккаунта нет в группе')} «${row.group_name}». ${t('Войди тем логином, который дал преподаватель.')}`)
@@ -70,7 +71,7 @@ export default function TelegramJoinPage({ session }: { session: Session | null 
 
   async function otherAccount() {
     tactile()
-    clearStudentSession()
+    try { clearStudentSession() } catch { /* restricted Telegram WebView */ }
     await supabase.auth.signOut().catch(() => {})
     window.location.hash = '#/login?next=' + encodeURIComponent('#/tg-join')
   }
@@ -115,6 +116,7 @@ export default function TelegramJoinPage({ session }: { session: Session | null 
         {step === 'error' && <>
           <div className="tgj-head"><TgBadge size={28} /><h1>{t('Не получилось')}</h1></div>
           <p className="tgj-lead">{t(error)}</p>
+          {error === 'Не удалось проверить ссылку. Проверь интернет и попробуй ещё раз.' && <button type="button" className="tgj-btn is-accent" onClick={() => window.location.reload()}><OpticalText as="iskra-button-label">{t('Попробовать ещё раз')}</OpticalText></button>}
           {signedIn && join?.initData && <button type="button" className="tgj-btn is-accent" onClick={() => { void otherAccount() }}>
             <OpticalText as="iskra-button-label">{t('Войти другим аккаунтом')}</OpticalText>
           </button>}

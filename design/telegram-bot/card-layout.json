@@ -1,5 +1,19 @@
 [
   {
+    "id": "group",
+    "headingFont": 112,
+    "headingLineHeight": 96,
+    "pillPadding": 22,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Для группы"
+    ],
+    "secondaryLines": [
+      "Важное от",
+      "преподавателя"
+    ]
+  },
+  {
     "id": "assigned",
     "headingFont": 112,
     "headingLineHeight": 96,

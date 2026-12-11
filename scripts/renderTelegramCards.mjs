@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process'
 const fontDir=process.env.TG_FONT_DIR||'/Library/Fonts'
 const fonts=[`${fontDir}/SF-Pro-Display-Heavy.otf`,`${fontDir}/SF-Pro-Text-Semibold.otf`]
 const cards=[
+ ['group','Общий чат',['Для группы'],['Важное от','преподавателя'],'#166e70',.62],
  ['assigned','Домашка',['Новое','задание'],['Срок и задания —','в сообщении ниже'],'#4e3ebe',.55],
  ['submitted','Домашка',['На проверке'],['Работа сдана.','Ждём преподавателя.'],'#4e3ebe',.55],
  ['reminder','Напоминание',['Ещё немного!'],['Домашка ждёт —','закончи сегодня'],'#181246',.6],
@@ -28,7 +29,7 @@ function labelBounds(label){
 }
 const metadata=[]
 for(const[id,label,heading,sub,color,opacity] of cards){
- const art=readFileSync(`design/telegram-bot/card-art/${id==='moved'?'reminder':id==='submitted'?'assigned':id}.jpg`).toString('base64')
+ const art=readFileSync(`design/telegram-bot/card-art/${id==='group'?'lesson':id==='moved'?'reminder':id==='submitted'?'assigned':id}.jpg`).toString('base64')
  const size=heading.length>1?112:id==='welcome'?140:112
  const first=heading.length>1?242:266
  const bounds=labelBounds(label),pillWidth=bounds.width+44
@@ -44,4 +45,4 @@ for(const[id,label,heading,sub,color,opacity] of cards){
  metadata.push({id,headingFont:size,headingLineHeight:96,pillPadding:22,secondaryFont:50,headingLines:heading,secondaryLines:sub})
 }
 writeFileSync('design/telegram-bot/card-layout.json',JSON.stringify(metadata,null,2)+'\n')
-console.log('Rendered 10 cards: titles 112–140 px (was 84), secondary 50 px (was 31).')
+console.log('Rendered 11 cards: titles 112–140 px (was 84), secondary 50 px (was 31).')

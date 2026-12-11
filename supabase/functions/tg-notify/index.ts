@@ -3,6 +3,7 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { buildCard, type Row } from './card.ts';
 import { deliverCard, deletePreviousCard, soundAllowed, DeliveryError, type Telegram } from './deliver.ts';
+import { configureProfile } from './profile.ts';
 import { tgImage } from '../_shared/tgImages.ts';
 Deno.serve(async (req: Request) => {
   const secret = Deno.env.get('REMINDERS_CRON_SECRET');
@@ -18,6 +19,11 @@ Deno.serve(async (req: Request) => {
     });
     return { status: res.status, json: await res.json().catch(() => ({ ok: false, error_code: 502 })) };
   };
+  const command = await req.json().catch(() => ({}));
+  if (command.configure_bot === true) {
+    try { return Response.json(await configureProfile(tg)); }
+    catch { return Response.json({ error: 'profile_update_failed' }, { status: 502 }); }
+  }
   const { data, error } = await sb.rpc('tg_notify_claim', { p_limit: 30 });
   if (error) return Response.json({ error: 'claim_failed' }, { status: 500 });
   let sent = 0, failed = 0, skipped = 0;
