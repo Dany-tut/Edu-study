@@ -51,16 +51,26 @@ function TranscriptionPreview({ data, expanded, onCancel }: {
     ...data.queued.filter(j => j !== lead).map(job => ({ job, queued: true })),
   ]
   const title = lead.lessonTitle || (leadQueued ? t('В очереди') : lead.stage || t('Идёт обработка'))
+  const progress = expanded ? undefined : overallPercent(data.running)
   return (
     <PillContent
       avatar={
         <div style={{
-          width: '100%', height: '100%', background: 'var(--grad-purple)',
+          position: 'relative', width: '100%', height: '100%', background: 'var(--grad-purple)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff',
         }}>
-          <AudioLines size={18} />
+          <AudioLines size={18} aria-hidden />
+          {progress !== undefined && (
+            <svg className="tqw-island-arc" viewBox="0 0 40 40" aria-hidden="true">
+              <circle cx="20" cy="20" r="16.7" stroke="currentColor" opacity={0.28} />
+              <circle cx="20" cy="20" r="16.7" pathLength={100} stroke="currentColor"
+                strokeLinecap="round" opacity={progress > 0 ? 1 : 0}
+                style={{ strokeDasharray: `${progress} 100` }} />
+            </svg>
+          )}
         </div>
       }
+      compactProgress={progress}
       kicker={`${t('Расшифровка')} · ${queueSummary(data, t)}`}
       title={title}
       expanded={expanded}
@@ -88,7 +98,7 @@ const swipeVariants = {
 
 // ── Shared pill content layout ─────────────────────────────────────────────
 function PillContent({
-  avatar, kicker, title, detail, action, expanded,
+  avatar, kicker, title, detail, action, expanded, compactProgress,
 }: {
   avatar: React.ReactNode
   kicker: string
@@ -96,11 +106,13 @@ function PillContent({
   detail: React.ReactNode
   action?: React.ReactNode
   expanded: boolean
+  compactProgress?: number
 }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'flex-start', gap: 12,
-      padding: '9px 24px 14px 9px', width: '100%', boxSizing: 'border-box',
+      padding: compactProgress === undefined ? '9px 24px 14px 9px' : '9px 32px 14px 9px',
+      width: '100%', boxSizing: 'border-box',
     }}>
       <div style={{
         width: 40, height: 40, borderRadius: '50%', overflow: 'hidden',
@@ -138,6 +150,13 @@ function PillContent({
           {detail}
         </motion.div>
       </div>
+
+      {compactProgress !== undefined && (
+        <span className="tqw-island-percent" role="progressbar" aria-label={kicker}
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={compactProgress}>
+          {compactProgress}%
+        </span>
+      )}
 
       {action && (
         <div style={{ flexShrink: 0, alignSelf: 'flex-start', paddingTop: 8 }} onClick={e => e.stopPropagation()}>
@@ -890,17 +909,6 @@ export default function TeacherCompactPill({ transcription = null, onCancelTrans
             </>
           )}
         </motion.div>
-
-        {/* Прогресс расшифровки — тонкая линия по низу островка, пока он свёрнут. */}
-        {!notifActive && !expanded && widgetId === 5 && transcription && transcription.counts.running > 0 && (() => {
-          const pct = overallPercent(transcription.running)
-          return (
-            <div style={{ position: 'absolute', left: 24, right: 24, bottom: 6, height: 2, borderRadius: 2, background: 'var(--color-border)', overflow: 'hidden', pointerEvents: 'none' }}>
-              <div className={pct === undefined ? 'tqw-island-indeterminate' : undefined}
-                style={{ height: '100%', width: pct === undefined ? '34%' : `${pct}%`, background: 'var(--color-accent)', borderRadius: 2, transition: 'width 0.4s ease' }} />
-            </div>
-          )
-        })()}
 
         {/* Live-notification 30 s drain bar */}
         {notifActive && (
