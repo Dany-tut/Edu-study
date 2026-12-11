@@ -3,10 +3,12 @@
 // внутри Telegram (мини-апп, TelegramJoin) — и уведомления подключаются сами.
 // ПК и iPad — окно, iPhone и Android — лист (StickerSurface). Ссылка
 // многоразовая; «Сбросить» делает новую, старая перестаёт работать.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import OpticalText from '../OpticalText'
 import FadeText from '../FadeText'
+import ScrollFade from '../ScrollFade'
+import { ChevronDown } from '../icons/appIcons'
 import StickerSurface, { useStickerSurface } from '../season/stickers/StickerSurface'
 import { TgBadge, TgPlane, nb } from '../StudentTelegram'
 import { supabase } from '../../lib/supabase'
@@ -34,6 +36,9 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
   const kind = useStickerSurface()
   const options: TgGroupOption[] = [{ id: TG_ALL, name: t('Все мои ученики') }, ...groups]
   const [groupId, setGroupId] = useState<string>(initialGroupId || TG_ALL)
+  const [groupsExpanded, setGroupsExpanded] = useState(false)
+  const groupPickerId = useId()
+  const groupPickerButton = useRef<HTMLButtonElement>(null)
   const [url, setUrl] = useState<string | null>(null)
   const [rows, setRows] = useState<Row[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -41,7 +46,12 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
   const [copied, setCopied] = useState(false)
   const generation = useRef(0)
 
-  useEffect(() => { if (open) setGroupId(initialGroupId || TG_ALL) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (open) {
+      setGroupsExpanded(false)
+      setGroupId(initialGroupId || TG_ALL)
+    }
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async (id: string) => {
     const request = ++generation.current
@@ -74,6 +84,24 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
   const waiting = rows?.filter(r => !r.linked) ?? []
   const done = rows?.filter(r => r.linked) ?? []
 
+  function collapseGroups() {
+    setGroupsExpanded(false)
+    groupPickerButton.current?.focus({ preventScroll: true })
+  }
+
+  function selectGroup(id: string) {
+    tactile()
+    collapseGroups()
+    if (id === groupId) return
+    generation.current++
+    setUrl(null)
+    setRows(null)
+    setError('')
+    setBusy(false)
+    setCopied(false)
+    setGroupId(id)
+  }
+
   async function copy() {
     if (!url) return
     tactile()
@@ -104,13 +132,29 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
       <div className={'tgg' + (kind === 'window' ? ' is-window' : '')}>
         <div className="tgg-head"><TgBadge size={28} /><h2>{t('Telegram для группы')}</h2></div>
         <p className="tgg-lead">{nb(t('Отправь ссылку ученикам или в чат группы. Ученик откроет её, войдёт в Искру прямо в Telegram — и уведомления подключатся сами.'))}</p>
-        <div className="tgg-chips" role="radiogroup" aria-label={t('Группа')}>
-          {options.map(g => (
-            <button key={g.id} type="button" data-hover="layer" role="radio" aria-checked={g.id === groupId}
-              className={'tgg-chip' + (g.id === groupId ? ' is-on' : '')} onClick={() => { if (g.id !== groupId) { generation.current++; setUrl(null); setRows(null); setError(''); setBusy(false); setCopied(false) }; tactile(); setGroupId(g.id) }}>
-              <FadeText>{g.name}</FadeText>
-            </button>
-          ))}
+        <div className="tgg-group-picker" onKeyDown={event => {
+          if (event.key !== 'Escape' || !groupsExpanded) return
+          event.preventDefault()
+          event.stopPropagation()
+          collapseGroups()
+        }}>
+          <button ref={groupPickerButton} type="button" data-hover="layer" className="tgg-group-trigger"
+            aria-label={group ? `${t('Группа')}: ${group.name}` : t('Группа')}
+            aria-expanded={groupsExpanded} aria-controls={groupPickerId}
+            onClick={() => setGroupsExpanded(expanded => !expanded)}>
+            <FadeText>{group?.name ?? t('Группа')}</FadeText>
+            <ChevronDown size={16} aria-hidden />
+          </button>
+          <div id={groupPickerId} hidden={!groupsExpanded} role="group" aria-label={t('Группа')}>
+            {groupsExpanded && <ScrollFade maxHeight="min(11rem, 26dvh)" fadeHeight={12} overlayScrollbar>
+              <div className="tgg-chips">
+                {options.map(g => <button key={g.id} type="button" data-hover="layer" aria-pressed={g.id === groupId}
+                  className="tgg-chip" onClick={() => selectGroup(g.id)}>
+                  <FadeText>{g.name}</FadeText>
+                </button>)}
+              </div>
+            </ScrollFade>}
+          </div>
         </div>
         {groupId === TG_ALL && <p className="tgg-lead">{nb(t('Одна ссылка для всех: и группы, и индивидуальные, и те, кто занимается только по курсу.'))}</p>}
         <div className="tgg-card">
