@@ -9,9 +9,9 @@ async function invoke(secret,header,body,claim='Анна',parent=false,stops={})
  let handler,writes=0
  const rpcs=[],replies=[],logged=[]
  const db={from(table){return {upsert(row){writes++;logged.push(row.last_message_text);return {select(){return {single:async()=>({data:{id:'fixture-thread'},error:null})}}}},async insert(row){writes++;logged.push(row.text);return {error:null}}}},
-  async rpc(name,args){rpcs.push([name,args]);return {data:name==='tg_link_claim'?claim:(name in stops?stops[name]:1),error:null}}}
- const fetch=async(url,init)=>{replies.push(JSON.parse(init.body).text);return new Response('{}')}
- vm.runInNewContext(source,{Request,Response,Date,JSON,fetch,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:'fixture'},serve:fn=>handler=fn},createClient:()=>db,handleParentCommand:async()=>parent})
+  async rpc(name,args){rpcs.push([name,args]);return {data:name==='tg_link_claim'?claim:(name in stops?stops[name]:name==='teacher_lesson_telegram_stop'?false:1),error:null}}}
+ const fetch=async(url,init)=>{const payload=JSON.parse(init.body);replies.push(payload.text??payload.caption);return Response.json({ok:true})}
+ vm.runInNewContext(source,{Request,Response,Date,JSON,fetch,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:'fixture'},serve:fn=>handler=fn},createClient:()=>db,tgImage:(base,name)=>base+'/telegram/cards/'+name+'.jpg?v=20261211-readable',handleParentCommand:async()=>parent})
  const response=await handler(new Request('https://fixture.invalid',{method:'POST',headers:{'content-type':'application/json',...(header?{'x-telegram-bot-api-secret-token':header}:{})},body:JSON.stringify(body)}))
  return {status:response.status,writes,rpcs,replies,logged}
 }
@@ -26,7 +26,7 @@ assert.equal(plain.rpcs.length,0,'обычное сообщение не тро�
 const code='0123456789abcdef0123456789abcdef'
 const start=await invoke('configured','configured',{message:{...msg.message,text:`/start ${code}`}})
 assert.deepEqual(JSON.parse(JSON.stringify(start.rpcs)),[['tg_link_claim',{p_code:code,p_chat:1,p_username:null,p_first_name:'Fixture'}]])
-assert.match(start.replies[0],/^Анна, готово!/)
+assert.match(start.replies[0],/Анна, готово!/)
 assert.ok(start.logged.every(t=>!t.includes(code)),'код ссылки записан в журнал диалогов')
 const stale=await invoke('configured','configured',{message:{...msg.message,text:`/start ${code}`}},null)
 assert.match(stale.replies[0],/устарела/)
@@ -38,10 +38,10 @@ assert.equal((await invoke('configured','configured',{edited_message:{...msg.mes
 // /stop гасит обе подписки: родительские отчёты и напоминания ученику.
 const stopMsg={message:{...msg.message,text:'/stop'}}
 const both=await invoke('configured','configured',stopMsg)
-assert.deepEqual(JSON.parse(JSON.stringify(both.rpcs)).map(r=>r[0]).sort(),['parent_contact_stop_chat','tg_unlink_chat'])
+assert.deepEqual(JSON.parse(JSON.stringify(both.rpcs)).map(r=>r[0]).sort(),['parent_contact_stop_chat','teacher_lesson_telegram_stop','tg_unlink_chat'])
 assert.match(both.replies[0],/отчёты и напоминания/)
 const onlyStudent=await invoke('configured','configured',stopMsg,'Анна',false,{parent_contact_stop_chat:0})
-assert.match(onlyStudent.replies[0],/Напоминания отключены/)
+assert.match(onlyStudent.replies[0],/Уведомления отключены/)
 assert.equal(onlyStudent.writes,2,'/stop ученика пишется в обращения, как раньше')
 const onlyParent=await invoke('configured','configured',stopMsg,'Анна',false,{tg_unlink_chat:0})
 assert.match(onlyParent.replies[0],/отчёты больше не придут/)
@@ -52,4 +52,11 @@ assert.equal(nobody.replies.length,0)
 const par=await invoke('configured','configured',msg,'Анна',true)
 assert.deepEqual(pick(par),{status:200,writes:0})
 assert.equal(par.rpcs.length,0,'команда родителя не трогает привязку ученика')
-console.log('Telegram webhook: 16 authorization/handler cases passed; parent /start handled by parentLink; /stop stops both subscriptions; missing configuration denies writes; /start code links privately without logging the code; /stop unlinks')
+const classToken='c_'+'a'.repeat(32)
+const classChat=await invoke('configured','configured',{message:{...msg.message,text:'/start@IskraPlatformBot '+classToken,chat:{id:-11,type:'supergroup',title:'Fixture class'}}})
+assert.deepEqual(JSON.parse(JSON.stringify(classChat.rpcs)),[['tg_class_capture',{p_token:classToken,p_chat:-11,p_title:'Fixture class'}]])
+assert.equal(classChat.replies.length,0,'connection must not publish anything to class')
+assert.equal(classChat.writes,0,'connect token must not reach dialog log')
+const privateClass=await invoke('configured','configured',{message:{...msg.message,text:'/start '+classToken}})
+assert(!privateClass.rpcs.some(x=>x[0]==='tg_class_capture'))
+console.log('Telegram webhook: 18 authorization/handler cases passed; parent /start handled by parentLink; /stop stops both subscriptions; missing configuration denies writes; /start code links privately without logging the code; /stop unlinks')
