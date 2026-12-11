@@ -227,12 +227,12 @@ export default function MobileTeacherProfile({ onOpenJournal, onOpenWidgets, onO
   }
 
   const adminShortcuts = [
+    { id: 'online', label: t('Онлайн'), Icon: Activity },
     { id: 'users', label: t('Пользователи'), Icon: Users },
-    { id: 'online', label: t('Сейчас на сайте'), Icon: Activity },
-    { id: 'requests', label: t('Заявки'), Icon: ClipboardList },
-    { id: 'data', label: t('Данные'), Icon: Database },
-    { id: 'test-data', label: t('Тестовые данные'), Icon: Database },
     { id: 'analytics', label: t('Аналитика'), Icon: BarChart3 },
+    { id: 'data', label: t('Данные'), Icon: Database },
+    { id: 'requests', label: t('Заявки'), Icon: ClipboardList },
+    { id: 'test-data', label: t('Моки'), Icon: Database },
   ] as const
   const moreName = nameOverride ?? m.name
   const detailTitles = {

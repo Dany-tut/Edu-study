@@ -715,12 +715,22 @@ export default function TeacherAdminPage({ onBack, sheetSection }: {
         </div>
 
         {/* Tabs */}
-        {/* Восемь вкладок шире полосы на узком ПК: ряд прокручивается под фейдом,
+        {/* На узком ПК вкладки прокручиваются под фейдом,
             а не вылезает за край дорожки. */}
         <HScrollFade gap={0} padTop={0} padBottom={0} style={{ marginBottom: 24 }}>
         <Segmented
           variant="mode" value={tab} onChange={setTab} style={{ maxWidth: 'none', flexShrink: 0 }}
-          items={([['overview', t('Обзор'), Database], ['data', t('Данные'), BookOpen], ['test-data', t('Тестовые данные'), RefreshCw], ['analytics', t('Аналитика'), BarChart3], ['online', t('Сейчас на сайте'), Activity], ['users', t('Пользователи'), Users], ['requests', t('Заявки'), Inbox], ['dictionary', t('Словарь'), AudioLines], ['features', t('Функции'), ToggleRight]] as const).map(([id, label, icon]) => ({ id, label, icon }))}
+          items={([
+            ['online', t('Онлайн'), Activity],
+            ['overview', t('Обзор'), Database],
+            ['users', t('Пользователи'), Users],
+            ['analytics', t('Аналитика'), BarChart3],
+            ['data', t('Данные'), BookOpen],
+            ['requests', t('Заявки'), Inbox],
+            ['dictionary', t('Словарь'), AudioLines],
+            ['features', t('Функции'), ToggleRight],
+            ['test-data', t('Моки'), RefreshCw],
+          ] as const).map(([id, label, icon]) => ({ id, label, icon }))}
         />
         </HScrollFade>
 

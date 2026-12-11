@@ -49,7 +49,7 @@ export default function AdminTestData() {
       if (mounted.current) setBusy(false)
     }
   }
-  return <section className="admin-test-data" aria-label={t('Тестовые данные')} aria-busy={busy}>
+  return <section className="admin-test-data" aria-label={t('Моки')} aria-busy={busy}>
     <header><div><h2>{t('Данные для проверки Искры')}</h2><p>{t('Вымышленные ученики, журнал, домашки, оценки и календарь связаны между собой.')}</p></div>
       <div className="admin-test-data-actions"><button type="button" data-hover="layer" className="admin-test-data-primary" disabled={busy || status === undefined} onClick={() => void refresh()}>
         <RefreshCw size={18} aria-hidden="true" /><OpticalText as="iskra-button-label">{t(busy ? 'Обновляем' : status ? 'Обновить на 20 дней' : 'Создать тестовый набор')}</OpticalText>

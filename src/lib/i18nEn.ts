@@ -7496,6 +7496,7 @@ export const EN: Record<string, string> = {
   "Обновить тестовый календарь": "Refresh test calendar",
   "Пора обновить": "Time to refresh",
   "Тестовые данные": "Test data",
+  "Моки": "Mocks",
   "Данные для проверки Искры": "Data for testing Iskra",
   "Вымышленные ученики, журнал, домашки, оценки и календарь связаны между собой.": "Fictional students, journal, homework, grades and calendar are linked together.",
   "Перечитать": "Reload",
