@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { checkCourseLessonRemoval } from '../src/lib/courseLessonRemoval.ts'
+import { courseRosterChange } from '../src/lib/courseRosterDiagnostics.ts'
 import { applyCourseDraftIntent, courseDraftIntent, openCourseRecovery, rebaseCourseAfterVideoUpdate } from '../src/lib/courseDraftRecovery.ts'
 import * as tabA from '../src/lib/courseDurableDraft.ts?tab-a'
 import * as tabB from '../src/lib/courseDurableDraft.ts?tab-b'
@@ -14,6 +15,18 @@ assert.deepEqual(checkCourseLessonRemoval(request, [scheduled]), { status: 'sche
 assert.deepEqual(checkCourseLessonRemoval(request, []), { status: 'unverified' })
 assert.deepEqual(checkCourseLessonRemoval(request, [{ ...scheduled, schedule_lessons: [] }]), { status: 'ready' })
 assert.deepEqual(checkCourseLessonRemoval([request[0]], []), { status: 'ready' })
+
+const serverRefs = ['lesson-a', 'lesson-b', 'lesson-c', 'lesson-d']
+const draftRefs = ['lesson-a', 'lesson-c', 'lesson-d']
+const wireRefs = ['lesson-a', 'lesson-d']
+assert.deepEqual(courseRosterChange(serverRefs, draftRefs).removed_refs, ['lesson-b'])
+assert.deepEqual(courseRosterChange(draftRefs, wireRefs).removed_refs, ['lesson-c'])
+assert.equal(courseRosterChange(wireRefs, [...wireRefs].reverse()), null)
+assert.equal(courseRosterChange(wireRefs, [...wireRefs, 'lesson-a']).duplicate_count, 1)
+const bulkDiff = courseRosterChange(['private@example.com', ...Array.from({ length: 40 }, (_, i) => `lesson-${i}`)], [])
+assert.equal(bulkDiff.removed_count, 41)
+assert.equal(bulkDiff.removed_refs.length, 30)
+assert.equal(bulkDiff.removed_refs.includes('private@example.com'), false)
 
 const kv = new Map([['sb-test-auth-token', JSON.stringify({ user: { id: 'owner' } })]])
 globalThis.localStorage = {
@@ -65,5 +78,5 @@ for (const sameField of [{ videoUrl: 'different' }, { chapterVariants: {} }, { t
 }
 assert.equal(rebaseCourseAfterVideoUpdate(driveSource, { ...homeworkDraft, lessons: homeworkDraft.lessons.slice(1) }, r2Fresh), null)
 assert.equal(rebaseCourseAfterVideoUpdate(driveSource, homeworkDraft, { ...r2Fresh, title: 'Other write' }), null)
-assert.match(readFileSync('src/pages/teacher/TeacherCourseEditorPage.tsx', 'utf8'), /void removeLessons\(selectedIds\)/)
-console.log('PASS course resume: protected calendar rows, newer draft survives old ACK, original A4 plus remote A5 and local edits')
+assert.match(readFileSync('src/pages/teacher/TeacherCourseEditorPage.tsx', 'utf8'), /void removeLessons\(selectedIds, 'bulk'\)/)
+console.log('PASS course resume: protected calendar rows, newer draft survives old ACK, independent edits and bounded roster diagnostics')

@@ -28,7 +28,10 @@ import{createAuthDataChangeGuard}from'./src/lib/authDataChange';
 import{openCourseRecovery,courseDraftIntent,applyCourseDraftIntent,isAmbiguousLegacyRecovery,normalizeLegacyDraftFiles}from'./src/lib/courseDraftRecovery';
 import {readDurableCourseDraft,writeDurableCourseDraft} from './src/lib/courseDurableDraft';
 import{ordinaryContentPlan}from'./src/lib/courseOrdinaryDelta';
-let metadataResolve,heavyResolve,metadataCalls=0,heavyCalls=0,authHandler,calls=[];
+import{lessonShortIdMap}from'./src/lib/lessonReferences';
+import{courseRosterChange,courseRosterTabId}from'./src/lib/courseRosterDiagnostics';
+let metadataResolve,heavyResolve,metadataCalls=0,heavyCalls=0,authHandler,calls=[],events=[];
+const trackEvent=(event,meta)=>events.push({event,meta});
 const getOwnerId=async()=>window.__fixture.owner;
 const getSessionUser=async()=>({id:window.__fixture.owner});
 const supabase={auth:{onAuthStateChange(cb){authHandler=cb;queueMicrotask(()=>cb('INITIAL_SESSION',{user:{id:window.__fixture.owner,role:'authenticated',app_metadata:{}}}));return{data:{subscription:{unsubscribe(){}}}}}},from(){return{select(){return this},eq(){return this},abortSignal(){return this},single(){heavyCalls++;return new Promise(r=>heavyResolve=r)}}}};
@@ -45,7 +48,7 @@ const publicationPending=false,unsaved=useRef(false),setCourseEdited=()=>{};
 const pendingAutosave=useRef(null),latestDraftKey=useRef("fixture"),latestSnapshot=useRef(c=>c),latestCourse=useRef(course);latestCourse.current=course;
 function runAutosave(c){calls.push(structuredClone(c));return Promise.resolve(true)}
 ${autosave}
-window.api={get(){return{course,editRevision,baseline:confirmedContent.current,scope:readScope.current,calls,metadataCalls,heavyCalls}},edit(title){setCourse(c=>({...c,title}))},
+window.api={get(){return{course,editRevision,baseline:confirmedContent.current,scope:readScope.current,calls,events,metadataCalls,heavyCalls}},edit(title){setCourse(c=>({...c,title}))},
  wire(){const baseline=confirmedContent.current;return ordinaryContentPlan(baseline.serialized,courseContentSnapshot(course,baseline.lessons),baseline.modules)?.wire},
  metadata(){metadataResolve(window.__fixture.envelope)},heavy(mixed=false){const f=window.__fixture;heavyResolve({data:{id:f.witness.courseId,created_by:f.owner,updated_at:mixed?'2026-11-22T01:00:02Z':f.witness.courseUpdatedAt,course_modules:f.witness.modules,lessons:f.rows},error:null})},signout(){authHandler('SIGNED_OUT',null)}};
 return null;}createRoot(document.getElementById('root')).render(<App/>);`
@@ -87,6 +90,7 @@ try{
    p=await fixture({base:staleSession,draft});
    await finishHydration(p);await p.waitForFunction(()=>window.api.get().calls.length===1);
    s=await get(p);assert.equal(s.baseline.lessons.length,80);
+   assert.equal(s.events.some(entry=>entry.event==='course_roster_recovery'),false);
    assert.equal(s.baseline.serialized.rawLessons['qa-0'].materials.qaHiddenRoot.protected,true);
    assert.equal(s.baseline.serialized.rawLessons['qa-0'].materials.workbook.qaHidden,'nested');
    assert.equal(s.course.lessons[0].files.workbook.qaHidden,undefined);
@@ -96,7 +100,20 @@ try{
    assert.deepEqual(wire.p_lesson_patches,edit==='course'?[]:[{id:rows[0].id,short_id:'qa-0',set:{description:'RECOVERED LESSON'}}]);
    await p.close();
  }
+ const incomplete = structuredClone(loaded)
+ incomplete.lessons = incomplete.lessons.filter(lesson => !['qa-6', 'qa-7'].includes(lesson.id))
+ incomplete.modules[0].lessonIds = incomplete.lessons.map(lesson => lesson.id)
+ p=await fixture({base:staleSession,draft:incomplete});await finishHydration(p)
+ s=await get(p)
+ const roster=s.events.find(entry=>entry.event==='course_roster_recovery')?.meta
+ assert.equal(roster?.tab_source,'session_draft')
+ assert.equal(roster?.server_to_draft.before,80)
+ assert.equal(roster?.server_to_draft.after,78)
+ assert.deepEqual(roster?.server_to_draft.removed_refs,['qa-6','qa-7'])
+ assert.equal(roster?.draft_to_editor,null)
+ assert.equal(JSON.stringify(roster).includes('SERVER DESCRIPTION'),false)
+ await p.close()
  assert.deepEqual(errors,[]);
- console.log('PASS actual F5/hydration effects: clean fully loaded session refreshes without saving; course and lesson drafts use independent raw80 baseline; 0/1 lesson patches, hidden materials and timecodes preserved')
+ console.log('PASS actual F5/hydration effects: 0/1 lesson patches; hidden fields preserved; incomplete draft reports exact 80→78 roster and unchanged drafts stay quiet')
 
 }finally{await browser.close();await new Promise(r=>server.close(r))}

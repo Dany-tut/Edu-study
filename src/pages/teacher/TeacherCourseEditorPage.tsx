@@ -57,6 +57,7 @@ import { captureConfirmedBaseline, baselineCanDriveDelta, stampKey, type Confirm
 import { prepareConfirmedSnapshot, advanceConfirmedContent } from '../../lib/courseContentAcknowledgement'
 import { createWideContentDelta, prepareWideConfirmedSnapshot, createWideContentAcknowledgement, WideContentPreservationError, type WideContentDelta } from '../../lib/courseWideDelta'
 import { checkCourseLessonRemoval } from '../../lib/courseLessonRemoval'
+import { courseRosterChange, courseRosterTabId } from '../../lib/courseRosterDiagnostics'
 import { isScheduledDeletionBlocked, keepOmittedCourseLessons } from '../../lib/courseScheduledSaveRecovery'
 import { applyCourseDraftIntent, courseDraftIntent, isAmbiguousLegacyRecovery, normalizeLegacyDraftFiles, openCourseRecovery, rebaseCourseAfterVideoUpdate, type CourseDraft } from '../../lib/courseDraftRecovery'
 import { courseContentSnapshot, courseContentDelta, courseDeltaProbeEnabled, type CourseContentSnapshot } from '../../lib/courseContentDelta'
@@ -5896,7 +5897,7 @@ export function RightPanelLessons({
     if (activeModuleId === id) setActiveModuleId(null)
   }
 
-  async function removeLessons(ids: ReadonlySet<string>) {
+  async function removeLessons(ids: ReadonlySet<string>, action: 'single' | 'bulk') {
     if (removalCheck.current || course.metadataPending || course.heavyPending || !ids.size) return
     const scope = visibilityCourse
     const notify = (text: string) => setRemovalNotice({ course: scope, text })
@@ -5908,6 +5909,17 @@ export function RightPanelLessons({
         persisted: !!lesson.persistedShortId,
       }))
       if (!requested.length) return
+      const reportRemoval = (result: 'accepted' | 'scheduled' | 'unverified', scheduledIds?: string[]) => {
+        try {
+          trackEvent('course_lesson_removal', {
+            course: scope, editor_tab: courseRosterTabId(), action, result,
+            selection: courseRosterChange(requested.map(lesson => lesson.shortId), []),
+            scheduled: scheduledIds && courseRosterChange(
+              requested.filter(lesson => scheduledIds.includes(lesson.id)).map(lesson => lesson.shortId), [],
+            ),
+          })
+        } catch { /* Diagnostics do not affect course edits. */ }
+      }
       const controller = new AbortController()
       removalCheck.current = controller
       const active = () => !controller.signal.aborted && removalScope.current === scope
@@ -5921,16 +5933,15 @@ export function RightPanelLessons({
         if (result.status === 'unverified') throw new Error('Lesson identity could not be verified')
         if (result.status === 'scheduled') {
           notify(t('У этих уроков есть занятия в календаре. Чтобы сохранить историю, их можно скрыть кнопкой с глазом.'))
-          try {
-            trackEvent('course_lesson_removal_blocked', {
-              course: scope,
-              lesson_refs: requested.filter(lesson => result.ids.includes(lesson.id)).map(lesson => lesson.shortId),
-            })
-          } catch { /* Telemetry does not affect course edits. */ }
+          reportRemoval('scheduled', result.ids)
           return
         }
+        reportRemoval('accepted')
       } catch {
-        if (active()) notify(t('Не удалось проверить расписание. Уроки остались в курсе.'))
+        if (active()) {
+          notify(t('Не удалось проверить расписание. Уроки остались в курсе.'))
+          reportRemoval('unverified')
+        }
         return
       } finally {
         if (removalCheck.current === controller) removalCheck.current = null
@@ -5948,7 +5959,7 @@ export function RightPanelLessons({
   }
 
   function deleteLesson(lessonId: string) {
-    void removeLessons(new Set([lessonId]))
+    void removeLessons(new Set([lessonId]), 'single')
   }
 
   function moveLessonToModule(lessonId: string, targetModuleId: string, targetIndex: number) {
@@ -6041,7 +6052,7 @@ export function RightPanelLessons({
   }
 
   function bulkDelete() {
-    void removeLessons(selectedIds)
+    void removeLessons(selectedIds, 'bulk')
   }
 
   return (
@@ -6772,6 +6783,23 @@ export default function TeacherCourseEditorPage() {
         else restored = local
         recoveryBlocked.current = !fresh || !restored
         restored ??= local
+        if (pair) {
+          try {
+            const serverRefs = pair.baseline.lessons.map(lesson => lesson.shortId)
+            const localIds = lessonShortIdMap(courseKey, local.lessons)
+            const restoredIds = lessonShortIdMap(courseKey, restored.lessons)
+            const localRefs = local.lessons.map(lesson => localIds[lesson.id])
+            const restoredRefs = restored.lessons.map(lesson => restoredIds[lesson.id])
+            const serverToDraft = courseRosterChange(serverRefs, localRefs)
+            const draftToEditor = courseRosterChange(localRefs, restoredRefs)
+            if (serverToDraft || draftToEditor) trackEvent('course_roster_recovery', {
+              course: courseKey, editor_tab: courseRosterTabId(), tab_source: tabSource,
+              draft_stamp: stampKey(local.serverStamp), server_stamp: stampKey(pair.baseline.stamp),
+              recovery: recoveryBlocked.current ? 'blocked' : recoveryIntent ? 'intent' : 'legacy',
+              server_to_draft: serverToDraft, draft_to_editor: draftToEditor,
+            })
+          } catch { /* Diagnostics do not affect draft recovery. */ }
+        }
       }
       if (fresh && !recoveryBlocked.current && (!recoveredDraft || recoveryIntent || stampKey(fresh.serverStamp) === stampKey(course.serverStamp))) draftSource.current = fresh
       reconcileCourse(c => {
@@ -6849,6 +6877,33 @@ export default function TeacherCourseEditorPage() {
       try { sessionStorage.setItem('ce-session', JSON.stringify(persistedSnapshot(latestCourse.current, false))) } catch { /* storage quota */ }
     }
   }
+
+  const previousRoster = useRef<{ course: string; revision: number; lessons: CourseEdData['lessons'] } | null>(null)
+  useEffect(() => {
+    const shortId = course.dbCourseId
+    if (!shortId || course.metadataPending || course.heavyPending) {
+      previousRoster.current = null
+      return
+    }
+    const previous = previousRoster.current
+    previousRoster.current = { course: shortId, revision: editRevision, lessons: course.lessons }
+    if (previous?.course !== shortId) return
+    if (previous.lessons.length === course.lessons.length && previous.lessons.every((lesson, index) =>
+      lesson.id === course.lessons[index].id && lesson.persistedShortId === course.lessons[index].persistedShortId,
+    )) return
+    const beforeIds = lessonShortIdMap(shortId, previous.lessons)
+    const afterIds = lessonShortIdMap(shortId, course.lessons)
+    const change = courseRosterChange(previous.lessons.map(lesson => beforeIds[lesson.id]),
+      course.lessons.map(lesson => afterIds[lesson.id]))
+    if (!change) return
+    try {
+      trackEvent('course_roster_editor', {
+        course: shortId, editor_tab: courseRosterTabId(), tab_source: tabSource,
+        source: editRevision === previous.revision ? 'reconcile' : 'edit',
+        editor_revision: editRevision, editor_stamp: stampKey(course.serverStamp), ...change,
+      })
+    } catch { /* Diagnostics do not affect course edits. */ }
+  }, [course.dbCourseId, course.metadataPending, course.heavyPending, course.lessons, course.serverStamp, editRevision, tabSource])
 
   // ── Сверка с сидом ─────────────────────────────────────────────────────────
   //
@@ -7627,6 +7682,7 @@ export default function TeacherCourseEditorPage() {
   }
 
   async function syncCourseNow(edited: CourseEdData, rebaseSource?: CourseEdData): Promise<boolean> {
+    const saveRevision = (rebaseSource ?? edited) === latestCourse.current ? draftSeq.current : undefined
     // Убранные только в редакторе файлы урока не стираем у учеников: пишем
     // прежние, подтверждённые сервером, пока учитель не нажмёт «Убрать у учеников».
     const confirmedFiles = confirmedLessonFiles(confirmedContent.current?.serialized.lessons)
@@ -8015,17 +8071,45 @@ export default function TeacherCourseEditorPage() {
       // SQL writes only DISTINCT fields and applies explicit access intents in
       // the same transaction; never regenerate JSON from a lossy UI projection.
       if (ordinaryScope && contentBase && ordinaryCanonical && !reviewedContentOverwrite.current) {
+        const editorRefs = c.lessons.map(lesson => payload.shortIdByLessonId[lesson.id])
+        const serverToEditor = courseRosterChange(contentBase.lessons.map(lesson => lesson.shortId), editorRefs)
+        const reportRosterSave = (result: 'blocked_version' | 'blocked_snapshot' | 'blocked_dispatch' | 'blocked_compaction'
+          | 'rejected' | 'unverified_ack' | 'confirmed',
+          sent?: readonly string[], echoed?: readonly string[], code?: string) => {
+          try {
+            const editorToRequest = sent ? courseRosterChange(editorRefs, sent) : null
+            const requestToReply = sent && echoed ? courseRosterChange(sent, echoed) : null
+            if (!serverToEditor && !editorToRequest && !requestToReply) return
+            trackEvent(result === 'confirmed' ? 'course_roster_save' : 'operation_failed', {
+              operation: 'course_roster_save', rpc: 'save_course_content_full', result, course: shortId, editor_tab: courseRosterTabId(),
+              tab_source: tabSource, editor_revision: saveRevision, baseline_stamp: stampKey(contentBase.stamp),
+              editor_stamp: stampKey(c.serverStamp), server_count: contentBase.lessons.length,
+              editor_count: editorRefs.length, request_count: sent?.length, reply_count: echoed?.length,
+              server_to_editor: serverToEditor, editor_to_request: editorToRequest, request_to_reply: requestToReply,
+              sqlstate: code && /^[a-z0-9]{5}$/i.test(code) ? code : undefined,
+            })
+          } catch { /* Diagnostics do not affect course saves. */ }
+        }
         if (!baselineCanDriveDelta(contentBase, { courseShortId: shortId, baselineStamp: baselineStamp.current, scope: readScope.current })) {
+          reportRosterSave('blocked_version')
           return blocked('conflict', 'conflict', t('Версия курса изменилась. Черновик сохранён; проверьте изменения перед повторным сохранением.'))
         }
         const full = prepareFullPreservedSnapshot(contentBase, ordinaryCanonical, readScope.current)
         if (!full) {
+          reportRosterSave('blocked_snapshot')
           return blocked('lessons', 'preservation', t('Не удалось безопасно сохранить изменение содержимого. Черновик сохранён на устройстве.'))
         }
         const fullDispatch = prepareFullContentDispatch(contentBase, ordinaryCanonical, readScope.current)
-        if (!fullDispatch) { return blocked('lessons', 'preservation', t('Не удалось проверить состав курса. Черновик сохранён.')) }
+        if (!fullDispatch) {
+          reportRosterSave('blocked_dispatch')
+          return blocked('lessons', 'preservation', t('Не удалось проверить состав курса. Черновик сохранён.'))
+        }
         const compactLessons = compactFullLessons(fullDispatch, readScope.current, confirmedContent.current)
-        if (!compactLessons) { return blocked('lessons', 'preservation', t('Не удалось проверить исходные данные курса. Черновик сохранён.')) }
+        if (!compactLessons) {
+          reportRosterSave('blocked_compaction')
+          return blocked('lessons', 'preservation', t('Не удалось проверить исходные данные курса. Черновик сохранён.'))
+        }
+        const sentRefs = compactLessons.flatMap(row => typeof row.short_id === 'string' ? [row.short_id] : [])
         const fullRequest = {
           p_short_id: shortId, p_baseline: contentBase.stamp,
           p_course: full.snapshot.course, p_modules: full.snapshot.modules,
@@ -8045,6 +8129,7 @@ export default function TeacherCourseEditorPage() {
           })
         } catch { /* Numeric diagnostics cannot change a committed acknowledgement. */ }
         if (error || !saved) {
+          reportRosterSave('rejected', sentRefs, undefined, error?.code)
           setScheduledDeletionBlocked(isScheduledDeletionBlocked(error))
           if ((error?.code === 'PT409' || error?.code === '40001') && error.message?.startsWith('ISKRA_COURSE_CONFLICT:')) {
             return await resolveSaveConflict(error.message.slice('ISKRA_COURSE_CONFLICT:'.length), error.code)
@@ -8053,8 +8138,13 @@ export default function TeacherCourseEditorPage() {
         }
         confirmedContent.current = advanceFullContentDispatch(fullDispatch, saved, readScope.current, confirmedContent.current)
         if (!confirmedContent.current) {
+          const echoedRefs = Array.isArray(saved.lesson_witness) ? saved.lesson_witness.flatMap(
+            (row: { short_id?: unknown } | null) => typeof row?.short_id === 'string' ? [row.short_id] : [],
+          ) : undefined
+          reportRosterSave('unverified_ack', sentRefs, echoedRefs)
           return blocked('lessons', 'preservation', t('Сервер не подтвердил полный состав курса. Черновик сохранён; откройте курс заново для проверки.'))
         }
+        reportRosterSave('confirmed', sentRefs, confirmedContent.current.lessons.map(lesson => lesson.shortId))
         courseDbId = saved.course_id; writeStamp = saved.stamp; wrote = true
         const shortIds = payload.shortIdByLessonId
         if (c.lessons.some(l => shortIds[l.id] && shortIds[l.id] !== l.id)) {
