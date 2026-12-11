@@ -2,7 +2,8 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { buildCard, type Row } from './card.ts';
-import { deliverCard, retireCard, soundAllowed, DeliveryError, type Telegram } from './deliver.ts';
+import { deliverCard, deletePreviousCard, soundAllowed, DeliveryError, type Telegram } from './deliver.ts';
+import { tgImage } from '../_shared/tgImages.ts';
 Deno.serve(async (req: Request) => {
   const secret = Deno.env.get('REMINDERS_CRON_SECRET');
   if (!secret || req.headers.get('x-reminders-secret') !== secret) return new Response('forbidden', { status: 403 });
@@ -29,7 +30,7 @@ Deno.serve(async (req: Request) => {
     let receipt: Awaited<ReturnType<typeof deliverCard>>;
     try {
       const image = buildCard(row, app, now).image;
-      receipt = await deliverCard(row, tg, app, `${images}/telegram/cards/${image}.jpg`, sound, now);
+      receipt = await deliverCard(row, tg, app, tgImage(images, image), sound, now);
     } catch (error) {
       failed++;
       const result = error instanceof DeliveryError ? error.result
@@ -48,8 +49,20 @@ Deno.serve(async (req: Request) => {
     });
     if (marked.error || marked.data !== true) return Response.json({ error: 'mark_failed', sent }, { status: 500 });
     sent++;
-    if (receipt.replaced) await retireCard(row, tg, now).catch(() => {});
+
     await new Promise(resolve => setTimeout(resolve, 40));
   }
-  return Response.json({ sent, failed, skipped });
+  const pending = await sb.rpc('tg_notify_retire_claim', { p_limit: 30 });
+  if (pending.error) return Response.json({ error: 'retire_claim_failed', sent }, { status: 500 });
+  let retired = 0;
+  for (const old of pending.data ?? []) {
+    let result: { ok: boolean; error?: string; retry?: boolean; retryAfter?: number } = { ok: true };
+    try { await deletePreviousCard(old.chat_id, old.message_id, tg); }
+    catch (error) { result = error instanceof DeliveryError ? error.result : { ok: false, error: 'network', retry: true, retryAfter: 120 }; }
+    const marked = await sb.rpc('tg_notify_retire_mark', { p_id: old.id, p_attempt: old.attempt,
+      p_ok: result.ok, p_error: result.error ?? null, p_retry: result.retry ?? false, p_retry_after: result.retryAfter ?? 120 });
+    if (marked.error) return Response.json({ error: 'retire_mark_failed', sent, retired }, { status: 500 });
+    if (result.ok) retired++;
+  }
+  return Response.json({ sent, failed, skipped, retired });
 });

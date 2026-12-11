@@ -1,3 +1,4 @@
+import TeacherTelegramConnection from '../../components/teacher/TeacherTelegramConnection'
 import OpticalText from '../../components/OpticalText'
 import './teacherProfileHeader.css'
 import FadeText from '../../components/FadeText'
@@ -543,6 +544,7 @@ export default function TeacherProfileSettingsPage({ friends, embedded, onNameSa
           </div>
         </div>}
         {section === 'settings' && !embedded && <>
+          <TeacherTelegramConnection />
           {isAdmin && <div className="profile-card">
             <h3>{t('Тестовые данные')}</h3>
             <p>{t('В журнале и группах набор помечен «[Тест]».')}</p>

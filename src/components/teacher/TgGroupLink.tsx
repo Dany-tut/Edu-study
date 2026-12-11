@@ -3,7 +3,7 @@
 // внутри Telegram (мини-апп, TelegramJoin) — и уведомления подключаются сами.
 // ПК и iPad — окно, iPhone и Android — лист (StickerSurface). Ссылка
 // многоразовая; «Сбросить» делает новую, старая перестаёт работать.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import OpticalText from '../OpticalText'
 import FadeText from '../FadeText'
@@ -39,25 +39,33 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const generation = useRef(0)
 
   useEffect(() => { if (open) setGroupId(initialGroupId || TG_ALL) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async (id: string) => {
-    setUrl(null); setRows(null); setError('')
+    const request = ++generation.current
+    setUrl(null); setRows(null); setError(''); setCopied(false)
+    setBusy(false)
     const [link, status] = await Promise.all([fetchLink(id), supabase.rpc('tg_group_status', { p_group: id === TG_ALL ? null : id })])
+    if (generation.current !== request) return
     if (!link) setError('Не удалось получить ссылку. Попробуйте ещё раз.')
     setUrl(link)
     setRows(status.error ? [] : (status.data as Row[]))
   }, [])
-  useEffect(() => { if (open && groupId) void load(groupId) }, [open, groupId, load])
+  useEffect(() => {
+    if (open && groupId) void load(groupId)
+    return () => { generation.current++ }
+  }, [open, groupId, load])
   // Пока окно открыто, раз в 5 с обновляем, кто уже подключился.
   useEffect(() => {
     if (!open || !groupId) return
+    let active = true
     const timer = setInterval(async () => {
       const { data, error } = await supabase.rpc('tg_group_status', { p_group: groupId === TG_ALL ? null : groupId })
-      if (!error) setRows(data as Row[])
+      if (active && !error) setRows(data as Row[])
     }, 5000)
-    return () => clearInterval(timer)
+    return () => { active = false; clearInterval(timer) }
   }, [open, groupId])
 
   const group = options.find(g => g.id === groupId)
@@ -75,10 +83,12 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
   }
   async function reset() {
     if (!groupId) return
+    const request = generation.current
     const ok = await confirmDialog({ title: t('Сбросить ссылку?'), message: t('Старая ссылка перестанет работать. Уже подключённые ученики останутся.'), confirmLabel: t('Сбросить') })
-    if (!ok) return
+    if (!ok || generation.current !== request) return
     setBusy(true)
     const link = await fetchLink(groupId, true)
+    if (generation.current !== request) return
     setBusy(false)
     if (link) setUrl(link); else setError('Не удалось сбросить ссылку')
   }
@@ -97,7 +107,7 @@ export default function TgGroupLink({ open, onClose, groups, initialGroupId }: {
         <div className="tgg-chips" role="radiogroup" aria-label={t('Группа')}>
           {options.map(g => (
             <button key={g.id} type="button" data-hover="layer" role="radio" aria-checked={g.id === groupId}
-              className={'tgg-chip' + (g.id === groupId ? ' is-on' : '')} onClick={() => { tactile(); setGroupId(g.id) }}>
+              className={'tgg-chip' + (g.id === groupId ? ' is-on' : '')} onClick={() => { if (g.id !== groupId) { generation.current++; setUrl(null); setRows(null); setError(''); setBusy(false); setCopied(false) }; tactile(); setGroupId(g.id) }}>
               <FadeText>{g.name}</FadeText>
             </button>
           ))}

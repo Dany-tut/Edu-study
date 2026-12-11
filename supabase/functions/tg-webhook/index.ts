@@ -1,3 +1,4 @@
+import { tgImage } from '../_shared/tgImages.ts';
 // tg-webhook — принимает апдейты от Telegram и пишет входящие в tg_threads/tg_messages.
 // verify_jwt=false; защита — секретный токен в заголовке X-Telegram-Bot-Api-Secret-Token.
 //
@@ -25,7 +26,7 @@ async function welcome(chatId: number, name: string) {
   const app = (Deno.env.get("TG_LINK_BASE") ?? "https://iskra-study.ru").replace(/\/$/, "");
   const caption = `<b>${name.replace(/[<>&]/g, "")}, готово!</b>\nСюда будут приходить задания, оценки и\u00a0уроки — одна карточка на\u00a0каждое дело, без спама.\n\nЧто присылать, настраивается в\u00a0Искре: Профиль → Настройки. Отключиться — /stop`;
   const markup = { inline_keyboard: [[{ text: "Открыть Искру", url: `${app}/?open=home` }]] };
-  const res = await tg("sendPhoto", { chat_id: chatId, photo: `${img}/telegram/cards/welcome.jpg`, caption, parse_mode: "HTML", reply_markup: markup });
+  const res = await tg("sendPhoto", { chat_id: chatId, photo: tgImage(img, 'welcome'), caption, parse_mode: "HTML", reply_markup: markup });
   if (!res || !res.ok) await tg("sendMessage", { chat_id: chatId, text: caption, parse_mode: "HTML", reply_markup: markup });
 }
 // Ссылка группы от учителя: бот не знает, кто это, — просим войти в Искру
@@ -36,7 +37,7 @@ async function groupInvite(chatId: number, token: string, group: string | null) 
   const app = (Deno.env.get("TG_LINK_BASE") ?? "https://iskra-study.ru").replace(/\/$/, "");
   const caption = `<b>Привет! Это Искра.</b>\n${group === "ученики преподавателя" ? "Твой преподаватель присылает" : `Группа «${group.replace(/[<>&]/g, "")}» получает`} здесь задания, оценки и\u00a0напоминания.\n\nЧтобы бот знал, кто ты, войди в\u00a0Искру — это займёт полминуты.`;
   const markup = { inline_keyboard: [[{ text: "Войти в Искру", web_app: { url: `${app}/?tgjoin=${token}` } }]] };
-  const res = await tg("sendPhoto", { chat_id: chatId, photo: `${img}/telegram/cards/welcome.jpg`, caption, parse_mode: "HTML", reply_markup: markup });
+  const res = await tg("sendPhoto", { chat_id: chatId, photo: tgImage(img, 'welcome'), caption, parse_mode: "HTML", reply_markup: markup });
   if (!res || !res.ok) await tg("sendMessage", { chat_id: chatId, text: caption, parse_mode: "HTML", reply_markup: markup });
 }
 const SNOOZE = /^(r18|rl)\|(.{1,60})$/;

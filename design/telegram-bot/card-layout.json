@@ -1,0 +1,123 @@
+[
+  {
+    "id": "assigned",
+    "headingFont": 112,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Новое",
+      "задание"
+    ],
+    "secondaryLines": [
+      "Срок и задания —",
+      "в сообщении ниже"
+    ]
+  },
+  {
+    "id": "submitted",
+    "headingFont": 112,
+    "secondaryFont": 50,
+    "headingLines": [
+      "На проверке"
+    ],
+    "secondaryLines": [
+      "Работа сдана.",
+      "Ждём преподавателя."
+    ]
+  },
+  {
+    "id": "reminder",
+    "headingFont": 112,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Ещё немного!"
+    ],
+    "secondaryLines": [
+      "Домашка ждёт —",
+      "закончи сегодня"
+    ]
+  },
+  {
+    "id": "graded",
+    "headingFont": 112,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Проверено!"
+    ],
+    "secondaryLines": [
+      "Оценка — ниже.",
+      "Разбор — по кнопке."
+    ]
+  },
+  {
+    "id": "returned",
+    "headingFont": 112,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Почти готово!"
+    ],
+    "secondaryLines": [
+      "Учитель подсказал,",
+      "что поправить"
+    ]
+  },
+  {
+    "id": "lesson",
+    "headingFont": 112,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Урок открыт"
+    ],
+    "secondaryLines": [
+      "Конспект и задания",
+      "уже ждут"
+    ]
+  },
+  {
+    "id": "video",
+    "headingFont": 112,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Запись готова"
+    ],
+    "secondaryLines": [
+      "Смотри с любой",
+      "главы"
+    ]
+  },
+  {
+    "id": "moved",
+    "headingFont": 112,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Новое время"
+    ],
+    "secondaryLines": [
+      "Дата и время —",
+      "в сообщении ниже"
+    ]
+  },
+  {
+    "id": "welcome",
+    "headingFont": 140,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Привет!"
+    ],
+    "secondaryLines": [
+      "Здесь будут задания,",
+      "оценки и уроки"
+    ]
+  },
+  {
+    "id": "digest",
+    "headingFont": 112,
+    "secondaryFont": 50,
+    "headingLines": [
+      "Твои дела"
+    ],
+    "secondaryLines": [
+      "Что сделать завтра —",
+      "в сообщении ниже"
+    ]
+  }
+]

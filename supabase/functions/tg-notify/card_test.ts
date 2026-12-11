@@ -12,13 +12,13 @@ Deno.test("новое ДЗ: кнопка к домашке и «Напомнит
   const c = buildCard(row({}), "https://iskra-study.ru", new Date("2026-12-10T10:00:00Z"));
   assertEquals(c.image, "assigned");
   assertEquals(c.buttons[0][0].url, "https://iskra-study.ru/?open=hw-00000000-0000-0000-0000-000000000001&view=work&student=s");
-  assertEquals(c.buttons[2].map(b => b.text), ["Напомнить в 18:00", "Позже"]);
+  assertEquals(c.buttons[1].map(b => b.text), ["Напомнить в 18:00"]);
   assert(c.caption.startsWith("<b>📚 Новое задание</b>"));
 });
 
 Deno.test("вечером «Напомнить в 18:00» не показывается", () => {
   const c = buildCard(row({}), "https://x", new Date("2026-12-10T16:00:00Z"));
-  assertEquals(c.buttons[2].map(b => b.text), ["Позже"]);
+  assertEquals(c.buttons[1].map(b => b.text), ["Позже", "Твои дела"]);
 });
 
 Deno.test("оценка: без кнопок отложить, HTML экранируется", () => {

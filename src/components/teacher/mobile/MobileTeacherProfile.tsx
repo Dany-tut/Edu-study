@@ -307,6 +307,7 @@ export default function MobileTeacherProfile({ onOpenJournal, onOpenWidgets, onO
 
         <section className="teacher-more-card teacher-more-settings" aria-labelledby="teacher-more-settings">
           <h2 id="teacher-more-settings">{t('Настройки')}</h2>
+          <MoreRow label={t('Подключения')} icon={<Link2 size={21} />} onClick={() => setIntegrations(true)} />
           <MoreRow label={t('Тема оформления')} icon={dark ? <Moon size={21} /> : <Sun size={21} />}
             value={<span className="teacher-more-muted">{t(dark ? 'Тёмная' : 'Светлая')}</span>} onClick={() => void openTheme()} />
           <MoreRow label={t('Язык')} icon={<Languages size={21} />}

@@ -1,3 +1,4 @@
+import TeacherTelegramConnection from './TeacherTelegramConnection'
 // Профиль → «Модули»: подключаемые продукты. Пока один — Тестли.
 // Подключение — кодом из Тестли (меню профиля → «Подключить к Искре»):
 // код меняет на ключ сервер (testly-bridge), в браузер ключ не попадает.
@@ -74,6 +75,7 @@ export default function TeacherModules({ showHeading = true, sheet = false }: { 
         {t('Подключённый модуль появляется в домашке, уроках курса и Конструкторе: через него можно добавлять задания.')}
       </div></>}
 
+      <TeacherTelegramConnection showHeading={false} />
       {transcription && transcriptionOwner && <TranscriptionModuleCard key={transcriptionOwner} owner={transcriptionOwner} />}
       <div style={{
         background: sheet ? 'transparent' : 'var(--color-bg-2)', border: sheet ? 0 : '1px solid var(--color-border-medium)', borderRadius: 20,

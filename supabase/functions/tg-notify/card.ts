@@ -22,11 +22,11 @@ const HEAD: Record<string, string> = {
   nudge: "👋 Продолжим курс?",
 };
 const IMAGE: Record<string, string> = {
-  assigned: "assigned", reminder: "reminder", graded: "graded", returned: "returned", submitted: "assigned",
+  assigned: "assigned", reminder: "reminder", graded: "graded", returned: "returned", submitted: "submitted",
   lesson: "lesson", moved: "moved", test: "welcome", nudge: "lesson",
 };
 const ACTION: Record<string, string> = {
-  assigned: "Перейти к домашке", reminder: "Перейти к домашке", graded: "Открыть разбор",
+  assigned: "Открыть ДЗ", reminder: "Открыть ДЗ", graded: "Открыть разбор",
   returned: "Исправить", lesson: "Перейти к уроку", moved: "Открыть расписание", test: "Открыть Искру",
   submitted: "Посмотреть работу",
   nudge: "Продолжить курс",
@@ -64,10 +64,9 @@ export function buildCard(r: Row, appUrl: string, now: Date): { caption: string;
   if ((r.event === "assigned" || r.event === "reminder") && key && new TextEncoder().encode(`r18|${key}`).length <= 64) {
     const msk = new Date(now.getTime() + 3 * 3600_000);
     const minutes = msk.getUTCHours() * 60 + msk.getUTCMinutes();
-    const row: Button[] = [];
-    if (minutes < 17 * 60 + 55) row.push({ text: "Напомнить в 18:00", callback_data: `r18|${key}` });
-    row.push({ text: "Позже", callback_data: `rl|${key}` });
-    buttons.push(row);
+    buttons.pop();
+    if (minutes < 17 * 60 + 55) buttons.push([{ text: "Напомнить в 18:00", callback_data: `r18|${key}` }]);
+    buttons.push([{ text: "Позже", callback_data: `rl|${key}` }, { text: "Твои дела", url: `${appUrl}/?open=home` }]);
   }
   return { caption, image: IMAGE[r.event] ?? "welcome", buttons };
 }

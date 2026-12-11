@@ -20,6 +20,7 @@ create function iskra_private.teacher_feature_on(uuid,text) returns boolean lang
 const previous=readFileSync('supabase/migrations/20261210111138_student_tg_notify.sql','utf8')
 await db.exec(previous.slice(previous.indexOf('alter table'),previous.indexOf('-- ── 5. Расписание')))
 await db.exec(readFileSync('supabase/migrations/20261211053708_student_tg_live_card_lifecycle.sql','utf8'))
+await db.exec(readFileSync('supabase/migrations/20261211062055_tg_card_retirement_retry.sql','utf8'))
 const one=async(sql)=>(await db.query(sql)).rows[0]
 const scalar=async(sql)=>Object.values(await one(sql))[0]
 let checks=0
@@ -77,6 +78,28 @@ for (const fn of ['tg_notify_claim(integer)','tg_notify_ready(uuid,bigint)','tg_
  equal(await scalar(`select has_function_privilege('anon','public.${fn}','execute')`),false,'anon denied '+fn)
  equal(await scalar(`select has_function_privilege('authenticated','public.${fn}','execute')`),false,'authenticated denied '+fn)
  equal(await scalar(`select has_function_privilege('service_role','public.${fn}','execute')`),true,'service granted '+fn)
+}
+// Retirement is atomic with receipt, same-message edits never enqueue it.
+equal(await scalar(`select count(*)::int from tg_outbox where retire_message_id=101`),1,'replacement queues exactly previous card')
+equal(await scalar(`select count(*)::int from tg_outbox where event='submitted' and retire_message_id is not null`),0,'silent edit does not retire current message')
+let retirees=(await db.query('select * from tg_notify_retire_claim(30)')).rows
+const old=retirees.find(x=>x.message_id===101)
+equal(!!old,true,'old message claimed')
+equal(retirees.some(x=>x.message_id===201),false,'another entity current card is preserved')
+await db.query('select tg_notify_retire_mark($1,$2,false,$3,true,83)',[old.id,old.attempt,'telegram_429'])
+equal(await scalar(`select retire_status from tg_outbox where id='${old.id}'`),'queued','429 retry persisted')
+equal((await db.query('select * from tg_notify_retire_claim(30)')).rows.length,0,'retry honors delay and leases others')
+await db.exec(`update tg_outbox set retire_due_at=now()-interval '1 second' where id='${old.id}'`)
+const retry=(await db.query('select * from tg_notify_retire_claim(30)')).rows.find(x=>x.id===old.id)
+equal(retry.attempt,2,'retry increments lease token')
+await db.query('select tg_notify_retire_mark($1,$2,true)',[old.id,old.attempt])
+equal(await scalar(`select retire_status from tg_outbox where id='${old.id}'`),'sending','late acknowledgement cannot complete another lease')
+await db.query('select tg_notify_retire_mark($1,$2,true)',[retry.id,retry.attempt])
+equal(await scalar(`select retire_status from tg_outbox where id='${old.id}'`),'done','successful deletion completes')
+for(const fn of ['tg_notify_retire_claim(integer)','tg_notify_retire_mark(uuid,integer,boolean,text,boolean,integer)']) {
+ equal(await scalar(`select has_function_privilege('anon','public.${fn}','execute')`),false,'retire anon denied')
+ equal(await scalar(`select has_function_privilege('authenticated','public.${fn}','execute')`),false,'retire teacher denied')
+ equal(await scalar(`select has_function_privilege('service_role','public.${fn}','execute')`),true,'retire service only')
 }
 console.log(`Telegram lifecycle SQL: ${checks} checks passed`)
 await db.close()

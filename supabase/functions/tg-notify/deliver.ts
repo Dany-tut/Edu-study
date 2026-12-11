@@ -21,10 +21,14 @@ export async function deliverCard(row: Row, tg: Telegram, app: string, image: st
   const card = buildCard(row, app, now);
   const markup = { inline_keyboard: card.buttons };
   if (row.event === 'submitted' && row.card_message_id) {
-    const response = await tg(row.card_has_photo ? 'editMessageCaption' : 'editMessageText', {
+    let response = await tg(row.card_has_photo ? 'editMessageMedia' : 'editMessageText', {
       chat_id: row.chat_id, message_id: row.card_message_id, parse_mode: 'HTML', reply_markup: markup,
-      ...(row.card_has_photo ? { caption: card.caption } : { text: card.caption }),
+      ...(row.card_has_photo ? { media: { type: 'photo', media: image, caption: card.caption, parse_mode: 'HTML' } } : { text: card.caption }),
     });
+    if (row.card_has_photo && response.status === 400 && /photo|file|url|image/i.test(response.json.description ?? '')) {
+      response = await tg('editMessageCaption', { chat_id: row.chat_id, message_id: row.card_message_id,
+        caption: card.caption, parse_mode: 'HTML', reply_markup: markup });
+    }
     if ((response.status === 200 && response.json.ok !== false) || /message is not modified/i.test(response.json.description ?? '')) {
       return { messageId: row.card_message_id, hasPhoto: !!row.card_has_photo, sound: false, replaced: false };
     }
@@ -43,13 +47,9 @@ export async function deliverCard(row: Row, tg: Telegram, app: string, image: st
   if (!messageId) throw new DeliveryError({ ok: false, error: 'invalid_telegram_response', blocked: false, retry: true });
   return { messageId, hasPhoto, sound, replaced: !!row.card_message_id };
 }
-export async function retireCard(row: Row, tg: Telegram, now: Date) {
-  if (!row.card_message_id) return;
-  const fresh = row.card_sent_at && now.getTime() - Date.parse(row.card_sent_at) < 48 * 3600_000;
-  const deleted = fresh ? await tg('deleteMessage', { chat_id: row.chat_id, message_id: row.card_message_id }) : null;
-  if (deleted?.status === 200 && deleted.json.ok !== false) return;
-  await tg(row.card_has_photo ? 'editMessageCaption' : 'editMessageText', {
-    chat_id: row.chat_id, message_id: row.card_message_id, reply_markup: { inline_keyboard: [] },
-    ...(row.card_has_photo ? { caption: 'Обновлено ниже ↓' } : { text: 'Обновлено ниже ↓' }),
-  });
+/** Retirement is durable in tg_outbox; failures must never resend the new card. */
+export async function deletePreviousCard(chat: number, message: number, tg: Telegram) {
+  const response = await tg('deleteMessage', { chat_id: chat, message_id: message });
+  if (response.status === 400 && /message to delete not found/i.test(response.json.description ?? '')) return;
+  check(response);
 }
