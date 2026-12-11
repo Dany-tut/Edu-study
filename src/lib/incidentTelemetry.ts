@@ -107,7 +107,17 @@ export function installRuntimeDiagnostics(report: (event: string, meta: Record<s
       lastLoadingReport = now
     }
     const root = document.getElementById('root')
-    const blank = root && !root.textContent?.trim() && !root.querySelector('canvas,video,img,svg,input')
+    const emptyRoot = root && !root.textContent?.trim() && !root.querySelector('canvas,video,img,svg,input')
+    // Modal/MobileSheet render into document.body. The teacher chat launch page
+    // can legitimately have an empty React root while its whole UI is a portal.
+    // Hidden or empty dialogs must not mask a genuinely blank page.
+    const visibleDialog = emptyRoot && [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some(el => {
+      const box = el.getBoundingClientRect()
+      return box.width > 0 && box.height > 0 && !el.closest('[hidden], [aria-hidden="true"]')
+        && getComputedStyle(el).visibility !== 'hidden'
+        && (!!el.textContent?.trim() || !!el.querySelector('canvas,video,img,svg,input'))
+    })
+    const blank = emptyRoot && !visibleDialog
     blankSince = blank ? blankSince || now : 0
     if (blankSince && now - blankSince >= 10000 && now - lastBlankReport > 60000) {
       report('ui_blank', { duration_ms: Math.round(now - blankSince) }); lastBlankReport = now

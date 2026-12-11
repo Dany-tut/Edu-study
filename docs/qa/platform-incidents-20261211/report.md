@@ -7,6 +7,8 @@
 1. Сохранение расписания превращало ISO `2026-11-01` в `undefined-undefined-2026-11-01`. Теперь принимаются ISO и ДД.ММ.ГГГГ, проверяется календарная дата. Некорректная дата вызывает отказ до чтения/изменения расписания, без пропуска слота или удаления прежних записей. Save/ACK/CAS протокол не меняется.
 2. Закреплённые ученики: повторный SIGNED_IN того же аккаунта больше не перечитывает список; SDK-вызов вынесен из синхронного Auth callback. Загруженные данные и очередь изменений ограждены поколением аккаунта. Поздний ответ A не попадёт в B, ожидающая запись B не начнётся под C. SELECT явно ограничен teacher_id, RLS сохранён. После таймаута повторное открытие повторяет чтение вместо вечного кэширования ошибки. Это устраняет подтверждённые ошибки клиентского управления запросами, но не доказывает, что все 12 исторических таймаутов имели только эту причину.
 
+3. Диагностика ui_blank учитывает видимые содержательные portal-dialog/alertdialog вне React root. TeacherChatMiniAppPage после загрузки групп показывает TeacherTelegramGroupChat через Modal/MobileSheet createPortal в body; прежняя проверка смотрела только root и могла сообщать пустоту при открытом диалоге. Скрытый, нулевой или пустой диалог не подавляет настоящий ui_blank. Продуктовый UI не меняется.
+
 ## Уже применённое исправление
 
 c11d1dda47e62bed9ebe0992387f10be0f49fc8c от 11.12 19:17 Bangkok:
@@ -26,7 +28,7 @@ c11d1dda47e62bed9ebe0992387f10be0f49fc8c от 11.12 19:17 Bangkok:
 | operation_failed render_failed + react_crash tg-join | 8 совпадающих отказов рендера на 4158 до c11. Исправление синтаксиса опубликовано; физический старый Safari не проверен. |
 | operation_failed save_failed / preferences / excel / students / courses HTTP400 | Отказы до scoped trigger fix. Триггер затрагивает students/courses, но точный PostgreSQL code для каждого одиночного отказа в событии отсутствует; нельзя объявить каждую причину доказанной. Повторов после c11 нет. |
 | gradebook loading (9) | loader `div · Загрузка журнала… · journal-loading`, 15–24s, версии4146/4148. Текущий загрузчик уже имеет deadline и сохранение прежней таблицы при ошибке; повторов после c11 не найдено. Полная серверная приёмка ещё нужна. |
-| ui_blank teacher/chat (5) | Версия4158, до c11; причина конкретно не доказана. Текущий mini-app имеет загрузочный текст, ошибку и повтор, но общий Suspense fallback пустой во время доставки чанка. Изменять весь роутер без воспроизведения не стали. |
+| ui_blank teacher/chat (5) | Версия4158. Найден и воспроизведён дефект детектора: содержательный Modal/MobileSheet portal не входит в root. Исправлен этим патчем. Это не доказывает, что каждое из пяти событий было ложным: общий Suspense fallback ещё пустой во время доставки чанка; live UI требуется отдельно. |
 | bootstrap_error (1) | Только entry_error без технического имени/текста причины; текущая загрузочная диагностика проходит регрессию. Причина не установлена. |
 | tg-link HTTP400 (1) | Неизвестно, валидатор входа или продуктовый дефект; нет response code. Нельзя обходить проверку входа ради зелёного статуса. |
 | schedule_lessons и ещё 9 api_stalled endpoint-групп | Синхронная пачка 10.12 20:35 Bangkok: schedule, telegram status/readiness, pinned, progress, desktop_people, homework, students, groups, journal_pending. Сам endpoint не доказывает отдельный дефект; production нагрузочный повтор не запускался. |
@@ -39,6 +41,7 @@ c11d1dda47e62bed9ebe0992387f10be0f49fc8c от 11.12 19:17 Bangkok:
 - `node scripts/checkAuthDataChange.mjs`: PASS.
 - `node scripts/checkDiagnosticFetch.mjs`: PASS (privacy/identity/cancellation/watchdogs).
 - `node scripts/checkBootDiagnostics.mjs`: PASS.
+- `node scripts/checkIncidentTelemetry.mjs`: PASS — видимый portal не создаёт ui_blank; скрытый/пустой сохраняет сигнал настоящего пустого экрана. Прежние loading/freeze/privacy проверки также PASS.
 - Scoped TypeScript для courseScheduleDate: PASS; esbuild syntax Page/pinnedStudents: PASS.
 - git diff --check: PASS.
 

@@ -64,6 +64,24 @@ for (const markup of loading) {
   assert.equal(events.length, settled, 'Completed loading must not keep reporting')
 }
 console.log('Real Skeleton/constructor loading markers reach the 15-second watchdog and stop after completion')
+// The chat mini-app puts its complete UI in Modal/MobileSheet portals.
+location.hash = '#/teacher/chat'
+doc.getElementById = () => ({textContent:'',querySelector:()=>null})
+globalThis.getComputedStyle = () => ({visibility:'visible'})
+let dialogs = [{textContent:'Отправить в чат',getBoundingClientRect:()=>({width:420,height:500}),closest:()=>null,querySelector:()=>null}]
+doc.querySelectorAll = selector => selector.includes('[role="dialog"]') ? dialogs : []
+const blanksBefore = events.filter(e=>e.event==='ui_blank').length
+for(let i=0;i<12;i++){clock+=1000;tick()}
+assert.equal(events.filter(e=>e.event==='ui_blank').length,blanksBefore,'Visible portal content is not a blank page')
+dialogs = [{...dialogs[0],closest:()=>({hidden:true})}]
+for(let i=0;i<12;i++){clock+=1000;tick()}
+assert.equal(events.filter(e=>e.event==='ui_blank').length,blanksBefore+1,'A hidden portal must not hide a real blank page')
+location.hash = '#/teacher/empty-dialog'
+dialogs = [{...dialogs[0],textContent:'',closest:()=>null}]
+clock+=61000;tick()
+for(let i=0;i<12;i++){clock+=1000;tick()}
+assert.equal(events.filter(e=>e.event==='ui_blank').length,blanksBefore+2,'An empty dialog is not usable page content')
+console.log('Portal dialogs: visible chat content excluded; hidden/empty dialogs still report genuine blank pages')
 for(let i=0;i<40;i++)m.rememberDiagnosticEvent('page_view','#/teacher',{password:'SECRET',text:'PRIVATE'})
 const context=m.incidentContext()
 assert.equal(context.breadcrumbs.length,30)
