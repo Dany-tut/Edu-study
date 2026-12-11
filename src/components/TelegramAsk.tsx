@@ -74,9 +74,8 @@ export default function TelegramAsk() {
   }
 
   const header = (
-    <div style={{ padding: kind === 'window' ? `${INSET}px ${INSET}px 0` : 0 }}>
+    <div className={kind === 'window' ? 'stg-ask-window-head' : undefined} style={{ padding: kind === 'window' ? `${INSET}px ${INSET}px 0` : 0 }}>
       <div className="stk-banner stg-ask-banner" style={{
-        height: kind === 'window' ? 168 : 140,
         backgroundImage: 'url(/telegram/ask-banner.jpg)',
         ...(kind === 'window' ? { borderRadius: MODAL_RADIUS - 1 - INSET } : null),
       }}>
@@ -102,10 +101,10 @@ export default function TelegramAsk() {
       open={open} onClose={close} label={t('Уведомления в Telegram')} width={480}
       closeInset={INSET + 14}
       header={header}
-      footer={<div className="stk-ask__foot">{buttons}</div>}
-      sheetFooter={<div className="stk-sheet-foot">{buttons}</div>}
+      footer={<div className="stk-ask__foot stg-ask-foot">{buttons}</div>}
+      sheetFooter={<div className="stk-sheet-foot stg-ask-sheet-foot">{buttons}</div>}
     >
-      <div className={kind === 'window' ? 'stk-ask' : undefined} style={kind === 'window' ? { paddingTop: 0 } : undefined}>
+      <div className={kind === 'window' ? 'stk-ask stg-ask-body' : 'stg-ask-body'} style={kind === 'window' ? { paddingTop: 0 } : undefined}>
         <h2 className="stk-ask__title">{done ? t('Telegram подключён') : t('Уведомления в Telegram')}</h2>
         <p className="stk-ask__text">{done
           ? nb(t('Теперь оценки и напоминания будут приходить в Telegram.'))

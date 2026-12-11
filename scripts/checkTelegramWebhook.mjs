@@ -1,17 +1,21 @@
 // Execute the real Edge handler with a stub database: unauthorized requests must never write.
 import {readFileSync} from 'node:fs'
-import {transformSync} from 'esbuild'
+import {transformSync,build} from 'esbuild'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 const path=process.env.QA_WEBHOOK_SOURCE||'supabase/functions/tg-webhook/index.ts'
 const source=transformSync(readFileSync(path,'utf8').replace(/^import .*;\s*$/gm,''),{loader:'ts',format:'cjs'}).code
+const classModule={exports:{}};
+const classBundle=await build({entryPoints:['supabase/functions/_shared/tgClassConversation.ts'],bundle:true,write:false,platform:'node',format:'cjs'});
+vm.runInNewContext(classBundle.outputFiles[0].text,{module:classModule,exports:classModule.exports,Number,URL});
+const {handleClassCallback,handleClassReply}=classModule.exports;
 async function invoke(secret,header,body,claim='Анна',parent=false,stops={}){
  let handler,writes=0;const debtCalls=[]
  const rpcs=[],replies=[],logged=[]
  const db={from(table){return {upsert(row){writes++;logged.push(row.last_message_text);return {select(){return {single:async()=>({data:{id:'fixture-thread'},error:null})}}}},async insert(row){writes++;logged.push(row.text);return {error:null}}}},
   async rpc(name,args){rpcs.push([name,args]);return {data:name==='tg_link_claim'?claim:(name in stops?stops[name]:name==='teacher_lesson_telegram_stop'?false:1),error:null}}}
  const fetch=async(url,init)=>{const payload=JSON.parse(init.body);replies.push(payload.text??payload.caption);return Response.json({ok:true})}
- vm.runInNewContext(source,{Request,Response,Date,JSON,fetch,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:'fixture'},serve:fn=>handler=fn},createClient:()=>db,tgImage:(base,name)=>base+'/telegram/cards/'+name+'.jpg?v=20261211-readable',showDebts:async(...args)=>{debtCalls.push(args.slice(2));return true},handleParentCommand:async()=>parent})
+ vm.runInNewContext(source,{Request,Response,Date,JSON,fetch,handleClassCallback,handleClassReply,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:'fixture'},serve:fn=>handler=fn},createClient:()=>db,tgImage:(base,name)=>base+'/telegram/cards/'+name+'.jpg?v=20261211-readable',showDebts:async(...args)=>{debtCalls.push(args.slice(2));return true},handleParentCommand:async()=>parent})
  const response=await handler(new Request('https://fixture.invalid',{method:'POST',headers:{'content-type':'application/json',...(header?{'x-telegram-bot-api-secret-token':header}:{})},body:JSON.stringify(body)}))
  return {status:response.status,writes,rpcs,replies,logged,debtCalls}
 }
@@ -33,6 +37,8 @@ assert.match(stale.replies[0],/устарела/)
 // В группе /start <код> не привязывает (код мог бы увидеть кто угодно).
 const group=await invoke('configured','configured',{message:{...msg.message,text:`/start ${code}`,chat:{id:-5,type:'group'}}})
 assert.equal(group.rpcs.length,0)
+assert.equal(group.writes,0,'group discussion must not enter personal inbox')
+assert.deepEqual(pick(await invoke('configured','configured',{message:{...msg.message,chat:{id:-5,type:'group'}}})),{status:200,writes:0})
 // Правка старого сообщения не привязывает.
 assert.equal((await invoke('configured','configured',{edited_message:{...msg.message,text:`/start ${code}`}})).rpcs.length,0)
 // /stop гасит обе подписки: родительские отчёты и напоминания ученику.

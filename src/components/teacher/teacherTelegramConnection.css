@@ -20,3 +20,60 @@
 .teacher-tg-class .tgg-btn{min-height:44px}
 
 .teacher-tg-field-label{padding-inline:14px}
+
+/* Telegram compose: reuse FIELD / Loop controls; keep actions outside scroll. */
+.teacher-tg-class{color:var(--color-text);min-width:0}
+.teacher-tg-class.is-window{padding:0}
+.teacher-tg-class .tgg-lead{font-size:14px;color:var(--color-text-2);overflow-wrap:anywhere}
+.teacher-tg-class .tgg-reset{min-height:48px;padding:10px 12px;border-radius:12px;color:var(--color-red-text);font-size:14px;text-align:start}
+.teacher-tg-class .tgg-card{border-radius:18px;padding:14px}
+.teacher-tg-class .tgg-card-main{gap:12px}
+.teacher-tg-select .ff-control{padding-top:22px;padding-bottom:7px}
+.teacher-tg-select:focus-within .ff-box{border-color:var(--color-control-accent)}
+.teacher-tg-select:focus-within .ff-label{color:var(--color-purple-text)}
+.teacher-tg-class .ff-label,.teacher-tg-class .ff-note{color:var(--color-text-2)}
+.teacher-tg-class .ff[data-focused] .ff-label{color:var(--color-purple-text)}
+.teacher-tg-class .ff[data-error] .ff-label,.teacher-tg-class .ff[data-error] .ff-note{color:var(--color-red-text)}
+.teacher-tg-actions{display:flex;flex-wrap:wrap;gap:10px;min-width:0}
+.teacher-tg-actions>.tgg-btn{flex:1;min-width:0;white-space:normal;min-height:48px;height:auto;padding:12px 14px;text-align:center;font-size:14px}
+.teacher-tg-actions .tgg-btn:disabled{cursor:default;opacity:.55}
+.teacher-tg-class button:focus-visible,.teacher-tg-class a:focus-visible,.teacher-tg-actions button:focus-visible{outline:2px solid var(--color-control-accent);outline-offset:3px}
+.teacher-tg-class button:not(:disabled):active,.teacher-tg-actions button:not(:disabled):active{transform:scale(.98)}
+.teacher-tg-status{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:14px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.teacher-tg-status>svg{flex:none;margin-top:2px}
+.teacher-tg-status.is-success{color:var(--color-green-text)}
+.teacher-tg-status.is-error{color:var(--color-red-text)}
+.teacher-tg-class .teacher-tg-preview{margin:0;border-radius:18px}
+.teacher-tg-class .teacher-tg-preview>img{aspect-ratio:16/9;object-fit:cover}
+.teacher-tg-class .teacher-tg-preview>span{font-size:14px;color:var(--color-text-2)}
+.teacher-tg-actions.is-ipad{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:72px;padding:4px;border-radius:36px;display:flex;flex-direction:column;gap:4px;background:rgba(var(--glass-rgb),.86);backdrop-filter:var(--blur-glass);-webkit-backdrop-filter:var(--blur-glass);border:1px solid var(--color-border-glass);box-shadow:var(--shadow-pill)}
+.teacher-tg-actions.is-ipad>button,.teacher-tg-actions.is-ipad>.tgg-btn{display:flex;flex:none;flex-direction:column;gap:4px;width:64px;min-height:64px;height:auto;padding:8px 2px;border:0;border-radius:32px;background:transparent;color:var(--color-text);font:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.teacher-tg-actions.is-ipad>.tgg-btn.is-accent{background:var(--color-control-accent);color:#fff}
+.teacher-tg-actions.is-ipad>.tgg-reset{color:var(--color-red-text)}
+@media(hover:hover){.teacher-tg-class .tgg-reset:hover,.teacher-tg-actions button:not(:disabled):hover{filter:brightness(.94)}}
+[data-platform="android"] .teacher-tg-class button,[data-platform="android"] .teacher-tg-actions button{min-height:48px}
+@media(prefers-reduced-motion:reduce){.teacher-tg-class button:active,.teacher-tg-actions button:active{transform:none}}
+.teacher-tg-select .ff-control{background:transparent}
+.teacher-tg-select .ff-label{z-index:1}
+.teacher-tg-actions iskra-button-label{min-width:0;overflow-wrap:normal;white-space:normal}
+/* This dialog's iPad scroller uses the same SoftEdge as iOS sheets. */
+[data-teacher-tg-soft-scroll]{mask-image:none!important;-webkit-mask-image:none!important}
+/* iPad: the primary circle stays below the capsule and keeps its thumb position. */
+.teacher-tg-actions.is-ipad{top:calc(50% + 112px);transform:translateY(-100%);align-items:center;isolation:isolate;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;box-shadow:none}
+.teacher-tg-actions.is-ipad::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:36px;background:rgba(var(--glass-rgb),.86);backdrop-filter:var(--blur-glass);-webkit-backdrop-filter:var(--blur-glass);border:1px solid var(--color-border-glass);box-shadow:var(--shadow-pill)}
+.teacher-tg-actions.is-ipad:has(>.is-accent)::before{bottom:80px}
+.teacher-tg-actions.is-ipad>.is-accent{order:9;margin-top:12px;box-shadow:var(--shadow-pill)}
+
+.teacher-tg-actions svg{flex:none}
+
+.teacher-tg-actions:not(.is-ipad)>.teacher-tg-new-draft{flex-basis:100%}
+
+.teacher-tg-select-trigger{display:flex;align-items:center;gap:10px;background:transparent;text-align:start;cursor:pointer}
+.teacher-tg-select-trigger:disabled{cursor:default}
+.teacher-tg-select-options{display:flex;flex-direction:column;gap:2px}
+.teacher-tg-select-option{min-height:44px}
+.teacher-tg-select-menu .teacher-tg-select-option{font-size:14px;line-height:1.4}
+:is([data-platform="iphone"],[data-platform="ipad"],[data-platform="android"]) .teacher-tg-select-menu .teacher-tg-select-option{min-height:48px;font-size:16px}
+.teacher-tg-select-menu button:focus-visible{outline:2px solid var(--color-control-accent);outline-offset:-2px}
+
+.teacher-tg-class .teacher-tg-select-trigger:focus-visible{outline:none}

@@ -1,4 +1,5 @@
 import { showDebts } from '../_shared/tgDebts.ts';
+import { handleClassCallback, handleClassReply } from '../_shared/tgClassConversation.ts';
 import { tgImage } from '../_shared/tgImages.ts';
 // tg-webhook — принимает апдейты от Telegram и пишет входящие в tg_threads/tg_messages.
 // verify_jwt=false; защита — секретный токен в заголовке X-Telegram-Bot-Api-Secret-Token.
@@ -49,6 +50,11 @@ Deno.serve(async (req: Request) => {
   // Кнопки карточек: «Напомнить в 18:00» / «Позже» (tg-notify).
   const cb = update.callback_query;
   if (cb) {
+    if (String(cb.data ?? '').startsWith('cq|')) {
+      const db = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      await handleClassCallback(cb,db,tg);
+      return new Response('ok');
+    }
     const debtPage = /^debts:(\d{1,6})$/.exec(String(cb.data ?? ''));
     if (debtPage) {
       const chat = cb.message?.chat;
@@ -83,6 +89,12 @@ Deno.serve(async (req: Request) => {
   if (classStart) {
     // No class message is sent during connection. Teacher must approve the target in Iskra.
     await sb.rpc('tg_class_capture', { p_token: classStart[1].toLowerCase(), p_chat: chat.id, p_title: String(chat.title ?? 'Telegram') });
+    return new Response('ok');
+  }
+  if (chat.type !== 'private') {
+    // Class discussion stays in its group, never in the personal support inbox.
+    if (update.message && ['group','supergroup'].includes(chat.type))
+      await handleClassReply(msg,sb,tg,(Deno.env.get('TG_LINK_BASE')??'https://iskra-study.ru'));
     return new Response('ok');
   }
   const teacherStart = update.message && chat.type === "private" ? /^\/start\s+t_([a-f0-9]{32})$/i.exec(text.trim()) : null;

@@ -1,0 +1,21 @@
+{
+  "base_sha": "385e940370c05cdab89125837f94ad0ed758accc",
+  "source_sha256": {
+    "docs/qa/telegram-conversation-20261211.md": "9bc551a350c7e460b94e250b0da8f32d9a88363bea967285fa25dfdaff5729ad",
+    "package.json": "8c9cf301d92def8af3569fe6e88080c4ffdffd6d60248a19b27c882cf71640d8",
+    "scripts/checkTelegramClassConversation.mjs": "7626415cd70c21d18fdca4763a524f8e1d04be934d87d17efe83beead7dbcd58",
+    "scripts/checkTelegramClassMaterialsDb.mjs": "c197bd5c50eb711c737bbfcf9e7f43dd79a3a6fda55d60e289ed4b4a2d484e93",
+    "scripts/checkTelegramClassPostWorker.mjs": "4695f48e9efd7fad4309bb995cadfb7e87b10bce0e2c40923b5e1bfe452a138c",
+    "scripts/checkTelegramConversationBrowser.mjs": "83914f6851e85e518069c0e4dcccc18eadfeeacb932dd89799ab10fdc5b7891f",
+    "scripts/checkTelegramWebhook.mjs": "1d8d77e98a7bc84d31c6d9acc55fe823128dbc6c23f014182b280447b7dce158",
+    "scripts/serveTelegramConversationFixture.mjs": "8c0b420c4d861db671979c3bd51637d1c3ca7695a3be1d0ee5ec2349cc326335",
+    "src/components/teacher/TeacherTelegramGroupChat.tsx": "f9da89c47c6638cf2d8a8f24988e065835859c4e8dc5dd373e3ef503a42db8e3",
+    "supabase/functions/_shared/tgClassConversation.ts": "cc20bd2ac2bd7b125048e4fe5b1a82c682b7aba141c97d42db556d0bebf9c2c6",
+    "supabase/functions/_shared/tgClassMaterial.ts": "e80fb9f2e401553a80a447c179704cacb9d79babf4643af7aec71266257bad65",
+    "supabase/functions/tg-class-post/index.ts": "0a62751f44109d83f7e196e0d6f3202738bfcbe8084bb5c603c6227609dc8ddb",
+    "supabase/functions/tg-webhook/index.ts": "96a656278e2b5a26df601a6348b1040f90c69d3c2f82b6950f00bd479dcfaf0e",
+    "supabase/migrations/20261211074344_telegram_class_materials.sql": "a757ee333c830358136aaa57de27a64453c962c8cbb8eedd6705bd9b1dbf1979"
+  },
+  "evidence_directory": "/tmp/iskra-telegram-conversation-20261211",
+  "note": "public/version.json is release metadata added by the normal commit hook; it is outside the tested feature source manifest."
+}

@@ -70,7 +70,8 @@
 .stg-sec-link:disabled { opacity: .55; cursor: default; }
 
 /* Окно «Уведомления в Telegram» на главной (TelegramAsk). */
-.stg-ask-banner { display: flex; align-items: flex-end; justify-content: flex-end; padding: 14px; background-position: 50% 42%; }
+.stg-ask-banner { display: flex; align-items: flex-end; justify-content: flex-end; height: 168px; padding: 14px; background-position: 50% 42%; }
+.stk-sheet .stk-banner.stg-ask-banner { height: 140px; }
 /* Огонёк слева (картинка отзеркалена), справа сверху — ×, подпись — справа снизу. */
 .stg-ask-banner::after { background: linear-gradient(270deg, rgba(20, 12, 60, 0.45), rgba(20, 12, 60, 0) 45%); }
 .stg-ask-chip { position: relative; }
@@ -78,6 +79,60 @@
 .stg-ask-qr { margin-top: 16px; }
 .stg-ask-note { margin-top: 12px; }
 .stg-ask-main { flex: 1; }
+
+@media (max-height: 600px) {
+  .stg-ask-banner { height: clamp(48px, calc(100dvh - 380px), 168px); padding: 8px 12px; }
+  .stk-sheet .stk-banner.stg-ask-banner { height: clamp(48px, calc(85dvh - 324px), 140px); }
+  .stg-ask-body .stk-ask__title,
+  .stk-sheet .stg-ask-body .stk-ask__title { margin-top: 10px; }
+  .stg-ask-body .stg-ask-chips,
+  .stg-ask-body .stg-ask-note { display: none; }
+  .stg-ask-qr { margin-top: 8px; gap: 12px; }
+  .stg-ask-qr .stg-qr { padding: 7px; }
+  .stg-ask-qr svg { display: block; width: 104px; height: 104px; }
+  .stg-ask-foot { padding-block: 8px 12px; }
+}
+
+@media (max-height: 480px) {
+  .stk-sheet-foot.stg-ask-sheet-foot { flex-direction: row; }
+  .stk-sheet-foot.stg-ask-sheet-foot .stk-btn { width: auto; }
+}
+
+@media (max-height: 440px) {
+  .stk-window:has(.stg-ask-window-head) .stk-window__close { translate: 8px -12px; }
+  .stg-ask-banner .stg-ask-chip { display: none; }
+}
+
+@media (max-height: 380px) {
+  .stg-ask-body.stk-ask:has(.stg-ask-qr) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 12px;
+  }
+  .stg-ask-body .stk-ask__title { grid-area: 1 / 1; }
+  .stg-ask-body .stk-ask__text { grid-area: 2 / 1; }
+  .stg-ask-qr { display: contents; }
+  .stg-ask-qr .stg-qr { grid-area: 1 / 2 / span 3; align-self: center; }
+  .stg-ask-qr .stg-qr-text { grid-area: 3 / 1; gap: 2px; margin-top: 6px; }
+  .stg-ask-qr svg { width: 96px; height: 96px; }
+}
+
+@media (max-height: 380px) and (min-width: 520px) {
+  .stk-sheet:has(.stg-ask-body) {
+    display: grid;
+    grid-template-columns: minmax(120px, 30%) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+  .stk-sheet .stg-ask-body .stk-ask__title { margin-top: 0; }
+}
+
+@media (max-height: 380px) and (max-width: 519px) {
+  .stk-sheet-foot.stg-ask-sheet-foot .stk-btn { padding-inline: 12px; }
+  .stk-sheet .stg-ask-banner { display: none; }
+  .stk-sheet .stg-ask-body .stk-ask__title { margin-top: 0; }
+}
 
 /* «Telegram для группы» у учителя (teacher/TgGroupLink). */
 .tgg { display: flex; flex-direction: column; gap: 14px; padding: 4px 4px 12px; }

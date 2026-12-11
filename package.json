@@ -93,7 +93,7 @@
     "check:ownerless-reads": "node --experimental-vm-modules scripts/checkOwnerlessReads.mjs",
     "check:edge-mfa": "node scripts/checkMfaSecurity.mjs",
     "check:task-types": "node scripts/generateTaskGrader.mjs --check && esbuild scripts/checkTaskTypeParity.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/checkTaskTypeParity.mjs --log-level=error && node node_modules/.cache/checkTaskTypeParity.mjs && node scripts/checkTaskTypesSql.mjs",
-    "check:telegram-join": "node scripts/checkTelegramJoinContext.mjs && node scripts/checkTelegramClassChatDb.mjs && node scripts/checkTelegramClassPostWorker.mjs && deno test --no-config supabase/functions/tg-notify/profile_test.ts",
+    "check:telegram-join": "node scripts/checkTelegramJoinContext.mjs && node scripts/checkTelegramClassChatDb.mjs && node scripts/checkTelegramClassPostWorker.mjs && node scripts/checkTelegramClassMaterialsDb.mjs && node scripts/checkTelegramClassConversation.mjs && deno test --no-config supabase/functions/tg-notify/profile_test.ts",
     "check:telegram": "node scripts/checkTelegramLiveCards.mjs && node scripts/checkTelegramWorker.mjs && node scripts/checkTelegramNavigation.mjs && deno test --no-config supabase/functions/tg-notify/card_test.ts supabase/functions/tg-notify/deliver_test.ts"
   },
   "dependencies": {
