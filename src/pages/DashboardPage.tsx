@@ -117,8 +117,6 @@ const TRAINER_HASH_RE = /^#\/trainer\//
 export default function DashboardPage() {
   useStudentPrefsSync()
   useDiaryRemindersInit()
-  // Кнопки уведомлений Telegram: ?open=<урок> открывает его после загрузки курсов.
-  useTelegramDeepLink()
   // Оттенок курса: пишет переменные на <html>, снимает их при выходе.
   useCourseTint()
   // Правка цвета в настройках меняет карту предметов, а её читают не только
@@ -243,6 +241,8 @@ export default function DashboardPage() {
 
   const bootHash = useRef(window.location.hash)
   const [restored, setRestored] = useState(false)
+  // Apply Telegram's assignment target after the ordinary hash restoration.
+  useTelegramDeepLink(restored)
   useEffect(() => {
     const m = bootHash.current.match(LESSON_HASH_RE)
     if (m) {

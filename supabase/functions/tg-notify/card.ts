@@ -15,18 +15,20 @@ const HEAD: Record<string, string> = {
   reminder: "⏰ Не забудь про домашку",
   graded: "✅ Домашку проверили",
   returned: "✏️ Домашку вернули на доработку",
+  submitted: "📨 Работа на проверке",
   lesson: "🔓 Урок открылся",
   moved: "🗓 Занятие перенесено",
   test: "👋 Проверка связи",
   nudge: "👋 Продолжим курс?",
 };
 const IMAGE: Record<string, string> = {
-  assigned: "assigned", reminder: "reminder", graded: "graded", returned: "returned",
+  assigned: "assigned", reminder: "reminder", graded: "graded", returned: "returned", submitted: "assigned",
   lesson: "lesson", moved: "moved", test: "welcome", nudge: "lesson",
 };
 const ACTION: Record<string, string> = {
   assigned: "Перейти к домашке", reminder: "Перейти к домашке", graded: "Открыть разбор",
   returned: "Исправить", lesson: "Перейти к уроку", moved: "Открыть расписание", test: "Открыть Искру",
+  submitted: "Посмотреть работу",
   nudge: "Продолжить курс",
 };
 
@@ -38,10 +40,12 @@ export function typo(s: string): string {
 }
 
 /** Адрес в кабинете: ?open=<lessonRef> открывает урок или ДЗ после входа. */
-export function deepLink(appUrl: string, r: Pick<Row, "event" | "lesson_ref" | "link">): string {
+export function deepLink(appUrl: string, r: Pick<Row, "event" | "lesson_ref" | "link"> & { student_id?: string }): string {
   const ref = r.lesson_ref ?? (typeof r.link?.lessonRef === "string" ? r.link.lessonRef : null);
   if (r.event === "moved" || r.event === "test" || !ref) return `${appUrl}/?open=home`;
-  return `${appUrl}/?open=${encodeURIComponent(ref)}`;
+  const query = new URLSearchParams({ open: ref, view: r.event === 'lesson' ? 'lesson' : 'work' });
+  if (r.student_id) query.set('student', r.student_id);
+  return `${appUrl}/?${query}`;
 }
 
 export function buildCard(r: Row, appUrl: string, now: Date): { caption: string; image: string; buttons: Button[][] } {
@@ -50,11 +54,14 @@ export function buildCard(r: Row, appUrl: string, now: Date): { caption: string;
   const lines = [`<b>${esc(typo(head))}</b>`];
   if (r.body) lines.push(esc(typo(r.body.trim())));
   if (r.event === "test") lines.push("", esc(typo("Настроить, что присылать, можно в Искре: Профиль → Настройки.")));
-  const caption = lines.join("\n").slice(0, 1024);
-  const buttons: Button[][] = [[{ text: ACTION[r.event] ?? "Открыть Искру", url: deepLink(appUrl, r) }]];
+  // Truncate before escaping, otherwise an HTML entity can be cut in half.
+  const caption = lines.join("\n").length <= 1024 ? lines.join("\n")
+    : `<b>${esc(typo(head).slice(0, 60))}</b>\n${esc(typo(r.body.trim()).slice(0, 120))}`;
+  const buttons: Button[][] = [[{ text: ACTION[r.event] ?? "Открыть Искру", url: deepLink(appUrl, r) }],
+    [{ text: "Твои дела", url: `${appUrl}/?open=home` }]];
   // «Напомнить в 18:00» / «Позже» — только для ДЗ и если ключ влезает в 64 байта.
-  const key = r.entity_key ?? "";
-  if ((r.event === "assigned" || r.event === "reminder") && key && key.length <= 58) {
+  const key = r.entity_key ? `q:${r.id}` : "";
+  if ((r.event === "assigned" || r.event === "reminder") && key && new TextEncoder().encode(`r18|${key}`).length <= 64) {
     const msk = new Date(now.getTime() + 3 * 3600_000);
     const minutes = msk.getUTCHours() * 60 + msk.getUTCMinutes();
     const row: Button[] = [];

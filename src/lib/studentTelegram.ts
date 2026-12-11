@@ -5,8 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { useDashboard } from '../store/dashboardStore'
-import { baseLessonRef } from './extraHomework'
-import { findLessonById } from '../data/lessonContent'
+import { useStudentData } from '../store/studentDataStore'
+import { openStudentWork, studentWorkFromLink } from './studentWorkNavigation'
+import { getStudentSession } from './studentSession'
 
 export type TgPrefKey = 'homework' | 'reminders' | 'lessons' | 'digest'
 export type TgStatus = {
@@ -104,26 +105,30 @@ export function useStudentTelegram(enabled = true) {
  * Кнопки уведомлений Telegram ведут в кабинет как ?open=<lessonRef>.
  * Ждём, пока урок появится в загруженных курсах, открываем и убираем параметр.
  */
-export function useTelegramDeepLink() {
-  const openLesson = useDashboard(s => s.openLesson)
-  const setActivePage = useDashboard(s => s.setActivePage)
+export function useTelegramDeepLink(enabled = true) {
+  const subjects = useStudentData(s => s.subjects)
+  const loaded = useStudentData(s => s.loaded)
+  const scopeIds = useStudentData(s => s.scopeStudentIds)
   useEffect(() => {
+    if (!enabled) return
     const url = new URL(window.location.href)
     const ref = url.searchParams.get('open')
     if (!ref) return
     const clear = () => {
       url.searchParams.delete('open')
-      window.history.replaceState(window.history.state, '', url.pathname + (url.search || '') + url.hash)
+      url.searchParams.delete('view')
+      url.searchParams.delete('student')
+      // Keep the current hash: opening work also changes the dashboard route.
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + window.location.hash)
     }
-    if (ref === 'home') { setActivePage('home'); clear(); return }
-    const base = baseLessonRef(ref)
-    let tries = 0
-    const timer = setInterval(() => {
-      tries++
-      if (findLessonById(base)) { clearInterval(timer); openLesson(base); clear(); return }
-      // Урока нет в курсах ученика (или не загрузились за 20 с) — просто главная.
-      if (tries > 40) { clearInterval(timer); setActivePage('home'); clear() }
-    }, 500)
-    return () => clearInterval(timer)
-  }, [openLesson, setActivePage])
+    if (!loaded) return
+    const dashboard = useDashboard.getState()
+    if (ref === 'home') { dashboard.setActivePage('home'); clear(); return }
+    const student = url.searchParams.get('student')
+    const owned = !student || student === getStudentSession()?.id || scopeIds.includes(student)
+    const entry = owned ? studentWorkFromLink(subjects, ref, student) : null
+    if (entry) openStudentWork(entry, dashboard, url.searchParams.get('view') === 'lesson' ? 'lesson' : 'work')
+    else dashboard.setActivePage('home')
+    clear()
+  }, [enabled, subjects, loaded, scopeIds])
 }

@@ -1,5 +1,6 @@
 import OpticalText from './OpticalText'
 import NextWorkWidget from './NextWorkWidget'
+import { openStudentWork } from '../lib/studentWorkNavigation'
 import './studentHomeWidget.css'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Sidebar from './Sidebar'
@@ -100,11 +101,7 @@ export default function StudentHome({ assignments }: { assignments?: ReactNode }
   const review = ready&&!next&&deckDue>0
   function open(entry:StudentDiaryEntry) {
     setScope(null)
-    dashboard.setActiveSubject(entry.course.id)
-    const moduleId = entry.course.modules[entry.moduleOrder]?.id
-    if(moduleId!=null) dashboard.setActiveModule(moduleId)
-    if(entry.lesson.kind==='test'&&!entry.extraId) dashboard.openLesson(entry.lesson.id)
-    else dashboard.openHomeworkForLesson(entry.id)
+    openStudentWork(entry, dashboard)
   }
   const all = scope ? work[scope.filter].filter(entry=>
     (!scope.course || entry.course.id===scope.course) &&

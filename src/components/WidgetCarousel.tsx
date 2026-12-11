@@ -1,3 +1,5 @@
+import { openStudentWork, studentWorkFromLink } from '../lib/studentWorkNavigation'
+import { useStudentData } from '../store/studentDataStore'
 import { flushSync } from 'react-dom'
 import './quizDialog.css'
 import WidgetFrame from './WidgetFrame'
@@ -63,8 +65,8 @@ export default function WidgetCarousel({ columnsOverride, previewWidgets, leadin
   const openTask = (task: HomeWidgetTask) => {
     setOpenWidget(null)
     const dashboard = useDashboard.getState()
-    if (task.homework) dashboard.openHomeworkForLesson(task.lesson.id)
-    else dashboard.openLesson(task.lesson.id)
+    const entry = studentWorkFromLink(useStudentData.getState().subjects.filter(course => course.id === task.subjectId), task.lesson.id)
+    if (entry) openStudentWork(entry, dashboard, task.homework ? 'work' : 'lesson')
   }
   const [[page, dir], setPage] = useState<[number, number]>([0, 0])
   const [dotsVisible, setDotsVisible] = useState(false)
