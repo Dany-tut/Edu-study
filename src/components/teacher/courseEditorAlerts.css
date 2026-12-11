@@ -29,3 +29,17 @@
     white-space: normal !important;
   }
 }
+
+/* Long recovery captions use a compact two-line rectangle; short actions keep
+   the existing capsule, and dismiss buttons retain their own 28px geometry. */
+.ce-editor-alerts[data-long-action] [role="alert"] > button:not([aria-label]) {
+  width: 180px;
+  max-width: calc(100% - 42px);
+  height: auto !important;
+  min-height: 44px;
+  padding: 6px 12px !important;
+  border-radius: 10px !important;
+  white-space: normal !important;
+  line-height: 1.2;
+  text-wrap: balance;
+}

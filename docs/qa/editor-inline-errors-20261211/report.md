@@ -35,3 +35,11 @@
 На4168 на основном сайте publishBlocker в существующем draft без аудитории показал1alert внутри ce-lesson-header/ce-content-column. Боковые bounds до/после одинаковы. Focus сохраняет1видимыйalert в центре вне скрытойшапки. Найден собственный дефект адаптации: правило переноса action затронуло и close-крестик. Follow-up CSS ограничивает перенос кнопками действий без aria-label; dismiss остаётся справа28px.
 
 Final component regression1024×600 light/dark: closeAtRight=true, inside=true, closeHeight28, rowHeight53.796875. Close оставляет первую ошибку; Retry увеличивает локальный счётчик0→1. SharedAlert/handlers не менялись. Повторный check:ui перед публикацией follow-up обязателен. Полные types ранееPASS, после них менялся толькоCSS/QA.
+
+## Двухстрочное действие (уточнение IMG_4908)
+
+Длинная подпись (>24 символов) в ПК-сообщении получает ширину180px, минимум44px высоты и радиус10px. Текст переносится естественно с text-wrap:balance; callbacks не меняются. Короткое действие и dismiss исключены из нового правила.
+
+Actual-component CUA: light/default viewport и dark1024×600 — подпись «Сохранить правки и оставить уроки» ровно2строки,180×44px, radius10px, page overflow=false. Нажатие dark увеличило локальный счётчик0→1; dismiss28px. Short-action regression light1024×600: «Повторить»30px/radius999px. Это проверка компонента с fixture callbacks, не реального восстановления данных сервера.
+
+На окончательном двухстрочном варианте: full npx tsc --noEmit PASS, полный npm run check:ui PASS, Impeccable detect --changed [] и diff --check PASS. Визуальная проверка light1456px подтвердила ровные две строки и rounded rectangle.
