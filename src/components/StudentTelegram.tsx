@@ -43,7 +43,10 @@ function since(iso: string | null, _t: (s: string) => string): string {
 
 /** Короткие слова и последнее слово не остаются одни в конце/начале строки. */
 export function nb(s: string): string {
-  return s.replace(/(?<=^|[\s(«])([а-яёА-ЯЁ]{1,2})\s+/g, '$1 ').replace(/\s+(\S+)$/, ' $1')
+  // Check the left boundary in the callback because older WebKit cannot parse lookbehind.
+  return s.replace(/([а-яёА-ЯЁ]{1,2})\s+/g, (match, word: string, start: number) =>
+    start === 0 || /[\s(«]/.test(s[start - 1]) ? `${word}\u00a0` : match,
+  ).replace(/\s+(\S+)$/, ' $1')
 }
 
 /** Переключатели «что присылать» + пробное + отключить (общие для карточки и шторки). */
