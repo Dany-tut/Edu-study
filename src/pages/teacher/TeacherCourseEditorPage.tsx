@@ -56,7 +56,6 @@ import { createAuthDataChangeGuard } from '../../lib/authDataChange'
 import { captureConfirmedBaseline, baselineCanDriveDelta, stampKey, type ConfirmedBaseline, type MetadataRead, type ReadToken, type Scope, type Witness } from '../../lib/courseConfirmedBaseline'
 import { prepareConfirmedSnapshot, advanceConfirmedContent } from '../../lib/courseContentAcknowledgement'
 import { createWideContentDelta, prepareWideConfirmedSnapshot, createWideContentAcknowledgement, WideContentPreservationError, type WideContentDelta } from '../../lib/courseWideDelta'
-import { checkCourseLessonRemoval } from '../../lib/courseLessonRemoval'
 import { courseRosterChange, courseRosterTabId } from '../../lib/courseRosterDiagnostics'
 import { isScheduledDeletionBlocked, keepOmittedCourseLessons } from '../../lib/courseScheduledSaveRecovery'
 import { applyCourseDraftIntent, courseDraftIntent, isAmbiguousLegacyRecovery, normalizeLegacyDraftFiles, openCourseRecovery, rebaseCourseAfterVideoUpdate, type CourseDraft } from '../../lib/courseDraftRecovery'
@@ -64,7 +63,7 @@ import { courseContentSnapshot, courseContentDelta, courseDeltaProbeEnabled, typ
 import CourseVisibilityButton from '../../components/teacher/CourseVisibilityButton'
 import { isUuid } from '../../lib/db'
 import { handoutAttempt } from '../../lib/courseGroupHandout'
-import { useCourseVisibility, courseVisibilityReadyForCopy, flushCourseVisibility, loadCourseVisibility } from '../../lib/courseVisibility'
+import { archiveCourseLessons, archivedCourseLessonRefs, useCourseVisibility, courseVisibilityReadyForCopy, flushCourseVisibility, loadCourseVisibility } from '../../lib/courseVisibility'
 import { courseModuleIdentitiesFor } from '../../lib/courseModuleIdentity'
 import { courseModuleWrites } from '../../lib/courseModuleWrites'
 import { useState, useEffect, useRef, useMemo, useLayoutEffect, useCallback, useSyncExternalStore, lazy, Suspense } from 'react'
@@ -5759,6 +5758,10 @@ export function RightPanelLessons({
     return out
   }, [recordings.items])
   const visibility = useCourseVisibility(visibilityCourse)
+  const archiveLoaded = !course.dbCourseId || visibility.archiveKnown
+  const activeLessonById = new Map((archiveLoaded ? course.lessons : []).filter(lesson =>
+    !visibility.archived.has(lessonShortIdById[lesson.id]),
+  ).map(lesson => [lesson.id, lesson]))
   const visibilityControl = (lesson: CELesson, moduleId?: string) => <CourseVisibilityButton
     key={`${visibilityCourse}/lesson/${lesson.id}`}
     course={visibilityCourse} kind="lesson" item={lessonShortIdById[lesson.id] ?? lesson.persistedShortId ?? lesson.id}
@@ -5775,13 +5778,15 @@ export function RightPanelLessons({
   const [dragging, setDragging] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<{ moduleId: string; index: number } | null>(null)
   // Multi-select (Shift/Ctrl) + active-module target for new lessons
-  const removalCheck = useRef<AbortController | null>(null)
-  const removalScope = useRef(visibilityCourse)
-  removalScope.current = visibilityCourse
+  const removingLessons = useRef(false)
+  const removalScope = useRef<string | null>(visibilityCourse)
   const removalSelection = useRef(selectedLessonId)
   removalSelection.current = selectedLessonId
   const [removalNotice, setRemovalNotice] = useState<{ course: string; text: string } | null>(null)
-  useEffect(() => () => removalCheck.current?.abort(), [visibilityCourse])
+  useEffect(() => {
+    removalScope.current = visibilityCourse
+    return () => { removalScope.current = null }
+  }, [visibilityCourse])
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [anchorId, setAnchorId] = useState<string | null>(null)
   const [activeModuleId, setActiveModuleId] = useState<string | null>(null)
@@ -5898,56 +5903,38 @@ export function RightPanelLessons({
   }
 
   async function removeLessons(ids: ReadonlySet<string>, action: 'single' | 'bulk') {
-    if (removalCheck.current || course.metadataPending || course.heavyPending || !ids.size) return
+    if (removingLessons.current || course.metadataPending || course.heavyPending || !ids.size) return
     const scope = visibilityCourse
     const notify = (text: string) => setRemovalNotice({ course: scope, text })
     setRemovalNotice(null)
+    const requested = [...activeLessonById.values()].filter(lesson => ids.has(lesson.id))
+    if (!requested.length) return
     if (course.dbCourseId) {
-      const requested = course.lessons.filter(lesson => ids.has(lesson.id)).map(lesson => ({
-        id: lesson.id,
-        shortId: lesson.persistedShortId ?? lessonShortIdById[lesson.id] ?? lesson.id,
-        persisted: !!lesson.persistedShortId,
-      }))
-      if (!requested.length) return
-      const reportRemoval = (result: 'accepted' | 'scheduled' | 'unverified', scheduledIds?: string[]) => {
+      const persisted = requested.flatMap(lesson => lesson.persistedShortId ? [lesson.persistedShortId] : [])
+      const pending = requested.filter(lesson => !lesson.persistedShortId).map(lesson => lessonShortIdById[lesson.id])
+      const report = (result: 'archived' | 'unconfirmed', cancelled_count?: number) => {
         try {
           trackEvent('course_lesson_removal', {
-            course: scope, editor_tab: courseRosterTabId(), action, result,
-            selection: courseRosterChange(requested.map(lesson => lesson.shortId), []),
-            scheduled: scheduledIds && courseRosterChange(
-              requested.filter(lesson => scheduledIds.includes(lesson.id)).map(lesson => lesson.shortId), [],
-            ),
+            course: scope, editor_tab: courseRosterTabId(), action, result, cancelled_count,
+            selection: courseRosterChange([...persisted, ...pending], []),
           })
         } catch { /* Diagnostics do not affect course edits. */ }
       }
-      const controller = new AbortController()
-      removalCheck.current = controller
-      const active = () => !controller.signal.aborted && removalScope.current === scope
+      removingLessons.current = true
       try {
-        const { data, error } = await supabase.from('lessons')
-          .select('short_id, schedule_lessons(id)').in('short_id', requested.map(lesson => lesson.shortId))
-          .abortSignal(controller.signal)
-        if (!active()) return
-        if (error || !data) throw error ?? new Error('Schedule check unavailable')
-        const result = checkCourseLessonRemoval(requested, data)
-        if (result.status === 'unverified') throw new Error('Lesson identity could not be verified')
-        if (result.status === 'scheduled') {
-          notify(t('У этих уроков есть занятия в календаре. Чтобы сохранить историю, их можно скрыть кнопкой с глазом.'))
-          reportRemoval('scheduled', result.ids)
-          return
-        }
-        reportRemoval('accepted')
+        report('archived', await archiveCourseLessons(scope, persisted, pending))
       } catch {
-        if (active()) {
-          notify(t('Не удалось проверить расписание. Уроки остались в курсе.'))
-          reportRemoval('unverified')
-        }
+        report('unconfirmed')
+        if (removalScope.current === scope) notify(t('Не удалось подтвердить удаление. Попробуйте ещё раз.'))
+        void loadCourseVisibility(scope)
         return
       } finally {
-        if (removalCheck.current === controller) removalCheck.current = null
+        removingLessons.current = false
       }
     }
-    setCourse(current => (current.dbCourseId ?? current.id) !== scope ? current : {
+    if (removalScope.current !== scope) return
+    // Archived rows stay in the autosave snapshot and the server witness.
+    if (!course.dbCourseId) setCourse(current => (current.dbCourseId ?? current.id) !== scope ? current : {
       ...current,
       lessons: current.lessons.filter(lesson => !ids.has(lesson.id)),
       modules: current.modules.map(module => ({ ...module, lessonIds: module.lessonIds.filter(id => !ids.has(id)) })),
@@ -5996,12 +5983,12 @@ export function RightPanelLessons({
   }
 
   const groupedIds = new Set(course.modules.flatMap(m => m.lessonIds))
-  const ungrouped = course.lessons.filter(l => !groupedIds.has(l.id))
+  const ungrouped = [...activeLessonById.values()].filter(l => !groupedIds.has(l.id))
 
   // Lesson ids in visual (top-to-bottom) order — drives Shift range-select.
   const orderedIds = [
     ...ungrouped.map(l => l.id),
-    ...course.modules.flatMap(m => m.lessonIds.filter(id => course.lessons.some(l => l.id === id))),
+    ...course.modules.flatMap(m => m.lessonIds.filter(id => activeLessonById.has(id))),
   ]
   // 1-based display position per lesson (follows visual order, not creation order).
   const displayIndexById: Record<string, number> = {}
@@ -6062,7 +6049,7 @@ export function RightPanelLessons({
     >
       <div style={{ padding: RAIL_PAD, borderBottom: `1px solid ${thumb.overflow && fade.top > 0 ? 'var(--color-border-soft)' : 'transparent'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text)' }}>{t('Уроки')}</span>
-        <span style={{ fontSize: 11, color: 'var(--color-muted)' }}>{course.lessons.length} {t('шт.')}</span>
+        {archiveLoaded && <span style={{ fontSize: 11, color: 'var(--color-muted)' }}>{activeLessonById.size} {t('шт.')}</span>}
       </div>
 
       {removalNotice?.course === visibilityCourse && (
@@ -6196,9 +6183,10 @@ export function RightPanelLessons({
 
         {course.modules.map(mod => {
           const expanded = openModuleIds.has(mod.id)
-          const modLessons = mod.lessonIds
-            .map(id => course.lessons.find(l => l.id === id))
-            .filter(Boolean) as CELesson[]
+          const modLessons = mod.lessonIds.flatMap(id => {
+            const lesson = activeLessonById.get(id)
+            return lesson ? [lesson] : []
+          })
           const isTarget = dropTarget?.moduleId === mod.id
           const isActive = activeModuleId === mod.id
           const loose = isLooseModule(mod)
@@ -6331,7 +6319,7 @@ export function RightPanelLessons({
                     onDragOver={e => {
                       e.preventDefault()
                       if (dropTarget?.moduleId !== mod.id) {
-                        setDropTarget({ moduleId: mod.id, index: modLessons.length })
+                        setDropTarget({ moduleId: mod.id, index: mod.lessonIds.length })
                       }
                     }}
                   >
@@ -6344,8 +6332,8 @@ export function RightPanelLessons({
                       <>
                         {modLessons.map((l, i) => (
                           <div key={l.id} style={{ position: 'relative' }}>
-                            {isTarget && dropTarget.index === i && dropLine('top')}
-                            {isTarget && dropTarget.index === modLessons.length && i === modLessons.length - 1 && dropLine('bottom')}
+                            {isTarget && dropTarget.index === mod.lessonIds.indexOf(l.id) && dropLine('top')}
+                            {isTarget && dropTarget.index >= mod.lessonIds.indexOf(l.id) + 1 && i === modLessons.length - 1 && dropLine('bottom')}
                             <div
                               draggable
                               onDragStart={e => { e.stopPropagation(); setDragging(l.id) }}
@@ -6353,7 +6341,10 @@ export function RightPanelLessons({
                                 e.preventDefault()
                                 e.stopPropagation()
                                 const rect = e.currentTarget.getBoundingClientRect()
-                                const index = e.clientY < rect.top + rect.height / 2 ? i : i + 1
+                                const rowIndex = mod.lessonIds.indexOf(l.id)
+                                const nextVisible = modLessons[i + 1]
+                                const index = e.clientY < rect.top + rect.height / 2 ? rowIndex
+                                  : nextVisible ? mod.lessonIds.indexOf(nextVisible.id) : mod.lessonIds.length
                                 setDropTarget({ moduleId: mod.id, index })
                               }}
                               style={{ cursor: 'grab' }}
@@ -6371,7 +6362,7 @@ export function RightPanelLessons({
           )
         })}
 
-        {course.lessons.length === 0 && (
+        {archiveLoaded && activeLessonById.size === 0 && (
           <div style={{ textAlign: 'center', padding: '28px 0', color: 'var(--color-muted)', fontSize: 12 }}>
             {t('Уроки ещё не добавлены')}
           </div>
@@ -7004,6 +6995,7 @@ export default function TeacherCourseEditorPage() {
   const lessonShortIdById = useMemo(
     () => lessonShortIdMap(course.dbCourseId ?? course.id, course.lessons),
     [course])
+  const editorVisibility = useCourseVisibility(course.dbCourseId ?? course.id, !!course.dbCourseId)
 
   // Load which lessons are already open for students (any non-locked progress).
   useEffect(() => {
@@ -7401,7 +7393,8 @@ export default function TeacherCourseEditorPage() {
     }
   }
 
-  const selectedLesson = selectedLessonId
+  const selectedLesson = selectedLessonId && (!course.dbCourseId || editorVisibility.archiveKnown)
+    && !editorVisibility.archived.has(lessonShortIdById[selectedLessonId])
     ? course.lessons.find(l => l.id === selectedLessonId) ?? null
     : null
 
@@ -7683,6 +7676,12 @@ export default function TeacherCourseEditorPage() {
 
   async function syncCourseNow(edited: CourseEdData, rebaseSource?: CourseEdData): Promise<boolean> {
     const saveRevision = (rebaseSource ?? edited) === latestCourse.current ? draftSeq.current : undefined
+    const source = freshEditor.current
+    const sourceStamp = stampKey(source?.serverStamp)
+    if (source?.dbCourseId && source.dbCourseId === edited.dbCourseId && sourceStamp && sourceStamp === stampKey(confirmedContent.current?.stamp)) {
+      const archived = archivedCourseLessonRefs(source.dbCourseId)
+      if (archived.size) edited = keepOmittedCourseLessons(source, edited, archived)?.course ?? edited
+    }
     // Убранные только в редакторе файлы урока не стираем у учеников: пишем
     // прежние, подтверждённые сервером, пока учитель не нажмёт «Убрать у учеников».
     const confirmedFiles = confirmedLessonFiles(confirmedContent.current?.serialized.lessons)
@@ -7840,13 +7839,14 @@ export default function TeacherCourseEditorPage() {
       const groupMemberIds = allStudents.filter(s => s.groupId && c.groupIds.includes(s.groupId)).map(s => s.id)
       const audienceIds = [...new Set([...c.studentIds, ...groupMemberIds])]
       const effMode = (id: string): AccessMode => access.access_modes[id] ?? 'by_date'
+      const archivedRefs = archivedCourseLessonRefs(shortId)
 
       // 'full' students get every lesson opened now (seed 'current', never clobber
       // 'done'). 'by_date' is computed at read time; 'custom' stays manual — so
       // neither seeds here.
       {
         const fullIds = audienceIds.filter(id => effMode(id) === 'full')
-        const refs = keepShortIds
+        const refs = keepShortIds.filter(ref => !archivedRefs.has(ref))
         if (fullIds.length > 0 && refs.length > 0) {
           await supabase
             .from('lesson_progress')
@@ -7877,8 +7877,11 @@ export default function TeacherCourseEditorPage() {
 
       // Sync scheduled lessons to calendar. A lesson contributes a calendar event
       // for its lesson schedule and/or its recording schedule.
-      const scheduledLessons = c.lessons.filter(l =>
-        (l.scheduledDate && l.scheduledTime) || (l.recDate && l.recTime))
+      const shortIds = lessonShortIdMap(shortId, c.lessons)
+      const archivedIndexes = new Set(c.lessons.filter(lesson => archivedRefs.has(shortIds[lesson.id]))
+        .map(lesson => lessonIndexById[lesson.id]))
+      const scheduledLessons = c.lessons.filter(l => !archivedRefs.has(shortIds[l.id]) &&
+        ((l.scheduledDate && l.scheduledTime) || (l.recDate && l.recTime)))
       if (c.groupIds.length === 0 && c.studentIds.length === 0) {
         return await finishSave()
       }
@@ -7941,7 +7944,7 @@ export default function TeacherCourseEditorPage() {
 
       // Update matching slots in place: teacher_lesson_sessions belongs to the
       // schedule id and would be cascade-deleted by rebuilding the calendar.
-      const allLessonIds = dbLessons.map(l => l.id)
+      const allLessonIds = dbLessons.filter(l => !archivedIndexes.has(l.lesson_number)).map(l => l.id)
       let existingSlots: Array<CourseSlot & { id: string }> = []
       if (allLessonIds.length > 0) {
         const { data: oldRows, error: readErr } = await supabase

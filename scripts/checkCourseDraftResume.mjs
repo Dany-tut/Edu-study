@@ -1,20 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { checkCourseLessonRemoval } from '../src/lib/courseLessonRemoval.ts'
 import { courseRosterChange } from '../src/lib/courseRosterDiagnostics.ts'
 import { applyCourseDraftIntent, courseDraftIntent, openCourseRecovery, rebaseCourseAfterVideoUpdate } from '../src/lib/courseDraftRecovery.ts'
 import * as tabA from '../src/lib/courseDurableDraft.ts?tab-a'
 import * as tabB from '../src/lib/courseDurableDraft.ts?tab-b'
 
-const request = [
-  { id: 'local', shortId: 'new-lesson', persisted: false },
-  { id: 'scheduled', shortId: 'lesson-a', persisted: true },
-]
-const scheduled = { short_id: 'lesson-a', schedule_lessons: [{ id: 'calendar-row' }] }
-assert.deepEqual(checkCourseLessonRemoval(request, [scheduled]), { status: 'scheduled', ids: ['scheduled'] })
-assert.deepEqual(checkCourseLessonRemoval(request, []), { status: 'unverified' })
-assert.deepEqual(checkCourseLessonRemoval(request, [{ ...scheduled, schedule_lessons: [] }]), { status: 'ready' })
-assert.deepEqual(checkCourseLessonRemoval([request[0]], []), { status: 'ready' })
 
 const serverRefs = ['lesson-a', 'lesson-b', 'lesson-c', 'lesson-d']
 const draftRefs = ['lesson-a', 'lesson-c', 'lesson-d']

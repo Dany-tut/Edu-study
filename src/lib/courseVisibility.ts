@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 
 import type { CourseItemKind, CourseVisibilityRow } from './courseVisibilityModel'
 export type { CourseItemKind, CourseVisibilityRow } from './courseVisibilityModel'
-type Snapshot = { values: Record<string, boolean>; pending: Record<string, boolean>; loaded: boolean; error: string | null; revision: number }
+type Snapshot = { values: Record<string, boolean>; pending: Record<string, boolean>; archived: ReadonlySet<string>; archiveKnown: boolean; loaded: boolean; error: string | null; revision: number }
 const states = new Map<string, Snapshot>()
 const listeners = new Set<() => void>()
 const flights = new Map<string, Promise<void>>()
@@ -20,7 +20,7 @@ function snapshot(course: string): Snapshot {
         Object.entries(saved).filter(([key, value]) => /^(module|lesson):.{1,160}$/.test(key) && typeof value === 'boolean'),
       ) as Record<string, boolean>
     } catch { /* in-memory draft */ }
-    value = { values: { ...pending }, pending, loaded: false, error: null, revision: 0 }
+    value = { values: { ...pending }, pending, archived: new Set(), archiveKnown: false, loaded: false, error: null, revision: 0 }
     states.set(course, value)
   }
   return value
@@ -38,7 +38,9 @@ export function loadCourseVisibility(course: string): Promise<void> {
   if (running) return running
   const revision = snapshot(course).revision
   const request = (async () => {
-    const { data, error } = await supabase.rpc('get_course_item_visibility', { p_course: course })
+    const currentRead = await supabase.rpc('get_course_editor_visibility', { p_course: course })
+    const { data, error } = currentRead.error?.code === 'PGRST202'
+      ? await supabase.rpc('get_course_item_visibility', { p_course: course }) : currentRead
     const current = snapshot(course)
     // A read started before a click cannot undo the confirmed click.
     if (current.revision !== revision) return
@@ -46,8 +48,12 @@ export function loadCourseVisibility(course: string): Promise<void> {
       publish(course, { ...current, loaded: true, error: 'Не удалось загрузить видимость. Повторите загрузку.' })
       return
     }
-    const values = Object.fromEntries(((data ?? []) as CourseVisibilityRow[]).map(r => [keyOf(r.item_kind, r.item_key), r.hidden]))
-    publish(course, { ...current, values: { ...values, ...current.pending }, loaded: true, error: null })
+    const rows = (data ?? []) as Array<CourseVisibilityRow & { archived_at?: string | null }>
+    const values = Object.fromEntries(rows.map(r => [keyOf(r.item_kind, r.item_key), r.hidden]))
+    const archived = new Set(rows.filter(r => r.item_kind === 'lesson' && !!r.archived_at).map(r => r.item_key))
+    const pending = { ...current.pending }
+    for (const ref of archived) delete pending[keyOf('lesson', ref)]
+    publish(course, { ...current, values: { ...values, ...pending }, pending, archived, archiveKnown: true, loaded: true, error: null })
   })().catch(() => {
     const current = snapshot(course)
     if (current.revision === revision) publish(course, { ...current, loaded: true, error: 'Не удалось загрузить видимость. Повторите загрузку.' })
@@ -55,10 +61,44 @@ export function loadCourseVisibility(course: string): Promise<void> {
   flights.set(course, request)
   return request
 }
-export function useCourseVisibility(course: string) {
+export function useCourseVisibility(course: string, refreshOnFocus = false) {
   const state = useSyncExternalStore(fn => { listeners.add(fn); return () => { listeners.delete(fn) } }, () => snapshot(course))
-  useEffect(() => { void loadCourseVisibility(course) }, [course])
+  useEffect(() => {
+    void loadCourseVisibility(course)
+    if (!refreshOnFocus) return
+    const refresh = () => { void loadCourseVisibility(course) }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [course, refreshOnFocus])
   return { ...state, hidden: (kind: CourseItemKind, item: string) => state.values[keyOf(kind, item)] === true }
+}
+
+export async function archiveCourseLessons(course: string, persistedRefs: string[], pendingRefs: string[]) {
+  const refs = [...persistedRefs, ...pendingRefs]
+  await Promise.allSettled(refs.map(ref => mutations.get(`${course}/${keyOf('lesson', ref)}`)))
+  const request = () => supabase.rpc('archive_course_lessons', {
+    p_course: course, p_refs: persistedRefs, p_pending_refs: pendingRefs,
+  }).abortSignal(AbortSignal.timeout(8000))
+  let { data, error, status } = await request()
+  if (error && (status === 0 || status === 502 || status === 503 || status === 504)) {
+    ({ data, error } = await request())
+  }
+  if (error) throw error
+  const acknowledged = new Set<string>(data?.archived_refs)
+  if (acknowledged.size !== refs.length || refs.some(ref => !acknowledged.has(ref))) throw new Error('Archive acknowledgement mismatch')
+  const current = snapshot(course), values = { ...current.values }, pending = { ...current.pending }
+  for (const ref of refs) {
+    const key = keyOf('lesson', ref)
+    values[key] = true
+    delete pending[key]
+  }
+  publish(course, { ...current, values, pending, archived: new Set([...current.archived, ...refs]), revision: current.revision + 1 })
+  window.dispatchEvent(new Event('iskra:journal-changed'))
+  return typeof data?.cancelled_count === 'number' ? data.cancelled_count : 0
+}
+
+export function archivedCourseLessonRefs(course: string) {
+  return snapshot(course).archived
 }
 export async function setCourseItemHidden(course: string, kind: CourseItemKind, item: string, hidden: boolean, allowDraft: boolean) {
   const mutationKey = `${course}/${keyOf(kind, item)}`

@@ -15,7 +15,7 @@ function insertFromSource<T>(items: T[], source: readonly string[], value: T, ke
 }
 
 /** Keep every omitted server lesson after the teacher explicitly selects recovery. */
-export function keepOmittedCourseLessons(server: CourseEdData, draft: CourseEdData) {
+export function keepOmittedCourseLessons(server: CourseEdData, draft: CourseEdData, onlyRefs?: ReadonlySet<string>) {
   if (!draft.dbCourseId || server.dbCourseId !== draft.dbCourseId
     || server.heavyPending || server.metadataPending || draft.heavyPending || draft.metadataPending) return null
 
@@ -23,7 +23,7 @@ export function keepOmittedCourseLessons(server: CourseEdData, draft: CourseEdDa
   const localRefs = new Set(localIdByRef.keys())
   const localIds = new Set(draft.lessons.map(lesson => lesson.id))
   if (localRefs.size !== draft.lessons.length || localIds.size !== draft.lessons.length) return null
-  const missing = server.lessons.filter(lesson => !localRefs.has(lessonRef(lesson)))
+  const missing = server.lessons.filter(lesson => !localRefs.has(lessonRef(lesson)) && (!onlyRefs || onlyRefs.has(lessonRef(lesson))))
   if (!missing.length || missing.some(lesson => localIds.has(lesson.id))) return null
 
   const missingIds = new Set(missing.map(lesson => lesson.id))
