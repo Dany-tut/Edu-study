@@ -240,7 +240,7 @@ export default function AdminStudentsManager({ viewSwitch }: { viewSwitch: React
               triggerStyle={{ height: 'var(--admin-tool-size)', paddingBlock: 0, borderRadius: 10 }}
             />
           </div>
-          <button type="button" className="admin-students-tool-button admin-students-refresh"
+          <button type="button" className="admin-students-tool-button"
             data-hover="layer" onClick={load} disabled={loading}
             aria-label={t('Обновить')} title={t('Обновить')}>
             <RefreshCw size={16} aria-hidden />

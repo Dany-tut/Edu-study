@@ -32,7 +32,6 @@
   cursor: pointer;
 }
 .admin-students-tool-button:disabled { opacity: .55; cursor: default; }
-.admin-students-refresh { border-radius: 50%; }
 .admin-students-filter { flex: 0 1 132px; width: 132px; min-width: 100px; }
 .admin-students-search {
   display: flex;
