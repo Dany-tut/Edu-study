@@ -38,8 +38,7 @@ function discardedAt(owner: string, courseKey: string): number {
   try { return Number(localStorage.getItem(discardKeyFor(owner, courseKey))) || 0 } catch { return 0 }
 }
 
-export function discardDurableCourseDraft(courseKey: string) {
-  const owner = signedInUserId()
+export function discardDurableCourseDraft(courseKey: string, owner = signedInUserId()) {
   if (!owner) return
   try {
     const key = keyFor(owner, courseKey)
@@ -51,8 +50,7 @@ export function discardDurableCourseDraft(courseKey: string) {
   } catch { /* blocked storage */ }
 }
 
-export function writeDurableCourseDraft(courseKey: string, draft: unknown) {
-  const owner = signedInUserId()
+export function writeDurableCourseDraft(courseKey: string, draft: unknown, owner = signedInUserId()) {
   if (!owner) return
   const incoming = draft as VersionedDraft
   const editTime = incoming?.editorRecovery?.editedAt
@@ -79,8 +77,7 @@ export function writeDurableCourseDraft(courseKey: string, draft: unknown) {
   } catch { /* quota */ }
 }
 
-export function readDurableCourseDraft<T>(courseKey: string): T | null {
-  const owner = signedInUserId()
+export function readDurableCourseDraft<T>(courseKey: string, owner = signedInUserId()): T | null {
   if (!owner) return null
   try {
     const raw = localStorage.getItem(keyFor(owner, courseKey))
@@ -96,8 +93,7 @@ export function readDurableCourseDraft<T>(courseKey: string): T | null {
   } catch { return null }
 }
 
-export function clearDurableCourseDraft(courseKey: string) {
-  const owner = signedInUserId()
+export function clearDurableCourseDraft(courseKey: string, owner = signedInUserId()) {
   if (!owner) return
   const key = keyFor(owner, courseKey)
   try {

@@ -30,6 +30,8 @@ export default function VoiceRecorder({
   maxSeconds = 120,
   accent,
   listenLang,
+  pendingRecording,
+  onPendingRecording,
 }: {
   /** Путь уже записанного ответа (task-media), если есть. */
   value?: string | null
@@ -38,6 +40,8 @@ export default function VoiceRecorder({
    * там, где распознавалка есть и что-то расслышала.
    */
   onChange: (path: string | null, heard?: string) => void
+  pendingRecording?: Blob
+  onPendingRecording?: (recording: Blob) => Promise<boolean>
   maxSeconds?: number
   /**
    * Код языка для распознавания (BCP-47: 'ko', 'en-US'). Не задан — микрофон
@@ -142,6 +146,12 @@ export default function VoiceRecorder({
     // Расшифровку забираем ДО чистки дорожек: cleanupStream гасит сессию.
     const heard = await takeHeard()
     cleanupStream()
+    await onPendingRecording?.(blob)
+    await sendRecording(blob, heard)
+  }
+
+  async function sendRecording(blob: Blob, heard?: string) {
+    setPhase('uploading')
     try {
       const path = await uploadMedia(blob, 'voice')
       onChange(path, heard)
@@ -155,7 +165,7 @@ export default function VoiceRecorder({
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
   // Уже записан — показываем плеер + переписать.
-  if (value && phase === 'idle') {
+  if (value && !pendingRecording && phase === 'idle') {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <AudioPlayer audioUrl={value} compact accent={accent} />
@@ -178,6 +188,15 @@ export default function VoiceRecorder({
         <button data-hover="layer" disabled style={recBtn('var(--color-muted)')}>
           <Loader2 size={16} className="spin" /> <OpticalText as="iskra-button-label">{t('Загрузка…')}</OpticalText>
         </button>
+      ) : pendingRecording ? (
+        <>
+          <button data-hover="layer" onClick={() => void sendRecording(pendingRecording)} style={recBtn(accent ?? 'var(--color-accent)')}>
+            <Mic size={16} /> <OpticalText as="iskra-button-label">{t('Повторить')}</OpticalText>
+          </button>
+          <button data-hover="layer" onClick={() => { onChange(null); setPhase('idle') }} style={recBtn('var(--color-muted)')}>
+            <Trash2 size={16} /> <OpticalText as="iskra-button-label">{t('Заново')}</OpticalText>
+          </button>
+        </>
       ) : (
         <button data-hover="layer" onClick={start} style={recBtn(accent ?? 'var(--color-accent)')}>
           <Mic size={16} /> <OpticalText as="iskra-button-label">{t('Записать')}</OpticalText>

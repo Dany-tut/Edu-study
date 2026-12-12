@@ -2,13 +2,14 @@ import { getLessonScheduleState } from './lessonStatus'
 import type { Lesson } from '../data/mockData'
 import { lessonStudyProgress } from './lessonStudyProgress'
 import { parseVideoSource } from './videoSource'
+import { homeworkStorageKey } from './homeworkReset'
 
 /** Keep existing work reachable; only a new assignment requires lesson credit. */
 export function homeworkNeedsVideo(lesson: Lesson, ref = lesson.id): boolean {
   if (lesson.kind === 'test' || lessonStudyProgress(lesson).completed) return false
   if (['submitted', 'completed', 'returned'].includes(lesson.status) || lesson.result?.attemptId || lesson.result?.draft) return false
   try {
-    const raw = localStorage.getItem(`student-dashboard:homework:${ref}`)
+    const raw = localStorage.getItem(homeworkStorageKey(ref))
     if (raw) {
       const draft = JSON.parse(raw)
       const hasAnswers = Object.values(draft.basicAnswers ?? {})

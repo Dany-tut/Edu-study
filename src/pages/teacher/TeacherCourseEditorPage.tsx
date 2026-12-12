@@ -1,3 +1,4 @@
+import { courseEditorDraftNamespace, courseEditorOwner, writeCourseEditorSession } from '../../lib/courseEditorStorage'
 import { courseScheduleDate } from '../../lib/courseScheduleDate'
 import CourseTaskSources from '../../components/teacher/CourseTaskSources'
 import { useIsDesktop } from '../../lib/useIsDesktop'
@@ -6624,6 +6625,15 @@ function matchedEditorRead(metadata: EditorMetadataRead | null, heavy: any, toke
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function TeacherCourseEditorPage() {
+  const owner = courseEditorOwner()
+  const openedBy = useTeacher(s => s.editingCourseOwner)
+  const setActivePage = useTeacher(s => s.setActivePage)
+  const stale = openedBy !== owner
+  useEffect(() => { if (stale) setActivePage('constructor') }, [stale, setActivePage])
+  return stale ? null : <CourseEditor key={owner ?? 'local'} editorOwner={owner} />
+}
+
+function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   const t = useT()
   const setActivePage = useTeacher(s => s.setActivePage)
   const editingCourseJson = useTeacher(s => s.editingCourseJson)
@@ -6641,9 +6651,9 @@ export default function TeacherCourseEditorPage() {
           modules: [],
           lessons: [],
         }
-    const draftKeyAtOpen = `coursed.${base.dbCourseId ?? base.id}.course`
+    const draftKeyAtOpen = courseEditorDraftNamespace(editorOwner ?? 'local', base.dbCourseId ?? base.id) + 'course'
     const sessionDraft = readDraft<CourseDraft>(draftKeyAtOpen)
-    const durableDraft = sessionDraft ? null : readDurableCourseDraft<CourseDraft>(draftKeyAtOpen)
+    const durableDraft = sessionDraft ? null : readDurableCourseDraft<CourseDraft>(`coursed.${base.dbCourseId ?? base.id}.course`, editorOwner)
     const draft = sessionDraft ?? durableDraft
     const opened = openCourseRecovery(base, draft)
     // Для аналитики окна сверки: откуда взялась версия вкладки (то же правило
@@ -6680,10 +6690,10 @@ export default function TeacherCourseEditorPage() {
   // «Убрать у учеников»: пары «short_id:materials», которые учитель разрешил очистить (lib/lessonHeldFiles).
   const approvedFileClearsRef = useRef<Set<string>>(new Set())
   const activeRead = useRef<ReadToken | null>(null)
-  const readScope = useRef<Scope>({ authEpoch: 0, ownerId: '' })
+  const readScope = useRef<Scope>({ authEpoch: 0, ownerId: editorOwner ?? '' })
+  const [readEpoch, setReadEpoch] = useState(0)
   const readSequence = useRef(0)
   useEffect(() => {
-    if (!course.dbCourseId) return
     const changed = createAuthDataChangeGuard()
     let rights = ''
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
@@ -6701,6 +6711,7 @@ export default function TeacherCourseEditorPage() {
         return
       }
       readScope.current = { authEpoch: readScope.current.authEpoch + 1, ownerId }
+      setReadEpoch(readScope.current.authEpoch)
       draftSource.current = null; freshEditor.current = null
       confirmedContent.current = null; metadataRead.current = null; activeRead.current = null; reviewedContentOverwrite.current = false
     })
@@ -6708,7 +6719,7 @@ export default function TeacherCourseEditorPage() {
   }, [course.dbCourseId, course.id])
   const [heavyErr, setHeavyErr] = useState(false)
   useEffect(() => {
-    if (!course.metadataPending || !course.dbCourseId) return
+    if (!course.metadataPending || !course.dbCourseId || courseEditorOwner() !== editorOwner) return
     const courseKey = course.dbCourseId
     const controller = new AbortController()
     void (async () => {
@@ -6716,19 +6727,18 @@ export default function TeacherCourseEditorPage() {
       // Provenance belongs to the actual signed-in actor. Admin view-as and
       // shared readers cannot certify another owner's write baseline.
       const ownerId = (await getSessionUser())?.id ?? null
-      if (controller.signal.aborted || epoch !== readScope.current.authEpoch) return
+      if (controller.signal.aborted || epoch !== readScope.current.authEpoch || ownerId !== editorOwner) return
       readScope.current = { authEpoch: epoch, ownerId: ownerId ?? '' }
       const token: ReadToken = { courseShortId: courseKey, scope: { ...readScope.current }, requestId: ++readSequence.current }
       activeRead.current = token
       const loaded = await loadCourseEditorMetadata(courseKey, controller.signal)
       const { metadata } = loaded
-      if (controller.signal.aborted) return
-      if (token === activeRead.current && token.scope.authEpoch === readScope.current.authEpoch
-        && token.scope.ownerId === readScope.current.ownerId) {
-        metadataRead.current = editorMetadataRead(token, loaded)
-      }
+      const currentRead = () => !controller.signal.aborted && token === activeRead.current
+        && token.scope.authEpoch === readScope.current.authEpoch && courseEditorOwner() === editorOwner
+      if (!currentRead()) return
+      metadataRead.current = editorMetadataRead(token, loaded)
       reconcileCourse(c => {
-        if (!c.metadataPending || c.dbCourseId !== courseKey) return c
+        if (!currentRead() || !c.metadataPending || c.dbCourseId !== courseKey) return c
         // Hydration is not an edit. Keep teacher changes made while this read
         // was pending; only the pristine read above may become a delta source.
         const merged = { ...c, metadataPending: false }
@@ -6742,7 +6752,7 @@ export default function TeacherCourseEditorPage() {
       if (!controller.signal.aborted) setHeavyErr(true)
     })
     return () => controller.abort()
-  }, [course.metadataPending, course.dbCourseId, recoveredDraft, reconcileCourse])
+  }, [course.metadataPending, course.dbCourseId, recoveredDraft, reconcileCourse, readEpoch, editorOwner])
 
   // ── Тяжёлая половина уроков ───────────────────────────────────────────────
   //
@@ -6755,11 +6765,12 @@ export default function TeacherCourseEditorPage() {
   // которых в состоянии ещё нет. Если он успел что-то написать в пустом
   // конспекте, останется написанное.
   useEffect(() => {
-    if (course.metadataPending || !course.heavyPending || !course.dbCourseId) return
+    if (course.metadataPending || !course.heavyPending || !course.dbCourseId || courseEditorOwner() !== editorOwner) return
     const courseKey = course.dbCourseId
     const token = activeRead.current
     const wantWitness = !!token
     let alive = true
+    const currentRead = () => alive && readScope.current.authEpoch === readEpoch && courseEditorOwner() === editorOwner
     ;(async () => {
       const { data, error } = await supabase
         .from('courses')
@@ -6768,7 +6779,7 @@ export default function TeacherCourseEditorPage() {
           : 'lessons(short_id, content, homework, materials)')
         .eq('short_id', course.dbCourseId)
         .single()
-      if (!alive) return
+      if (!currentRead()) return
       if (error || !data) { setHeavyErr(true); return }
       const rows = (data as any).lessons ?? []
       const pair = wantWitness && token ? matchedEditorRead(metadataRead.current, data, token, activeRead.current, readScope.current) : null
@@ -6806,7 +6817,7 @@ export default function TeacherCourseEditorPage() {
       }
       if (fresh && !recoveryBlocked.current && (!recoveredDraft || recoveryIntent || stampKey(fresh.serverStamp) === stampKey(course.serverStamp))) draftSource.current = fresh
       reconcileCourse(c => {
-        if (!c.heavyPending || c.dbCourseId !== courseKey) return c
+        if (!currentRead() || !c.heavyPending || c.dbCourseId !== courseKey) return c
         if (restored) return restored
         if (fresh && light && c.lessons === light.lessons) return { ...c, lessons: fresh.lessons, heavyPending: false }
         return mergeCourseHeavy(c, rows)
@@ -6816,7 +6827,7 @@ export default function TeacherCourseEditorPage() {
     // Один заход на курс: дальше флаг снят, а по dbCourseId редактор не
     // переоткрывается — курс меняют через выход в конструктор.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [course.metadataPending, course.heavyPending, course.dbCourseId])
+  }, [course.metadataPending, course.heavyPending, course.dbCourseId, readEpoch, editorOwner])
 
   // Complete an unsaved template locally. An existing course can import seed
   // content through the explicit comparison action.
@@ -6839,7 +6850,8 @@ export default function TeacherCourseEditorPage() {
   // handleSave/handlePublish/handleUnpublish/autosave) — never on unmount.
   // Oversized writes (base64 images can blow the ~5MB quota) are silently
   // skipped inside writeDraft; the ce-session mirror below still covers reloads.
-  const draftNs = `coursed.${course.dbCourseId ?? course.id}.`
+  const draftNs = courseEditorDraftNamespace(editorOwner ?? 'local', course.dbCourseId ?? course.id)
+  const durableKey = `coursed.${course.dbCourseId ?? course.id}.course`
   const draftKey = `${draftNs}course`
   // Monotonic edit counter: a save only clears the draft if no NEWER edit
   // happened while the (async) sync was in flight — otherwise clearing would
@@ -6863,7 +6875,7 @@ export default function TeacherCourseEditorPage() {
     if (publishedEditRevision.current === editRevision) {
       persistedDraftRevision.current = editRevision
       clearDrafts(draftNs)
-      clearDurableCourseDraft(draftKey)
+      clearDurableCourseDraft(durableKey, editorOwner)
       return
     }
     if (!course.metadataPending) {
@@ -6876,8 +6888,8 @@ export default function TeacherCourseEditorPage() {
     if (synced && draftSeq.current === seqAtSave) {
       cleanRevision.current = seqAtSave
       clearDrafts(draftNs)
-      clearDurableCourseDraft(draftKey)
-      try { sessionStorage.setItem('ce-session', JSON.stringify(persistedSnapshot(latestCourse.current, false))) } catch { /* storage quota */ }
+      clearDurableCourseDraft(durableKey, editorOwner)
+      try { writeCourseEditorSession(editorOwner, JSON.stringify(persistedSnapshot(latestCourse.current, false))) } catch { /* storage quota */ }
     }
   }
 
@@ -6993,7 +7005,7 @@ export default function TeacherCourseEditorPage() {
   // the latest course state (not just the snapshot from when the editor opened).
   useEffect(() => {
     if (recovering.current && (course.metadataPending || course.heavyPending)) return
-    try { sessionStorage.setItem('ce-session', JSON.stringify(persistedSnapshot(course, cleanRevision.current !== editRevision))) } catch { /* non-fatal */ }
+    try { writeCourseEditorSession(editorOwner, JSON.stringify(persistedSnapshot(course, cleanRevision.current !== editRevision))) } catch { /* non-fatal */ }
   }, [course])
   const [openingLesson, setOpeningLesson] = useState(false)
   // Lessons open to students, keyed by persisted short_id (not by `number` —
@@ -7227,7 +7239,7 @@ export default function TeacherCourseEditorPage() {
       // The OS may evict a hidden app with its sessionStorage; keep a durable copy
       // of unsaved work until a save acknowledges it.
       if (unsaved.current && !latestCourse.current.metadataPending) {
-        writeDurableCourseDraft(latestDraftKey.current, latestSnapshot.current(latestCourse.current, true))
+        writeDurableCourseDraft(latestDraftKey.current, latestSnapshot.current(latestCourse.current, true), editorOwner)
       }
     }
     document.addEventListener('visibilitychange', flush)
@@ -7244,8 +7256,8 @@ export default function TeacherCourseEditorPage() {
   // спрашивает подтверждение, а уход из редактора дописывает курс напоследок.
   const unsaved = useRef(recoveredDraft)
   const pendingAutosave = useRef<(() => void) | null>(null)
-  const latestDraftKey = useRef(draftKey)
-  latestDraftKey.current = draftKey
+  const latestDraftKey = useRef(durableKey)
+  latestDraftKey.current = durableKey
   const latestSnapshot = useRef(persistedSnapshot)
   latestSnapshot.current = persistedSnapshot
   const latestCourse = useRef(course)
@@ -7329,7 +7341,10 @@ export default function TeacherCourseEditorPage() {
       // Выход из редактора раньше, чем истекли 900 мс автосейва, гасил таймер —
       // и последняя правка терялась. Дописываем её при размонтировании.
       const c = latestCourse.current
-      if (unsaved.current && !c.heavyPending && (c.dbCourseId || c.title.trim())) void latestSync.current(c)
+      if (unsaved.current && (c.dbCourseId || c.title.trim())) {
+        writeDurableCourseDraft(latestDraftKey.current, latestSnapshot.current(c, true), editorOwner)
+        if (!c.heavyPending) void latestSync.current(c)
+      }
     }
   }, [])
 
@@ -7651,7 +7666,10 @@ export default function TeacherCourseEditorPage() {
     if (!target || publicationPending || latestCourse.current.metadataPending || latestCourse.current.heavyPending) return false
     const shortId = target.persistedShortId ?? lessonShortIdById[lessonId]
     if (!shortId || !latestCourse.current.dbCourseId) throw new Error('Сначала дождитесь сохранения урока.')
+    const epoch = readScope.current.authEpoch
+    const sameEditorSession = () => editorOwner && courseEditorOwner() === editorOwner && readScope.current.authEpoch === epoch
     return enqueueChapterSave(saveChain, async () => {
+      if (!sameEditorSession()) return false
       const base = confirmedContent.current
       if (base && baselineCanDriveDelta(base, { courseShortId: latestCourse.current.dbCourseId!, baselineStamp: baselineStamp.current, scope: readScope.current })) {
         const raw = base.serialized.rawLessons?.[shortId]
@@ -7662,6 +7680,7 @@ export default function TeacherCourseEditorPage() {
         const dispatch = prepareConfirmedChapterDispatch(base, request, readScope.current)
         if (!dispatch) throw new Error('Не удалось безопасно сохранить главы. Черновик сохранён.')
         const { data: saved, error } = await supabase.rpc('save_course_chapters_whole', request)
+        if (!sameEditorSession()) return false
         if (error || !saved) {
           if ((error?.code === 'PT409' || error?.code === '40001') && error.message?.startsWith('ISKRA_COURSE_CONFLICT:')) {
             setConflict(await buildConflict(base.courseShortId, latestCourse.current, error.message.slice('ISKRA_COURSE_CONFLICT:'.length), error.code))
@@ -7676,6 +7695,7 @@ export default function TeacherCourseEditorPage() {
         // Legacy/unverified reads keep their target-only CAS. Its ACK cannot
         // certify any other lesson or silently advance the whole-course source.
         await saveLessonChapters(shortId, value, target.timecodes ?? [], target.chapterVariants)
+        if (!sameEditorSession()) return false
         confirmedContent.current = null
       }
       confirmedChapters.current.set(lessonId, value)
@@ -7689,8 +7709,11 @@ export default function TeacherCourseEditorPage() {
     })
   }
   function syncAccessToSupabase(c: CourseEdData, autosave = false): Promise<boolean> {
-    const write = (snapshot: CourseEdData) => syncCourseNow(rebaseChapters(snapshot), snapshot)
-    if (autosave) return enqueueCourseAutosave(c.dbCourseId ?? c.id, c, write)
+    const epoch = readScope.current.authEpoch
+    const write = (snapshot: CourseEdData) => editorOwner && courseEditorOwner() === editorOwner && readScope.current.authEpoch === epoch
+      ? syncCourseNow(rebaseChapters(snapshot), snapshot)
+      : Promise.resolve(false)
+    if (autosave) return enqueueCourseAutosave(JSON.stringify([editorOwner, c.dbCourseId ?? c.id]), c, write)
     // Explicit saves and publication are barriers; only autosaves may collapse.
     const run = saveChain.current.then(() => write(c), () => write(c))
     saveChain.current = run
@@ -7698,6 +7721,9 @@ export default function TeacherCourseEditorPage() {
   }
 
   async function syncCourseNow(edited: CourseEdData, rebaseSource?: CourseEdData): Promise<boolean> {
+    const epoch = readScope.current.authEpoch
+    const sameEditorSession = () => courseEditorOwner() === editorOwner && readScope.current.authEpoch === epoch
+    if (!sameEditorSession()) return false
     const saveRevision = (rebaseSource ?? edited) === latestCourse.current ? draftSeq.current : undefined
     const source = freshEditor.current
     const sourceStamp = stampKey(source?.serverStamp)
@@ -7773,6 +7799,7 @@ export default function TeacherCourseEditorPage() {
     const changes = accessChangesForSave(c)
     const writeFailed = async () => { if (wrote) baselineStamp.current = writeStamp ?? await readCourseStamp(shortId); return false }
     async function finishSave(contentOnly = false) {
+      if (!sameEditorSession()) return false
       // Publication becomes visible only after lessons, access and schedule succeed.
       if (!contentOnly && c.status !== (confirmedContent.current?.serialized.course.status ?? latestCourse.current.status)) {
         const base = confirmedContent.current
@@ -7801,6 +7828,7 @@ export default function TeacherCourseEditorPage() {
           writeStamp = data?.updated_at ?? writeStamp
         }
       }
+      if (!sameEditorSession()) return false
       baselineStamp.current = writeStamp ?? await readCourseStamp(shortId)
       // Persist the acknowledgement without changing React course state (which
       // would arm another autosave). Keep newer unsaved edits in the snapshot.
@@ -7810,7 +7838,7 @@ export default function TeacherCourseEditorPage() {
         recovering.current = false
       }
       const acknowledged = persistedSnapshot(latestCourse.current, true)
-      try { sessionStorage.setItem('ce-session', JSON.stringify(acknowledged)) } catch { /* Keep the in-memory baseline. */ }
+      try { writeCourseEditorSession(editorOwner, JSON.stringify(acknowledged)) } catch { /* Keep the in-memory baseline. */ }
       if (readDraft(draftKey) !== null) writeDraft(draftKey, acknowledged)
       saveIssue.current = null
       window.dispatchEvent(new Event('iskra:journal-changed'))
@@ -7851,6 +7879,7 @@ export default function TeacherCourseEditorPage() {
       return row.node_type === 'rec' ? `«${row.lesson_title}» (${t('Запись')})` : `«${row.lesson_title}»`
     }
     async function completeContentSave(access: { updated_at: string; student_ids: string[]; group_ids: string[]; access_modes: Record<string, AccessMode> }, keepShortIds: string[], ordered: Array<{ lesson: CELesson; moduleLocalId: string }>, savedLessons?: Array<{ id: string; lesson_number: number; title: string }>) {
+      if (!sameEditorSession()) return false
       if (access.updated_at > (writeStamp ?? '')) writeStamp = access.updated_at
       if ((latestCourse.current.dbCourseId ?? latestCourse.current.id) === shortId) {
         reconcileCourse(before => acknowledgeCourseAccess(before, changes, access))
@@ -7976,6 +8005,7 @@ export default function TeacherCourseEditorPage() {
       // One transaction validates final dates, including chains and swaps. Stable
       // event IDs keep attendance and teacher notes attached to the same lesson.
       if (plan.update.length || plan.insert.length || plan.removeBeforeWrite.length || plan.remove.length) {
+        if (!sameEditorSession()) return false
         const { error } = await supabase.rpc('save_course_schedule', {
           p_course_id: courseRow.id,
           p_update: plan.update,
@@ -8061,6 +8091,7 @@ export default function TeacherCourseEditorPage() {
           ? prepareWideConfirmedSnapshot(contentBase.serialized, canonical, dispatched.delta, prepareConfirmedSnapshot)
           : prepareConfirmedSnapshot(contentBase.serialized, canonical)
         await flushCourseVisibility(shortId, Object.fromEntries(modules.map(module => [module.id, module.id])))
+        if (!sameEditorSession()) return false
         const { data: saved, error } = await withExplicitClear(supabase.rpc('save_course_content_delta', {
           p_short_id: shortId, p_baseline: baselineStamp.current, ...dispatched.wire,
         }))
@@ -8140,6 +8171,7 @@ export default function TeacherCourseEditorPage() {
           p_changes: changes, p_expected_modules: contentBase.modules,
         }
         const fullStarted = performance.now()
+        if (!sameEditorSession()) return false
         const { data: saved, error } = await withExplicitClear(supabase.rpc('save_course_content_full', fullRequest))
         try {
           trackEvent('course_save_full_transport', {
@@ -8229,6 +8261,7 @@ export default function TeacherCourseEditorPage() {
         const started = performance.now()
         // Select the engine before dispatch; an attempted write is never
         // retried through another path after conflict or preservation failure.
+        if (!sameEditorSession()) return false
         const { data: saved, error } = await withExplicitClear(supabase.rpc(delta ? (hasWide ? 'save_course_wide_delta_probe_20261122' : 'save_course_delta_probe_20261122')
           : 'save_course_full_witness_probe_20261122', request))
         try { trackEvent('course_save_probe_profile', courseSaveProbeMetrics(request, saved?._qa_profile, performance.now() - started)) } catch { /* Numeric diagnostics are non-fatal. */ }
@@ -8263,6 +8296,7 @@ export default function TeacherCourseEditorPage() {
         p_changes: changes,
       }
       const probeStart = performance.now()
+      if (!sameEditorSession()) return false
       const { data: saved, error } = await withExplicitClear(supabase.rpc('save_course_content_probe_20261122', probeArgs))
       try {
         if (saved?._qa_profile) trackEvent('course_save_probe_profile', courseSaveProbeMetrics(probeArgs, saved._qa_profile, performance.now() - probeStart))
@@ -8346,6 +8380,7 @@ export default function TeacherCourseEditorPage() {
     // it lands created_by=NULL → RLS rejects the row → upsert returns null → the
     // course silently never persists (shows "Опубликован" locally, absent in DB).
     const ownerId = await getOwnerId()
+    if (!editorOwner || ownerId !== editorOwner || !sameEditorSession()) return false
 
     const { data: courseUpsert, error: courseErr } = await supabase
       .from('courses')
@@ -8455,6 +8490,7 @@ export default function TeacherCourseEditorPage() {
         if (r.updated_at > (writeStamp ?? '')) writeStamp = r.updated_at
       }
       for (const repair of lessonWrites.updates) {
+        if (!sameEditorSession()) return false
         const { data: saved, error } = await supabase.from('lessons').update(repair.values)
           .eq('course_id', courseDbId).eq('short_id', repair.stored.short_id).eq('updated_at', repair.stored.updated_at)
           .select('updated_at').maybeSingle()
@@ -8513,6 +8549,7 @@ export default function TeacherCourseEditorPage() {
     // Move lessons first, then remove obsolete module rows. In particular a
     // dissolved module cannot null out a lesson's newly assigned module_id.
     for (const old of existing.filter(m => !retainedModules.has(m.id))) {
+      if (!sameEditorSession()) return false
       const { error } = await supabase.from('course_modules').delete().eq('id', old.id).eq('course_id', courseDbId)
       if (error) {
         saveIssue.current = courseSaveReason('lessons', error, shortId)
@@ -8523,6 +8560,7 @@ export default function TeacherCourseEditorPage() {
 
     // Content saves carry no audience arrays. Apply only explicit UI actions,
     // under a database row lock, preserving concurrent assignments and modes.
+    if (!sameEditorSession()) return false
     const { data: access, error: accessError } = await supabase.rpc('save_course_access_changes', {
       p_course: courseDbId, p_changes: changes,
     })
@@ -8944,7 +8982,7 @@ export default function TeacherCourseEditorPage() {
             pendingAutosave.current = null
             reporter.reset()
             clearDrafts(draftNs)
-            discardDurableCourseDraft(draftKey)
+            discardDurableCourseDraft(durableKey, editorOwner)
             markConflictDiscarded(conflictCourseKey)
             useTeacher.getState().openCourseEditor(JSON.stringify(fresh))
             // Выбор отправляем до перезагрузки, но не дольше полутора секунд.

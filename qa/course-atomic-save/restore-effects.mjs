@@ -28,15 +28,18 @@ import {readDurableCourseDraft,clearDurableCourseDraft,writeDurableCourseDraft} 
 import {createLatestSave} from './src/lib/latestSaveQueue';
 import {courseSaveProvenance} from './src/lib/courseSaveProvenance';
 import {saveStatusView,nextStatusChangeIn} from './src/lib/sync/saveStatus';
+import {courseEditorDraftNamespace,writeCourseEditorSession} from './src/lib/courseEditorStorage';
+const editorOwner='fixture-owner', courseEditorOwner=()=>editorOwner;
 let networkOnline=window.__initial.online??true;const transportWorks=window.__initial.transportWorks??false;const listeners=new Set();
 const getWriteActivity=()=>({online:networkOnline}),subscribeWriteActivity=cb=>{listeners.add(cb);return()=>listeners.delete(cb)};
 const drafts=new Map(),calls=[],pending=[],views=[];let clears=0,flashes=0;
 let serverStamp=window.__initial.remoteStamp??'2026-11-22T00:00:01Z',serverValue=window.__initial.remoteValue??'DATABASE BEFORE';
 const readDraft=()=>window.__initial.draft??null,writeDraft=(k,v)=>drafts.set(k,v),clearDrafts=()=>{clears++;drafts.clear()},uid=()=> 'new',t=x=>x;
-if(window.__initial.draft)drafts.set('coursed.A.course',window.__initial.draft);
+if(window.__initial.draft)drafts.set(courseEditorDraftNamespace(editorOwner,'A')+'course',window.__initial.draft);
 const courseSaveReason=()=> 'request failed';
 function App(){
  const editingCourseJson=JSON.stringify(window.__initial.base);
+ const readScope=useRef({authEpoch:0,ownerId:editorOwner});
  ${init}
  // This fixture isolates queue/ACK and status after both reads are ready.
  // hydration-effects.mjs exercises the two actual editor reads themselves.

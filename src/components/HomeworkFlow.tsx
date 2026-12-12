@@ -1,3 +1,4 @@
+import { acknowledgeHardSolutionDraft } from '../lib/hardSolutionDraft'
 import OpticalText from './OpticalText'
 import { HomeworkFacts } from './HomeworkFacts'
 import { textFadeStyle } from '../lib/textFades'
@@ -10,7 +11,7 @@ import { LoopTextIcon } from './icons/LoopIcon'
 import { Check as LoopMarkCheck, X as LoopMarkX } from './icons/appIcons'
 import { EMOJI_STEPS } from './homeworkSteps'
 import { saveLessonSelfAssessment } from '../lib/saveLessonSelfAssessment'
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
 import {
   CheckCircle2, ChevronLeft, CircleAlert, Clock, GraduationCap, BookOpen,
@@ -26,11 +27,11 @@ import { PURPLE, subjectTheme } from '../lib/theme'
 import { useTheme } from '../store/themeStore'
 import { supabase } from '../lib/supabase'
 import { trackEvent } from '../lib/analytics'
-import { getStudentSession } from '../lib/studentSession'
+import { getStudentSession, STUDENT_SESSION_EVENT } from '../lib/studentSession'
 import type {
   HardTaskDef, HardTaskStudentBlock, HardTaskReviewBlock, HardSolution, HardAttachmentsNew, HardReviewNew,
 } from '../lib/useHomework'
-import { isNewHard, hardId, studentSolutions, legacyHardToBlocks, LEGACY_HARD_KEY } from '../lib/useHomework'
+import { isNewHard, studentSolutions, legacyHardToBlocks, LEGACY_HARD_KEY } from '../lib/useHomework'
 import { optimizePhoto } from '../lib/imageOptim'
 import { storeSolutionImages } from '../lib/homeworkPhotos'
 import { uploadAnswerFile } from '../lib/answerFiles'
@@ -73,7 +74,7 @@ import { videoAnswerDone, parseVideoAnswer, videoRequiredSeconds } from '../lib/
 import { parseVoiceAnswer, formatVoiceAnswer } from '../lib/voiceAnswer'
 import { heardCovers, isAsrAvailable } from '../lib/asr'
 import { formatClock } from '../lib/videoProgress'
-import { homeworkStorageKey } from '../lib/homeworkReset'
+import { courseResetRef, homeworkStorageKey } from '../lib/homeworkReset'
 import VoiceRecorder from './VoiceRecorder'
 import SpeechHeard from './SpeechHeard'
 import {
@@ -1830,13 +1831,29 @@ function hwTitle(title: string, tr: (s: string) => string): string {
 }
 const EXTRA_TITLE_RE = /^Доп( \d+)? · (.+)$/
 
-export default function HomeworkFlow({
+export default function HomeworkFlow(props: HomeworkFlowProps) {
+  const studentId = useSyncExternalStore(subscribeStudentDraftOwner, currentStudentDraftOwner)
+  return <StudentHomeworkFlow key={homeworkStorageKey(props.lessonId, studentId)} {...props} studentDraftOwner={studentId} />
+}
+
+function currentStudentDraftOwner() { return getStudentSession()?.id ?? '' }
+function subscribeStudentDraftOwner(onChange: () => void) {
+  window.addEventListener(STUDENT_SESSION_EVENT, onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener(STUDENT_SESSION_EVENT, onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
+
+function StudentHomeworkFlow({
   lessonId,
   lessonTitle,
   subject,
   homework,
   onBack,
-}: HomeworkFlowProps) {
+  studentDraftOwner,
+}: HomeworkFlowProps & { studentDraftOwner: string }) {
   const t = useT()
   const uiLang = useLang(s => s.lang)
   const isMobile = !useIsDesktop()
@@ -1888,6 +1905,7 @@ export default function HomeworkFlow({
   const dockTitleRef = useRef<HTMLDivElement>(null)
   const [dockTitleMax, setDockTitleMax] = useState<number | undefined>(undefined)
   const basicProgress = useStudentData(s => s.progress[lessonId])
+  const courseReset = useStudentData(s => s.progress[courseResetRef(subject)]?.comment)
   const passingScore = basicProgress?.result?.attemptId ? basicProgress.result.passingScore : homework.recommendationScore
   const basicLevel = homework.levels.find(level => level.id === 'basic')
   const hardLevel = homework.levels.find(level => level.id === 'hard')
@@ -1896,7 +1914,7 @@ export default function HomeworkFlow({
   const [state, setState] = useState<PersistedHomeworkState>(() => {
     let initial = getInitialState()
     try {
-      const raw = window.localStorage.getItem(homeworkStorageKey(lessonId))
+      const raw = window.localStorage.getItem(homeworkStorageKey(lessonId, studentDraftOwner))
       if (raw) initial = { ...initial, ...JSON.parse(raw) }
     } catch { /* No readable local draft. */ }
     const attempt = basicProgress?.result
@@ -2041,7 +2059,7 @@ export default function HomeworkFlow({
     // the lesson; the server copy and the in-memory state stay intact.
     try {
       window.localStorage.setItem(
-        homeworkStorageKey(lessonId),
+        homeworkStorageKey(lessonId, studentDraftOwner),
         JSON.stringify({ ...state, touchedAt: new Date().toISOString() }),
       )
     } catch (e) {
@@ -2407,7 +2425,7 @@ export default function HomeworkFlow({
       }
     }
     const session = getStudentSession()
-    if (!session?.id) {
+    if (!session?.id || session.id !== studentDraftOwner) {
       // Без сессии записать некуда — но и «сдано» показывать нельзя.
       setSubmitFailed({
         text: tStatic('Ответы не отправлены — войдите в аккаунт ученика и повторите.'),
@@ -2427,9 +2445,10 @@ export default function HomeworkFlow({
     const status = level === 'basic' && score >= passingScore && !needsTeacher
       ? 'completed'
       : 'submitted'
+    const owner = ownerStudentIdFor(subject)
     const ref = level === 'hard' ? `${lessonId}-hard` : lessonId
     let { data, error } = await supabase.from('lesson_progress').upsert({
-      student_id: ownerStudentIdFor(subject),
+      student_id: owner,
       lesson_ref: ref,
       subject,
       status,
@@ -2437,12 +2456,13 @@ export default function HomeworkFlow({
       comment,
       attachments: attachments ?? {},
     }, { onConflict: 'student_id,lesson_ref' }).select('attachments').single()
+    if (getStudentSession()?.id !== studentDraftOwner) return false
     if (error && level === 'basic' && onlyTestly && attachments && 'v' in attachments && attachments.v === 'basic-1') {
       // The webhook can close this attempt first. Its authoritative snapshot is
       // immutable; a differently rounded browser snapshot must not show a false
       // submission failure or overwrite the server's grade.
       const { data: stored, error: readError } = await supabase.from('lesson_progress')
-        .select('status,attachments').eq('student_id', ownerStudentIdFor(subject)).eq('lesson_ref', ref).maybeSingle()
+        .select('status,attachments').eq('student_id', owner).eq('lesson_ref', ref).maybeSingle()
       if (!readError && isStoredTestlySubmission(attachments, stored)) {
         data = { attachments: stored!.attachments }
         error = null
@@ -2464,6 +2484,7 @@ export default function HomeworkFlow({
       })
       return false
     }
+    if (getStudentSession()?.id !== studentDraftOwner) return false
     setSubmitFailed(null)
     if (level === 'basic' && data?.attachments?.attemptId) {
       setState(current => ({ ...current, attemptId: data.attachments.attemptId }))
@@ -2472,7 +2493,7 @@ export default function HomeworkFlow({
     // Новогодний стикер за сданную домашку — один на домашку (база и хард
     // делят lessonId). Не ждём и не роняем сдачу: вне сезона earnSticker
     // молчит, ошибки глотает, повтор за тот же ref — no-op.
-    void earnSticker(ownerStudentIdFor(subject), 'hw', lessonId)
+    void earnSticker(owner, 'hw', lessonId)
     if (level === 'basic') void captureBasicToDeck()
     useStudentData.getState().load()
     return true
@@ -2590,14 +2611,14 @@ export default function HomeworkFlow({
 
   // Отправка решения по одной вкладке: дописываем НОВЫЙ круг в её историю,
   // сохраняя предыдущие решения и не трогая остальные задания / ревью учителя.
-  async function submitTabSolution(key: string, payload: SolutionPayload, roundId = hardId('sol')) {
+  async function submitTabSolution(key: string, payload: SolutionPayload, roundId: string, draftKey: string, persisted: boolean) {
     const session = getStudentSession()
-    if (!session?.id) return
+    if (!session?.id || session.id !== studentDraftOwner) return
     if (hardSubmittingRef.current) return
     hardSubmittingRef.current = true
     setHardBusy(true)
     // «Повторить» после потерянного ответа шлёт тот же круг: id не меняется.
-    const retry = () => { void submitTabSolution(key, payload, roundId) }
+    const retry = () => { void submitTabSolution(key, payload, roundId, draftKey, persisted) }
     try {
       const ref = `${lessonId}-hard`
       const owner = ownerStudentIdFor(subject)
@@ -2607,13 +2628,15 @@ export default function HomeworkFlow({
       } catch (error) {
         console.error('[hard photo upload]', error)
         setSubmitFailed({
-          text: tStatic('Фото не отправлены — проверьте связь и повторите. Черновик сохранён.'),
+          text: persisted ? tStatic('Фото не отправлены — проверьте связь и повторите. Черновик сохранён.')
+            : tStatic('Решение не отправлено — проверьте связь и повторите.'),
           retry,
         })
         setHardBusy(false)
         return
       }
       // Файлы уже в бакете (загружены при выборе) — в JSONB только их пути.
+      if (getStudentSession()?.id !== studentDraftOwner) return
       const { files, ...rest } = stored
       const round: HardSolution = { id: roundId, at: new Date().toISOString(), ...rest, ...(files.length ? { files } : {}) }
       // Read → append → write only if the row is unchanged since the read; a
@@ -2646,6 +2669,7 @@ export default function HomeworkFlow({
         // No trigger bumps lesson_progress.updated_at; writing it is what lets the
         // other device and the teacher's review detect this round.
         const values = { subject, status: 'submitted', comment: summary, attachments: { v: 2, tasks }, updated_at: new Date().toISOString() }
+        if (getStudentSession()?.id !== studentDraftOwner) return
         const res = data
           ? await supabase.from('lesson_progress').update(values)
             .eq('student_id', owner).eq('lesson_ref', ref).eq('updated_at', data.updated_at)
@@ -2672,6 +2696,8 @@ export default function HomeworkFlow({
         setHardBusy(false)
         return
       }
+      await acknowledgeHardSolutionDraft(draftKey, roundId)
+      if (getStudentSession()?.id !== studentDraftOwner) return
       setSubmitFailed(null)
       setState(current => ({ ...current, hardSubmitted: true, submittedAt: new Date().toISOString() }))
       setHardCompleted(lessonId)
@@ -5038,6 +5064,7 @@ export default function HomeworkFlow({
                     onZoomPhoto={setLightbox}
                     onSubmitSolution={submitTabSolution}
                     uploadAnswerFile={file => uploadAnswerFile(file, ownerStudentIdFor(subject))}
+                    draftScope={studentDraftOwner ? JSON.stringify([studentDraftOwner, subject, lessonId, courseReset ?? null]) : undefined}
                     busy={hardBusy}
                     palette={{ accent: palette.accent, soft: palette.soft, text: palette.text, ring: palette.ring }}
                   />

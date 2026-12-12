@@ -26,12 +26,14 @@ jobs:
           node scripts/checkCourseGroupHandout.mjs
           node qa/course-atomic-save/full-preservation.mjs
           node qa/course-atomic-save/late-editor-updates.mjs
+          node scripts/checkJournalSaveIsolationDb.mjs
           node scripts/runBundledFixture.mjs scripts/checkLessonMontage.mjs
       - run: npx playwright install --with-deps chromium
       - name: Восстановление черновика после обновления
         run: |
           node qa/course-atomic-save/hydration-effects.mjs
           node qa/course-atomic-save/restore-effects.mjs
+          node qa/course-atomic-save/account-drafts.mjs
         env:
           PLAYWRIGHT_CHANNEL: chromium
       - run: npm run check:calendar-browser

@@ -1,3 +1,4 @@
+import { clearCourseEditorSession, courseEditorOwner } from './courseEditorStorage'
 import { supabase } from './supabase'
 import { getViewAs, TEACHER_VIEW_KEY as VIEW_AS_KEY, TEACHER_ID as UUID, type ViewAsTeacher } from './teacherView'
 export { getViewAs, type ViewAsTeacher } from './teacherView'
@@ -61,7 +62,8 @@ export function setViewAs(teacher: ViewAsTeacher | null) {
   if (teacher) sessionStorage.setItem(VIEW_AS_KEY, JSON.stringify(teacher))
   else clearViewAs()
   try { localStorage.removeItem(VIEW_AS_KEY) } catch { /* legacy context */ }
-  for (const key of ['teacher-nav', 'ce-session', 'cards-session']) {
+  clearCourseEditorSession(courseEditorOwner())
+  for (const key of ['teacher-nav', 'cards-session']) {
     sessionStorage.removeItem(key)
   }
   // Updating the hash alone keeps mounted stores alive. Replace + reload gives

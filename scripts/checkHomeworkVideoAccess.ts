@@ -1,3 +1,4 @@
+import { homeworkStorageKey } from '../src/lib/homeworkReset'
 import assert from 'node:assert/strict'
 import { watchRatio, withCompletion, withNativePlayed, emptyWatch, watchedSeconds } from '../src/lib/videoProgress'
 import { homeworkNeedsVideo } from '../src/lib/homeworkAccess'
@@ -13,9 +14,9 @@ assert.equal(homeworkNeedsVideo({ ...lesson, attended: true }), false, 'Teacher 
 assert.equal(homeworkNeedsVideo({ ...lesson, attended: false }), true, 'Without attendance the recording still requires watched coverage')
 for (const status of ['submitted','completed','returned'] as const) assert.equal(homeworkNeedsVideo({ ...lesson, status }), false)
 assert.equal(homeworkNeedsVideo({ ...lesson, videoUrl: 'https://example.com/embed' }), false)
-storage.set('student-dashboard:homework:check', JSON.stringify({ basicAnswers: {} }))
+storage.set(homeworkStorageKey('check'), JSON.stringify({ basicAnswers: {} }))
 assert.equal(homeworkNeedsVideo(lesson), true)
-storage.set('student-dashboard:homework:check', JSON.stringify({ basicAnswers: { q1: 'answer' } }))
+storage.set(homeworkStorageKey('check'), JSON.stringify({ basicAnswers: { q1: 'answer' } }))
 assert.equal(homeworkNeedsVideo(lesson), false)
 storage.clear()
 

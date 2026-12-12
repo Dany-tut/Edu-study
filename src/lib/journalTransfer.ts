@@ -49,25 +49,25 @@ export function columnSubject(data: CourseJournalData, cell: Pick<JournalCell, '
 
 /** ДЗ «сдано» без работы ученика. INSERT не будит уведомления: они срабатывают только на проверку сдачи. */
 export async function saveTransferHomework(cell: JournalCell, subject: string, mark: HomeworkMark) {
-  if (!mark.done) {
-    if (cell.work && isTransferWork(cell.work)) {
-      const { error } = await supabase.from('lesson_progress').delete().eq('id', cell.work.id)
-      if (error) throw error
-    }
-    return
+  const expectedId = isTransferWork(cell.work) ? cell.work?.id : undefined
+  if (!mark.done && !expectedId) return
+  if (mark.done) {
+    const blocked = transferHomeworkBlocked(cell)
+    if (blocked) throw new Error(blocked)
+    if (!subject) throw new Error('Не удалось определить предмет урока.')
   }
-  const blocked = transferHomeworkBlocked(cell)
-  if (blocked) throw new Error(blocked)
-  if (!subject) throw new Error('Не удалось определить предмет урока.')
-  const { error } = await supabase.from('lesson_progress').upsert({
-    student_id: cell.student.id,
-    lesson_ref: cell.column.id,
-    subject,
-    status: 'completed',
-    score: mark.percent,
-    attachments: { transfer: { at: new Date().toISOString(), ...(mark.grade ? { grade: mark.grade } : {}) } },
-    updated_at: new Date().toISOString(),
-  }, { onConflict: 'student_id,lesson_ref' })
+  const { error } = await supabase.rpc('save_journal_homework_transfer', {
+    p_student: cell.student.id,
+    p_ref: cell.column.id,
+    p_subject: subject,
+    p_done: mark.done,
+    p_score: mark.done ? mark.percent : null,
+    p_grade: mark.done ? mark.grade ?? null : null,
+    p_expected_id: expectedId ?? null,
+  })
+  if (error?.code === 'PT409' && error.message === 'ISKRA_JOURNAL_HOMEWORK_CHANGED') {
+    throw new Error('У ученика есть своя сдача. Проверьте её во вкладке «Работы».')
+  }
   if (error) throw error
 }
 

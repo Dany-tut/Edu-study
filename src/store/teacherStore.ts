@@ -1,3 +1,4 @@
+import { clearCourseEditorSession, courseEditorOwner, readCourseEditorSession, writeCourseEditorSession } from '../lib/courseEditorStorage'
 import { invalidateCourseNavigation } from '../lib/courseNavigationIntent'
 import { studentIdFromTeacherHash } from '../lib/teacherStudentRoute'
 import { useDeskStore } from './deskStore'
@@ -101,6 +102,7 @@ type TeacherStore = {
   // Course editor — JSON-serialized course data passed between constructor and editor pages
   courseEditorEntry: number
   editingCourseJson: string | null
+  editingCourseOwner: string | null
   openDeskEditor: () => void
   openCourseEditor: (courseJson: string) => void
   courseEditedJson: string | null
@@ -184,12 +186,11 @@ export const PAGE_TO_HASH: Record<string, string> = Object.fromEntries(
 // The course editor is a sub-page with no URL hash of its own. To survive a page
 // refresh (so the teacher lands back in the course/lesson they were editing) we
 // stash the live course JSON in sessionStorage while the editor is open.
-const EDITOR_SESSION_KEY = 'ce-session'
 function readEditorSession(): string | null {
-  try { return sessionStorage.getItem(EDITOR_SESSION_KEY) } catch { return null }
+  return readCourseEditorSession(courseEditorOwner())
 }
 function clearEditorSession() {
-  try { sessionStorage.removeItem(EDITOR_SESSION_KEY) } catch { /* unavailable — non-fatal */ }
+  clearCourseEditorSession(courseEditorOwner())
 }
 
 // То же самое для редактора набора карточек: пока он открыт, его черновик
@@ -294,16 +295,21 @@ export const useTeacher = create<TeacherStore>(set => ({
   clearPendingGradebookLesson: () => set({ pendingGradebookLessonId: null }),
   courseEditorEntry: 0,
   editingCourseJson: readEditorSession(),
+  editingCourseOwner: courseEditorOwner(),
   openDeskEditor: () => whenMayLeave(() => {
     clearEditorSession(); clearCardsSession()
     set({ activePage: 'home', headerDocked: false, pendingGroupForm: null })
     useDeskStore.getState().setEditMode(true)
   }),
-  openCourseEditor: courseJson => whenMayLeave(() => {
-    clearCardsSession()
-    try { sessionStorage.setItem(EDITOR_SESSION_KEY, courseJson) } catch { /* non-fatal */ }
-    set(state => ({ courseEditorEntry: state.courseEditorEntry + 1, editingCourseJson: courseJson, activePage: 'course-editor', headerDocked: false }))
-  }),
+  openCourseEditor: courseJson => {
+    const owner = courseEditorOwner()
+    whenMayLeave(() => {
+      if (courseEditorOwner() !== owner) return
+      clearCardsSession()
+      writeCourseEditorSession(owner, courseJson)
+      set(state => ({ courseEditorEntry: state.courseEditorEntry + 1, editingCourseJson: courseJson, editingCourseOwner: owner, activePage: 'course-editor', headerDocked: false }))
+    })
+  },
   editingCardsJson: readCardsSession(),
   openCardsEditor: payloadJson => {
     clearEditorSession()

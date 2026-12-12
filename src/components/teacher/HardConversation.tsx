@@ -1,5 +1,6 @@
+import { hardSolutionDraftKey, useHardSolutionDraft, updateHardSolutionDraft, type SolutionPayload } from '../../lib/hardSolutionDraft'
 import OpticalText from '../OpticalText'
-import { useEffect, useState, useRef } from 'react'
+import { useState, useRef } from 'react'
 import { motion } from 'framer-motion'
 import {
   Send, Image as ImageIcon, PenLine, X, Check, RotateCcw, Star, MessageSquare, Upload,
@@ -26,7 +27,7 @@ import { bindShortWords, bindShortWordsHtml, proseWrap } from '../../lib/typogra
 import { sanitizeHtml } from '../../lib/sanitizeHtml'
 import {
   type HardTaskStudentBlock, type HardTaskReviewBlock, type HardEvent, type HardSolution,
-  mergeTaskEvents, taskStatus, hardTaskScore, lastSolutionOf, type HardTaskStatus,
+  hardId, mergeTaskEvents, taskStatus, hardTaskScore, lastSolutionOf, type HardTaskStatus,
 } from '../../lib/useHomework'
 import { Alert } from '../Alert'
 import { btn } from '../../lib/pillStyles'
@@ -40,7 +41,7 @@ import PhotoGallery from '../PhotoGallery'
 export type HardTabVM = { key: string; title: string; statement?: string; image?: string | null }
 
 /** Решение ученика из composer'а. `files` уже загружены (пути в бакете). */
-export type SolutionPayload = { answer: string; photos: string[]; board: string | null; voice: string | null; files: AnswerFile[] }
+export type { SolutionPayload } from '../../lib/hardSolutionDraft'
 /** Загрузка файла ответа — даёт родитель: ему известна карточка ученика. */
 export type UploadAnswerFile = (file: File) => Promise<AnswerFile>
 
@@ -198,37 +199,66 @@ function Timeline({ events, onZoomPhoto, onZoomSolutionPhoto }: {
 
 type DraftFile = { id: string; name: string; size: number; state: 'uploading' | 'error' | 'ready'; file?: File; uploaded?: AnswerFile; error?: string }
 
-function StudentComposer({ isFollowUp, busy, palette, onSubmit, uploadFile, filesKey }: {
+type StudentComposerProps = {
   isFollowUp: boolean; busy?: boolean
   palette: { accent: string; soft: string; text: string; ring: string }
-  onSubmit: (payload: SolutionPayload) => void
+  onSubmit: (payload: SolutionPayload, roundId: string, persisted: boolean) => void
   uploadFile?: UploadAnswerFile
-  /** Ключ черновика файлов: загруженные пути переживают перезагрузку. */
-  filesKey: string
+  draftKey: string
+}
+
+function StudentComposer(props: StudentComposerProps) {
+  const draft = useHardSolutionDraft(props.draftKey)
+  if (!draft) return null
+  return <StudentComposerFields {...props} value={draft} />
+}
+
+function StudentComposerFields({ isFollowUp, busy, palette, onSubmit, uploadFile, draftKey, value }: StudentComposerProps & {
+  value: NonNullable<ReturnType<typeof useHardSolutionDraft>>
 }) {
   const t = useT()
-  const [draft, setDraft] = useState('')
-  const [photos, setPhotos] = useState<string[]>([])
+  const { answer: draft, photos, board, voice, roundId } = value
+  const locked = !!roundId || !!busy
+  const setDraft = (answer: string) => void updateHardSolutionDraft(draftKey, current => ({ ...current, answer }))
+  const setPhotos = (update: (photos: string[]) => string[]) => void updateHardSolutionDraft(draftKey, current => ({ ...current, photos: update(current.photos) }))
+  const setBoard = (board: string | null) => void updateHardSolutionDraft(draftKey, current => ({ ...current, board }))
+  const setVoice = (voice: string | null) => void updateHardSolutionDraft(draftKey, current => ({ ...current, voice, pendingVoice: undefined }))
+  const setPendingVoice = (pendingVoice: Blob) => updateHardSolutionDraft(draftKey, current => ({ ...current, pendingVoice }))
   const [photoError, setPhotoError] = useState<string | null>(null)
-  const [board, setBoard] = useState<string | null>(null)
-  const [voice, setVoice] = useState<string | null>(null)
-  const [showBoard, setShowBoard] = useState(false)
+  const [showBoard, setShowBoard] = useState(!!board)
   const fileRef = useRef<HTMLInputElement>(null)
   const docRef = useRef<HTMLInputElement>(null)
-  // Загруженные файлы — в черновик (их пути уже в бакете; без черновика
-  // перезагрузка оставила бы сиротами). Загружающиеся/упавшие — только в памяти.
-  const [savedFiles, setSavedFiles] = usePersistentState<AnswerFile[]>(filesKey, [])
-  const [files, setFiles] = useState<DraftFile[]>(() => savedFiles.map(f => ({ id: f.path, name: f.name, size: f.size, state: 'ready' as const, uploaded: f })))
+  const removedFiles = useRef(new Set<string>())
+  const starting = useRef(false)
   const [fileError, setFileError] = useState<string | null>(null)
-  const ready = files.flatMap(f => f.uploaded ? [f.uploaded] : [])
+  const [files, setFiles] = useState<DraftFile[]>(() => [
+    ...value.files.map(file => ({ id: file.path, name: file.name, size: file.size, state: 'ready' as const, uploaded: file })),
+    ...(value.pendingFiles ?? []).map(({ id, file }) => ({ id, file, name: file.name, size: file.size, state: 'error' as const, error: t('Не загрузился — повторите') })),
+  ])
+  const ready = value.files
   const uploading = files.some(f => f.state === 'uploading')
-  const readyKey = ready.map(f => f.path).join('|')
-  useEffect(() => { setSavedFiles(ready) }, [readyKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const optimizingPhotos = useRef(0)
+  const [preparingPhotos, setPreparingPhotos] = useState(false)
 
   const draftText = draft.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()
   const has = !!(draftText || /<img/i.test(draft) || photos.length || board || voice || ready.length)
   // Пока файл грузится, отправлять нельзя: решение ушло бы без него.
-  const can = has && !busy && !uploading
+  const can = has && !busy && !value.pendingVoice && !value.pendingFiles?.length && !uploading && !preparingPhotos
+
+  async function send() {
+    if (!can || starting.current) return
+    starting.current = true
+    try {
+      let submission: { payload: SolutionPayload; id: string } | undefined
+      const persisted = await updateHardSolutionDraft(draftKey, current => {
+        const { roundId, pendingFiles: _files, pendingVoice: _voice, ...payload } = current
+        const id = roundId ?? hardId('sol')
+        submission = { id, payload }
+        return roundId ? current : { ...current, roundId: id }
+      })
+      if (submission) onSubmit(submission.payload, submission.id, persisted)
+    } finally { starting.current = false }
+  }
 
   function patchFile(id: string, patch: Partial<DraftFile>) {
     setFiles(list => list.map(f => f.id === id ? { ...f, ...patch } : f))
@@ -238,7 +268,17 @@ function StudentComposer({ isFollowUp, busy, palette, onSubmit, uploadFile, file
     if (!uploadFile || !d.file) return
     patchFile(d.id, { state: 'uploading', error: undefined })
     uploadFile(d.file).then(
-      uploaded => patchFile(d.id, { state: 'ready', uploaded, file: undefined }),
+      uploaded => {
+        if (removedFiles.current.has(d.id)) {
+          void deleteAnswerFile(uploaded.path)
+          return
+        }
+        void updateHardSolutionDraft(draftKey, current => ({
+          ...current, files: [...current.files, uploaded],
+          pendingFiles: current.pendingFiles?.filter(item => item.id !== d.id),
+        }))
+        patchFile(d.id, { state: 'ready', uploaded, file: undefined })
+      },
       (e: unknown) => patchFile(d.id, { state: 'error', error: e instanceof AnswerFileError ? e.message : t('Не загрузился — повторите') }),
     )
   }
@@ -254,25 +294,40 @@ function StudentComposer({ isFollowUp, busy, palette, onSubmit, uploadFile, file
       if (bad) { setFileError(bad.message); continue }
       const d: DraftFile = { id: crypto.randomUUID(), name: file.name, size: file.size, state: 'uploading', file }
       setFiles(l => [...l, d])
+      void updateHardSolutionDraft(draftKey, current => ({
+        ...current, pendingFiles: [...(current.pendingFiles ?? []), { id: d.id, file }],
+      }))
       startUpload(d)
     }
   }
 
   function removeFile(d: DraftFile) {
+    removedFiles.current.add(d.id)
     setFiles(list => list.filter(f => f.id !== d.id))
-    if (d.uploaded) void deleteAnswerFile(d.uploaded.path)
+    const path = d.uploaded?.path
+    void updateHardSolutionDraft(draftKey, current => ({
+      ...current, files: current.files.filter(file => file.path !== path),
+      pendingFiles: current.pendingFiles?.filter(file => file.id !== d.id),
+    }))
+    if (path) void deleteAnswerFile(path)
   }
 
   function addPhotos(files: FileList | null) {
     if (!files) return
     setPhotoError(null)
-    Array.from(files).forEach(async file => {
+    const picked = Array.from(files)
+    optimizingPhotos.current += picked.length
+    setPreparingPhotos(optimizingPhotos.current > 0)
+    picked.forEach(async file => {
       try {
         const src = await optimizePhoto(file)
         if (src) setPhotos(p => [...p, src])
       } catch (e) {
         if (e instanceof ImageTooLargeError) setPhotoError(e.message)
         else throw e
+      } finally {
+        optimizingPhotos.current--
+        setPreparingPhotos(optimizingPhotos.current > 0)
       }
     })
   }
@@ -280,43 +335,45 @@ function StudentComposer({ isFollowUp, busy, palette, onSubmit, uploadFile, file
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <Label color={palette.text}>{isFollowUp ? t('Новое решение') : t('Твоё решение')}</Label>
-      <RichConditionEditor
-        value={draft}
-        onChange={setDraft}
-        placeholder={t('Распиши решение — текст, формулы, можно приложить фото или доску…')}
-        autoGrow
-        minHeight={180}
-        inputSt={{ width: '100%', boxSizing: 'border-box', borderRadius: 16, border: '1px solid var(--color-border-medium)', background: 'var(--color-bg-input)', color: 'var(--color-text)', outline: 'none', fontFamily: 'inherit' }}
-      />
-      {photos.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-          {photos.map((src, i) => (
-            <div key={i} style={{ position: 'relative', width: 90, height: 90, borderRadius: 14, overflow: 'hidden', border: '1px solid var(--color-border-soft)' }}>
-              <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              <button data-hover="layer" onClick={() => setPhotos(p => p.filter((_, j) => j !== i))} style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', border: 'none', cursor: 'pointer', background: 'rgba(0,0,0,0.55)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={12} /></button>
-            </div>
-          ))}
+      <div inert={locked} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <RichConditionEditor
+          value={draft}
+          onChange={setDraft}
+          placeholder={t('Распиши решение — текст, формулы, можно приложить фото или доску…')}
+          autoGrow
+          minHeight={180}
+          inputSt={{ width: '100%', boxSizing: 'border-box', borderRadius: 16, border: '1px solid var(--color-border-medium)', background: 'var(--color-bg-input)', color: 'var(--color-text)', outline: 'none', fontFamily: 'inherit' }}
+        />
+        {photos.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {photos.map((src, i) => (
+              <div key={i} style={{ position: 'relative', width: 90, height: 90, borderRadius: 14, overflow: 'hidden', border: '1px solid var(--color-border-soft)' }}>
+                <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <button data-hover="layer" onClick={() => setPhotos(p => p.filter((_, j) => j !== i))} style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', border: 'none', cursor: 'pointer', background: 'rgba(0,0,0,0.55)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={12} /></button>
+              </div>
+            ))}
+          </div>
+        )}
+        {photoError && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-peach-text)' }}>{photoError}</div>}
+        {files.length > 0 && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 8 }}>
+            {files.map(d => (
+              <AnswerFileCard key={d.id} file={d.uploaded ?? d} state={d.state} error={d.error}
+                onRemove={() => removeFile(d)} onRetry={d.file ? () => startUpload(d) : undefined} />
+            ))}
+          </div>
+        )}
+        {fileError && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-peach-text)' }}>{fileError}</div>}
+        {showBoard && <WhiteboardCanvas initialData={board ?? undefined} onSave={setBoard} />}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text-2)' }}>{t('Голосовой ответ')}</span>
+          <VoiceRecorder value={voice} onChange={setVoice} pendingRecording={value.pendingVoice} onPendingRecording={setPendingVoice} />
         </div>
-      )}
-      {photoError && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-peach-text)' }}>{photoError}</div>}
-      {files.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 8 }}>
-          {files.map(d => (
-            <AnswerFileCard key={d.id} file={d.uploaded ?? d} state={d.state} error={d.error}
-              onRemove={() => removeFile(d)} onRetry={d.file ? () => startUpload(d) : undefined} />
-          ))}
-        </div>
-      )}
-      {fileError && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-peach-text)' }}>{fileError}</div>}
-      {showBoard && <WhiteboardCanvas initialData={board ?? undefined} onSave={setBoard} />}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text-2)' }}>{t('Голосовой ответ')}</span>
-        <VoiceRecorder value={voice} onChange={setVoice} />
+        <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => { addPhotos(e.target.files); e.target.value = '' }} />
+        {uploadFile && <input ref={docRef} type="file" accept={ANSWER_FILE_ACCEPT} multiple style={{ display: 'none' }} onChange={e => { addFiles(e.target.files); e.target.value = '' }} />}
       </div>
-      <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => { addPhotos(e.target.files); e.target.value = '' }} />
-      {uploadFile && <input ref={docRef} type="file" accept={ANSWER_FILE_ACCEPT} multiple style={{ display: 'none' }} onChange={e => { addFiles(e.target.files); e.target.value = '' }} />}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <div inert={locked} style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <button data-hover="layer" onClick={() => fileRef.current?.click()} style={btn('M', 'secondary')}>
             <ImageIcon size={16} /> <OpticalText as="iskra-button-label">{t('Фото')}</OpticalText>
           </button>
@@ -330,9 +387,9 @@ function StudentComposer({ isFollowUp, busy, palette, onSubmit, uploadFile, file
             <PenLine size={16} /> <OpticalText as="iskra-button-label">{board ? t('Доска ✓') : t('Доска')}</OpticalText>
           </button>
         </div>
-        <motion.button whileHover={{ y: can ? -1 : 0 }} whileTap={{ scale: 0.99 }} disabled={!can} onClick={() => onSubmit({ answer: draft, photos, board, voice, files: ready })}
+        <motion.button whileHover={{ y: can ? -1 : 0 }} whileTap={{ scale: 0.99 }} disabled={!can} onClick={() => void send()}
           style={{ padding: '12px 22px', borderRadius: 16, border: 'none', background: can ? palette.accent : 'var(--color-bg-5)', color: can ? getContrastColor(palette.accent) : 'var(--color-text-3)', fontSize: 14, fontWeight: 700, cursor: can ? 'pointer' : 'default', minWidth: 200, boxShadow: can ? `0 6px 16px ${palette.ring}` : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          <Send size={16} /> <OpticalText as="iskra-button-label">{busy ? t('Отправляю…') : uploading ? t('Файл загружается…') : t('Отправить решение')}</OpticalText>
+          <Send size={16} /> <OpticalText as="iskra-button-label">{busy ? t('Отправляю…') : uploading || preparingPhotos ? t('Файл загружается…') : roundId ? t('Повторить') : t('Отправить решение')}</OpticalText>
         </motion.button>
       </div>
     </div>
@@ -490,7 +547,7 @@ export default function HardConversation({
   activeKey: string
   onSelectTab: (key: string) => void
   onZoomPhoto?: (src: string) => void
-  onSubmitSolution?: (key: string, payload: SolutionPayload) => void
+  onSubmitSolution?: (key: string, payload: SolutionPayload, roundId: string, draftKey: string, persisted: boolean) => void
   /** Есть — у ученика появляется «Файл» (XLSX, PDF…). */
   uploadAnswerFile?: UploadAnswerFile
   onReview?: (key: string, payload: ReviewPayload) => void
@@ -518,6 +575,7 @@ export default function HardConversation({
   const status = statuses[tab.key]
   const meta = STATUS_META[status]
   const events = mergeTaskEvents(sb, rb)
+  const studentDraftKey = hardSolutionDraftKey(draftScope ?? 'demo', tab.key, events[events.length - 1]?.id ?? null)
   const score = hardTaskScore(rb)
 
   const studentCanReply = role === 'student' && (status === 'in_progress' || status === 'returned') && !!onSubmitSolution
@@ -559,8 +617,9 @@ export default function HardConversation({
 
       {studentCanReply && (
         <div style={{ padding: 18, borderRadius: 20, background: 'rgba(var(--glass-rgb),0.96)', border: '1px solid var(--color-border-soft)' }}>
-          <StudentComposer key={tab.key + events.length} isFollowUp={events.length > 0} busy={busy} palette={palette} onSubmit={p => onSubmitSolution!(tab.key, p)}
-            uploadFile={uploadAnswerFile} filesKey={`hardFiles:${draftScope ?? 'hard'}:${tab.key}:${events.length}`} />
+          <StudentComposer key={studentDraftKey} isFollowUp={events.length > 0} busy={busy} palette={palette}
+            onSubmit={(payload, id, persisted) => onSubmitSolution!(tab.key, payload, id, studentDraftKey, persisted)}
+            uploadFile={uploadAnswerFile} draftKey={studentDraftKey} />
         </div>
       )}
 

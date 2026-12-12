@@ -26,11 +26,12 @@
 //   карта «мы не знаем» не должна выглядеть как «ничего не сдано».
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { getStudentSession } from './studentSession'
 import { clearVideoWatchLocal } from './videoProgress'
 
 /** Ключ черновика домашки урока в localStorage. Один на приложение. */
-export function homeworkStorageKey(lessonId: string): string {
-  return `student-dashboard:homework:${lessonId}`
+export function homeworkStorageKey(lessonId: string, studentId = getStudentSession()?.id ?? ''): string {
+  return `student-dashboard:homework:v2:${encodeURIComponent(studentId)}:${encodeURIComponent(lessonId)}`
 }
 
 /**
