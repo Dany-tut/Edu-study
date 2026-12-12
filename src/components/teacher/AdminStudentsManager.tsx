@@ -1,20 +1,19 @@
 import OpticalText from '../OpticalText'
-import { textFadeStyle } from '../../lib/textFades'
+import FadeText from '../FadeText'
 import { useEffect, useMemo, useState } from 'react'
 import { confirmDialog } from '../ConfirmHost'
 import { FIELD } from '../../lib/fieldStyle'
-import { MODAL_BACKDROP, MODAL_CARD } from '../Modal'
+import Modal from '../Modal'
 import TeacherSaveButton from './TeacherSaveButton'
-import { createPortal } from 'react-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import { RefreshCw, Search, Pencil, X, ShieldAlert, KeyRound, User, ArrowRightLeft, ChevronRight } from '../icons/appIcons'
+import { RefreshCw, Search, ChevronDown } from '../icons/appIcons'
 import { supabase } from '../../lib/supabase'
 import Skeleton from '../Skeleton'
 import GrowTextarea from '../GrowTextarea'
 import TeacherSelect from './TeacherSelect'
-import { useT, useTc } from '../../lib/i18n'
+import { useLang, useT, useTc } from '../../lib/i18n'
 import { Alert } from '../Alert'
 import { btn } from '../../lib/pillStyles'
+import './adminStudentsManager.css'
 
 // Админский реестр учеников: кто к какому учителю привязан, перевод другому
 // учителю / в другую группу, правка карточки и удаление. Владелец хранится
@@ -56,10 +55,13 @@ type GroupOption = {
 type TeacherOption = { id: string; name: string; role: string }
 
 const NO_OWNER = '__no_owner__'
+const SORT_LABELS = { name: 'Ученик', teacher: 'Учитель', visit: 'Последний визит' } as const
+type SortKey = keyof typeof SORT_LABELS
 
 export default function AdminStudentsManager() {
   const t = useT()
   const { tc, tn } = useTc()
+  const lang = useLang(state => state.lang)
   const [rows, setRows] = useState<StudentRow[]>([])
   const [groups, setGroups] = useState<GroupOption[]>([])
   const [teachers, setTeachers] = useState<TeacherOption[]>([])
@@ -69,11 +71,10 @@ export default function AdminStudentsManager() {
   const [ownerFilter, setOwnerFilter] = useState('')
   const [editing, setEditing] = useState<StudentRow | null>(null)
   const [notice, setNotice] = useState<{ tone: 'danger' | 'success'; text: string } | null>(null)
-  // Свёрнутые учителя. Держим именно РАЗВЁРНУТЫХ, а не свёрнутых: учителей
-  // становится больше со временем, и новый должен приходить закрытым сам, без
-  // нашего участия.
-  const [openOwners, setOpenOwners] = useState<Set<string>>(new Set())
-  const [forceAll, setForceAll] = useState(false)
+  const [sort, setSort] = useState<{ key: SortKey; ascending: boolean }>({ key: 'visit', ascending: false })
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(lang, {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+  }), [lang])
 
   async function load() {
     setLoading(true)
@@ -82,6 +83,11 @@ export default function AdminStudentsManager() {
       supabase.rpc('admin_group_options'),
       supabase.rpc('admin_teacher_list'),
     ])
+    if (studentsRes.error || groupsRes.error || teachersRes.error) {
+      setNotice({ tone: 'danger', text: t('Не удалось загрузить список учеников. Попробуйте ещё раз.') })
+      setLoading(false)
+      return
+    }
     setRows(Array.isArray(studentsRes.data)
       ? (studentsRes.data as any[]).map(r => ({
           ...r,
@@ -116,6 +122,7 @@ export default function AdminStudentsManager() {
   async function doReassign(row: StudentRow, newOwner: string) {
     setBusyId(row.id)
     const { data, error } = await supabase.rpc('admin_student_reassign', { p_student: row.id, p_owner: newOwner })
+    if (!error) setEditing(null)
     const teacher = teachers.find(x => x.id === newOwner)?.name ?? ''
     if (error) setNotice({ tone: 'danger', text: error.message })
     else if (data === 'new_group') setNotice({ tone: 'success', text: `${tn(row.name)} → ${teacher}: ${t('создана личная группа, групповое ДЗ старой группы не перенесено')}` })
@@ -141,280 +148,139 @@ export default function AdminStudentsManager() {
     setBusyId(row.id)
     const { error } = await supabase.rpc('admin_student_delete', { p_id: row.id })
     if (error) setNotice({ tone: 'danger', text: error.message })
+    else setEditing(null)
     await load()
     setBusyId(null)
   }
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return rows.filter(r => {
-      if (ownerFilter && (ownerFilter === NO_OWNER ? r.owner_id : r.owner_id !== ownerFilter)) return false
-      if (!q) return true
-      return [r.name, r.group_name, r.owner_name, r.subject, r.email]
-        .some(v => (v ?? '').toLowerCase().includes(q))
-    })
-  }, [rows, query, ownerFilter])
-
-  // Группировка по учителю — «кому кто назначен» читается сразу.
-  const byOwner = useMemo(() => {
-    const map = new Map<string, { name: string; items: StudentRow[] }>()
-    for (const r of shown) {
-      const key = r.owner_id ?? NO_OWNER
-      if (!map.has(key)) map.set(key, { name: r.owner_id ? r.owner_name : t('Без учителя'), items: [] })
-      map.get(key)!.items.push(r)
-    }
-    return [...map.entries()]
-  }, [shown, t])
-
-  // Поиск раскрывает всё сам: искать по свёрнутым спискам — значит смотреть
-  // на «Никого не нашлось» при живом совпадении внутри закрытой секции.
-  const searching = query.trim().length > 0
-  const expandAll = searching || forceAll
-  const allOpen = expandAll || (byOwner.length > 0 && byOwner.every(([id]) => openOwners.has(id)))
-
-  /**
-   * Клик по шапке секции ЗАКРЫВАЕТ её, даже если только что нажали
-   * «Развернуть все».
-   *
-   * `forceAll` был режимом ПОВЕРХ списка открытых: клик по шапке честно убирал
-   * секцию из `openOwners`, но `open` брался из флага — и секция оставалась
-   * раскрытой. На экране это «по тексту свернуть не могу, только кнопкой».
-   * Поэтому «развернуть все» здесь же превращается в обычное состояние: все
-   * секции открыты поимённо, кроме той, по которой кликнули.
-   */
-  const toggleOwner = (ownerId: string) => {
-    if (forceAll) {
-      setForceAll(false)
-      setOpenOwners(new Set(byOwner.map(([id]) => id).filter(id => id !== ownerId)))
-      return
-    }
-    setOpenOwners(prev => {
-      const next = new Set(prev)
-      next.has(ownerId) ? next.delete(ownerId) : next.add(ownerId)
-      return next
-    })
+  function askDelete(row: StudentRow) {
+    void confirmDialog({
+      title: t('Удалить безвозвратно?'),
+      message: `${t('Ученик')} «${tn(row.name)}» ${t('и весь его прогресс, посещаемость, расписание и платежи будут удалены навсегда.')}${row.has_account ? ' ' + t('Аккаунт входа останется в системе — сбросить его можно на карточке ученика у учителя.') : ''}`,
+      confirmLabel: t('Удалить'), tone: 'danger',
+    }).then(ok => { if (ok) void doDelete(row) })
   }
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase(lang)
+    const matching = rows.filter(row => {
+      if (ownerFilter && (ownerFilter === NO_OWNER ? row.owner_id : row.owner_id !== ownerFilter)) return false
+      return !q || [row.name, tn(row.name), row.group_name, row.owner_name, tn(row.owner_name), row.subject, row.email]
+        .some(value => value?.toLocaleLowerCase(lang).includes(q))
+    })
+    const collator = new Intl.Collator(lang, { sensitivity: 'base', numeric: true })
+    return matching.sort((a, b) => {
+      if (sort.key === 'visit' && !!a.last_visit !== !!b.last_visit) return a.last_visit ? -1 : 1
+      const value = sort.key === 'visit'
+        ? (a.last_visit ?? '').localeCompare(b.last_visit ?? '')
+        : collator.compare(tn(sort.key === 'name' ? a.name : a.owner_name), tn(sort.key === 'name' ? b.name : b.owner_name))
+      return (sort.ascending ? value : -value) || collator.compare(tn(a.name), tn(b.name))
+    })
+  }, [rows, query, ownerFilter, sort, lang, tn])
 
   const teacherOptions = teachers.map(o => ({
     value: o.id,
     label: `${tn(o.name)}${o.role === 'admin' ? ` (${t('Босс')})` : ''}`,
   }))
-  const orphans = rows.filter(r => !r.owner_id).length
+  const orphans = rows.some(row => !row.owner_id)
+
+  function sortHeader(key: SortKey) {
+    const selected = sort.key === key
+    return <th scope="col" aria-sort={selected ? (sort.ascending ? 'ascending' : 'descending') : undefined}>
+      <button type="button" data-hover="layer" className="admin-students-sort"
+        onClick={() => setSort(state => ({ key, ascending: state.key === key ? !state.ascending : key !== 'visit' }))}>
+        {t(SORT_LABELS[key])}
+        {selected && <ChevronDown size={12} aria-hidden style={{ rotate: sort.ascending ? '180deg' : undefined }} />}
+      </button>
+    </th>
+  }
 
   return (
-    <div>
-      {/* Search + owner filter */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-        <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 180 }}>
-          <Search size={14} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-3)', pointerEvents: 'none' }} />
-          <input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={t('Поиск: имя, группа, учитель…')}
-            style={{
-              width: '100%', boxSizing: 'border-box', padding: '8px 12px 8px 32px',
-              borderRadius: 11, border: '1px solid var(--color-border-medium)',
-              background: 'var(--color-bg-input)', color: 'var(--color-text)',
-              fontSize: 13, outline: 'none', fontFamily: 'inherit',
-            }}
-          />
-        </div>
-        <div style={{ width: 190 }}>
+    <section className="admin-students" aria-label={t('Ученики')} aria-busy={loading}>
+      <div className="admin-students-toolbar">
+        <label className="admin-students-search">
+          <Search size={15} aria-hidden />
+          <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+            aria-label={t('Поиск: имя, группа, учитель…')} placeholder={t('Поиск: имя, группа, учитель…')} />
+        </label>
+        <div role="group" aria-label={t('Фильтр по учителю')}>
           <TeacherSelect
-            small
             placeholder={t('Все учителя')}
             value={ownerFilter}
             onChange={setOwnerFilter}
             options={[...teacherOptions, ...(orphans ? [{ value: NO_OWNER, label: t('Без учителя') }] : [])]}
+            triggerStyle={{ minHeight: 44 }}
           />
         </div>
-        {byOwner.length > 1 && !searching && (
-          <button data-hover="layer"
-            onClick={() => { setForceAll(!allOpen); if (allOpen) setOpenOwners(new Set()) }}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-text-3)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}
-          >
-            <ChevronRight size={14} strokeWidth={2} style={{ transform: allOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s ease' }} />
-            {/* Ширина кнопки — по САМОЙ ДЛИННОЙ подписи, а не по текущей.
-                «Развернуть все» длиннее «Свернуть все», и на переключении ряд
-                дёргался целиком: поиск в нём тянущийся (flex), и он ловил
-                разницу шириной поля. Обе подписи лежат в одной клетке грида,
-                лишняя — скрыта. */}
-            <span style={{ display: 'grid' }}>
-              {[t('Развернуть все'), t('Свернуть все')].map((label, i) => (
-                <span
-                  key={label}
-                  aria-hidden={(i === 1) !== allOpen}
-                  style={{ gridArea: '1 / 1', visibility: (i === 1) === allOpen ? 'visible' : 'hidden' }}
-                >
-                  {label}
-                </span>
-              ))}
-            </span>
-          </button>
-        )}
-        <button data-hover="layer" onClick={load} title={t('Обновить')} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-text-3)', background: 'none', border: 'none', cursor: 'pointer' }}>
-          <RefreshCw size={14} strokeWidth={2} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
-          <OpticalText as="iskra-button-label">{t('Обновить')}</OpticalText>
+        <button type="button" data-hover="layer" onClick={load} disabled={loading}
+          aria-label={t('Обновить')} title={t('Обновить')} style={btn('M', 'secondary')}>
+          <RefreshCw size={16} aria-hidden />
         </button>
       </div>
 
-      {notice && (
-        <Alert tone={notice.tone} text={notice.text} onClose={() => setNotice(null)} style={{ marginBottom: 12 }} />
-      )}
-
+      {notice && <Alert tone={notice.tone} text={notice.text} onClose={() => setNotice(null)} style={{ marginBottom: 12 }} />}
       {loading && rows.length === 0 ? (
-        <div style={{ padding: '24px 0' }}><Skeleton.List rows={5} /></div>
-      ) : shown.length === 0 ? (
-        <div style={{ fontSize: 13, color: 'var(--color-text-3)', padding: '24px 0' }}>{t('Никого не нашлось.')}</div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {byOwner.map(([ownerId, grp]) => {
-            const open = expandAll || openOwners.has(ownerId)
-            return (
-            <div key={ownerId}>
-              <button data-hover="layer"
-                onClick={() => toggleOwner(ownerId)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 8, width: '100%',
-                  marginBottom: open ? 8 : 0, padding: '8px 8px',
-                  background: 'transparent', border: 'none', borderRadius: 10,
-                  cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
-                }}
-              >
-                <ChevronRight
-                  size={14}
-                  style={{
-                    color: 'var(--color-text-3)', flexShrink: 0,
-                    transform: open ? 'rotate(90deg)' : 'none',
-                    transition: 'transform 0.15s ease',
-                  }}
-                />
-                <span style={{
-                  fontSize: 13, fontWeight: 700,
-                  color: ownerId === NO_OWNER ? 'var(--color-peach-text)' : 'var(--color-text)',
-                }}>{tn(grp.name)}</span>
-                <span style={{ fontSize: 12, color: 'var(--color-text-3)' }}>
-                  {grp.items.length} {t('учеников')}
-                </span>
-              </button>
-              {open && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {grp.items.map(row => (
-                  <div key={row.id} style={{
-                    display: 'flex', alignItems: 'center', gap: 12,
-                    background: 'var(--color-bg-2)', border: '1px solid var(--color-border-medium)',
-                    borderRadius: 14, padding: '12px 12px',
-                    opacity: busyId === row.id ? 0.5 : 1,
-                  }}>
-                    <div style={{
-                      width: 30, height: 30, borderRadius: 9, flexShrink: 0,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      background: 'var(--color-bg-3)', color: 'var(--color-text-3)',
-                    }}>
-                      <User size={16} strokeWidth={2} />
-                    </div>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', overflow: 'hidden', ...textFadeStyle, whiteSpace: 'nowrap' }}>
-                          {tn(row.name) || '—'}
-                        </span>
-                        {row.has_account && <KeyRound size={12} strokeWidth={2} style={{ color: '#2E8F76', flexShrink: 0 }} />}
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--color-text-3)', marginTop: 1, overflow: 'hidden', ...textFadeStyle, whiteSpace: 'nowrap' }}>
-                        {row.is_individual ? t('1:1') : row.group_name || t('без группы')}
-                        {row.subject ? ` · ${tc(row.subject)}` : ''}
-                        {row.progress_rows ? ` · ${row.progress_rows} ${t('уроков в прогрессе')}` : ''}
-                        {row.siblings ? ` · ${t('ещё карточек:')} ${row.siblings}` : ''}
-                      </div>
-                    </div>
-                    <div style={{ width: 168, flexShrink: 0, pointerEvents: busyId === row.id ? 'none' : 'auto' }}>
-                      <TeacherSelect
-                        small
-                        clearable={false}
-                        placeholder={t('— без учителя —')}
-                        value={row.owner_id ?? ''}
-                        onChange={v => askReassign(row, v)}
-                        options={teacherOptions}
-                        triggerStyle={{
-                          padding: '8px 10px', borderRadius: 9, fontWeight: 600,
-                          background: 'var(--color-bg-3)',
-                          border: `1px solid ${row.owner_id ? 'var(--color-border-medium)' : 'var(--color-peach-text)'}`,
-                        }}
-                      />
-                    </div>
-                    <button data-hover="layer"
-                      onClick={() => setEditing(row)}
-                      disabled={busyId === row.id}
-                      title={t('Изменить')}
-                      style={iconBtn('var(--color-text-3)')}
-                    >
-                      <Pencil size={14} strokeWidth={2} />
+        <Skeleton.List rows={5} />
+      ) : <>
+        <dl className="admin-students-summary">
+          <div><dt>{t('Ученики')}</dt><dd>{shown.length}</dd></div>
+          <div><dt>{t('С аккаунтом')}</dt><dd>{shown.filter(row => row.has_account).length}</dd></div>
+          <div><dt>{t('Без учителя')}</dt><dd>{shown.filter(row => !row.owner_id).length}</dd></div>
+        </dl>
+        <div className="admin-students-table">
+          {shown.length === 0 ? <p className="admin-students-empty">{t('Никого не нашлось.')}</p> : (
+            <table role="table" aria-label={t('Ученики')}>
+              <thead role="rowgroup"><tr role="row">
+                {sortHeader('name')}
+                {sortHeader('teacher')}
+                <th scope="col">{t('Группа')}</th>
+                <th scope="col">{t('Аккаунт')}</th>
+                {sortHeader('visit')}
+                <th scope="col" aria-label={t('Действия')} />
+              </tr></thead>
+              <tbody role="rowgroup">{shown.map(row => (
+                <tr key={row.id} role="row">
+                  <th scope="row" role="rowheader" className="admin-students-name"><FadeText>{tn(row.name) || '—'}</FadeText></th>
+                  <td role="cell" className="admin-students-owner"><FadeText>{row.owner_id ? tn(row.owner_name) : t('Без учителя')}</FadeText></td>
+                  <td role="cell" className="admin-students-group">
+                    <FadeText>{row.is_individual ? t('Индивидуально') : row.group_name || t('Без группы')}</FadeText>
+                    {row.subject && <FadeText className="admin-students-muted">{tc(row.subject)}</FadeText>}
+                  </td>
+                  <td role="cell" className="admin-students-account">
+                    <span className="admin-students-badge" data-connected={row.has_account || undefined}>
+                      {t(row.has_account ? 'Подключён' : 'Без аккаунта')}
+                    </span>
+                  </td>
+                  <td role="cell" className="admin-students-visit">
+                    <span className="admin-students-visit-label">{t('Последний визит')} · </span>
+                    {row.last_visit ? <time dateTime={row.last_visit}>{dateFormat.format(new Date(row.last_visit))}</time> : '—'}
+                  </td>
+                  <td role="cell" className="admin-students-action">
+                    <button type="button" data-hover="layer" onClick={() => setEditing(row)}
+                      disabled={busyId === row.id} aria-label={`${t('Карточка')} · ${tn(row.name)}`}
+                      style={btn('M', 'secondary')}>
+                      <OpticalText as="iskra-button-label">{t('Карточка')}</OpticalText>
                     </button>
-                    <button data-hover="layer"
-                      onClick={() => void confirmDialog({
-                        title: t('Удалить безвозвратно?'),
-                        message: `${t('Ученик')} «${tn(row.name)}» ${t('и весь его прогресс, посещаемость, расписание и платежи будут удалены навсегда.')}${row.has_account ? ' ' + t('Аккаунт входа останется в системе — сбросить его можно на карточке ученика у учителя.') : ''}`,
-                        confirmLabel: t('Удалить'), tone: 'danger',
-                      }).then(ok => { if (ok) void doDelete(row) })}
-                      disabled={busyId === row.id}
-                      title={t('Удалить')}
-                      style={iconBtn('var(--color-red-text)')}
-                    >
-                      <X size={16} strokeWidth={2} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              )}
-            </div>
-          )})}
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table>
+          )}
         </div>
-      )}
-
-      <div style={{ fontSize: 11, color: 'var(--color-text-3)', marginTop: 14, lineHeight: 1.5 }}>
-        {t('Преподаватель назначен ученику независимо от наличия группы. Перевод 1:1-ученика переносит его группу целиком (ДЗ, журнал, расписание сохраняются); ученика из общей группы — в новую личную группу нового учителя.')}
-      </div>
+      </>}
 
       {editing && (
-        <EditStudentModal
-          row={editing}
-          groups={groups}
+        <EditStudentModal key={editing.id} row={editing} groups={groups}
+          teachers={teacherOptions} busy={busyId === editing.id}
           onClose={() => setEditing(null)}
           onSave={(patch, groupId) => saveEdit(editing, patch, groupId)}
+          onReassign={owner => askReassign(editing, owner)}
+          onDelete={() => askDelete(editing)}
         />
       )}
-
-    </div>
+    </section>
   )
 }
-
-const iconBtn = (color: string): React.CSSProperties => ({
-  width: 30, height: 30, borderRadius: 9, flexShrink: 0, cursor: 'pointer',
-  display: 'flex', alignItems: 'center', justifyContent: 'center',
-  background: 'var(--color-bg-3)', border: '1px solid var(--color-border-medium)', color,
-})
-
-function Backdrop({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      onClick={onClose}
-      style={{ ...MODAL_BACKDROP, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}
-    >
-      {/* Рамка стоит, листается тело — полоса прокрутки не заходит в углы. */}
-      <motion.div
-        initial={{ scale: 0.94, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.94, opacity: 0 }}
-        onClick={e => e.stopPropagation()}
-        style={{ ...MODAL_CARD, width: 420, maxWidth: '100%', maxHeight: '86dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-      >
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: 22 }}>
-          {children}
-        </div>
-      </motion.div>
-    </motion.div>
-  )
-}
-
 
 const fieldStyle: React.CSSProperties = { ...FIELD }
 
@@ -429,9 +295,13 @@ function Field({ label, value, onChange, placeholder }: {
   )
 }
 
-function EditStudentModal({ row, groups, onClose, onSave }: {
+function EditStudentModal({ row, groups, teachers, busy, onClose, onSave, onReassign, onDelete }: {
   row: StudentRow
   groups: GroupOption[]
+  teachers: { value: string; label: string }[]
+  busy: boolean
+  onReassign: (owner: string) => void
+  onDelete: () => void
   onClose: () => void
   onSave: (patch: Record<string, string>, groupId: string) => void
 }) {
@@ -450,18 +320,8 @@ function EditStudentModal({ row, groups, onClose, onSave }: {
     label: `${tn(g.owner_name)} · ${g.name}${g.is_individual ? ` (${t('1:1')})` : ''}`,
   }))
 
-  return createPortal(
-    <Backdrop onClose={onClose}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <div>
-          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--color-text)' }}>{t('Карточка ученика')}</div>
-          <div style={{ fontSize: 12, color: 'var(--color-text-3)', marginTop: 2 }}>{tn(row.owner_name)}</div>
-        </div>
-        <button data-hover="layer" onClick={onClose} style={{ width: 28, height: 28, borderRadius: 9, border: 'none', background: 'var(--color-bg-3)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-3)' }}>
-          <X size={14} />
-        </button>
-      </div>
-
+  return (
+    <Modal onClose={onClose} title={t('Карточка ученика')} subtitle={tn(row.name)} width={460}>
       <Field label={t('Имя')} value={name} onChange={setName} />
       <Field label={t('Email (логин)')} value={email} onChange={setEmail} placeholder="student@example.com" />
       <Field label={t('Телефон')} value={phone} onChange={setPhone} />
@@ -484,10 +344,13 @@ function EditStudentModal({ row, groups, onClose, onSave }: {
         />
       </div>
 
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <button data-hover="layer" onClick={onClose} style={btn('S', 'secondary')}><OpticalText as="iskra-button-label">{t('Отмена')}</OpticalText></button>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+        <button type="button" data-hover="layer" onClick={onClose} style={btn('M', 'secondary')}>
+          <OpticalText as="iskra-button-label">{t('Отмена')}</OpticalText>
+        </button>
         <TeacherSaveButton
           label={t('Сохранить')}
+          disabled={busy}
           onClick={() => onSave({
             name: name.trim(),
             email: email.trim(),
@@ -498,7 +361,17 @@ function EditStudentModal({ row, groups, onClose, onSave }: {
           }, groupId)}
         />
       </div>
-    </Backdrop>,
-    document.body
+      <div className="admin-students-card-management">
+        <div role="group" aria-label={t('Учитель')}>
+          <span className="admin-students-muted">{t('Учитель')}</span>
+          <TeacherSelect clearable={false} disabled={busy} placeholder={t('— без учителя —')}
+            value={row.owner_id ?? ''} onChange={onReassign} options={teachers} />
+        </div>
+        <button type="button" data-hover="layer" disabled={busy} onClick={onDelete}
+          style={{ ...btn('M', 'secondary'), color: 'var(--color-red-text)' }}>
+          <OpticalText as="iskra-button-label">{t('Удалить ученика')}</OpticalText>
+        </button>
+      </div>
+    </Modal>
   )
 }

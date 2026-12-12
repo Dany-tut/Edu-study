@@ -1,0 +1,103 @@
+.admin-students { container: admin-students / inline-size; }
+.admin-students-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 210px) auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.admin-students-search { position: relative; min-width: 0; }
+.admin-students-search svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-3);
+  pointer-events: none;
+}
+.admin-students-search input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--color-border-medium);
+  border-radius: 11px;
+  background: var(--color-bg-input);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 16px;
+  padding: 0 12px 0 36px;
+}
+.admin-students-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.admin-students-summary > div, .admin-students-table {
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border-medium);
+  border-radius: 14px;
+}
+.admin-students-summary > div { padding: 12px; }
+.admin-students-summary dt { font-size: 12px; color: var(--color-text-3); }
+.admin-students-summary dd { margin: 2px 0 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.admin-students-table table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: start; }
+.admin-students-table th, .admin-students-table td { padding: 10px 12px; text-align: start; }
+.admin-students-table thead { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--color-text-3); }
+.admin-students-table thead th:first-child { width: 24%; }
+.admin-students-table thead th:last-child { width: 102px; }
+.admin-students-table tbody tr { border-top: 1px solid var(--color-border); color: var(--color-text-2); font-size: 13px; }
+.admin-students-name { font-weight: 650; color: var(--color-text); }
+.admin-students-muted, .admin-students-empty { color: var(--color-text-3); font-size: 12px; }
+.admin-students-empty { padding: 12px 16px; }
+.admin-students-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-transform: inherit;
+  text-align: start;
+  color: inherit;
+  cursor: pointer;
+}
+.admin-students-sort svg { flex: none; }
+.admin-students-badge { display: inline-block; padding: 3px 6px; border-radius: 7px; background: var(--color-bg-3); font-size: 11px; }
+.admin-students-badge[data-connected] { background: var(--color-green-soft); color: var(--color-green-text); }
+.admin-students-visit { font-variant-numeric: tabular-nums; }
+.admin-students-visit-label { display: none; }
+.admin-students-card-management { display: grid; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.admin-students-card-management .admin-students-muted { display: block; margin: 0 0 6px 12px; }
+@container admin-students (max-width: 625px) {
+  .admin-students-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-students-search { grid-column: 1 / -1; }
+  .admin-students-summary > div { padding: 8px; }
+  .admin-students-summary dd { font-size: 20px; }
+  .admin-students-table table, .admin-students-table tbody { display: block; }
+  .admin-students-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: clip;
+  }
+  .admin-students-table thead:focus-within {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    overflow: visible;
+  }
+  .admin-students-table thead:focus-within tr { display: flex; flex-wrap: wrap; }
+  .admin-students-table thead:focus-within th { width: auto; }
+  .admin-students-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 12px; }
+  .admin-students-table tbody tr:first-child { border-top: 0; }
+  .admin-students-table tbody :is(th, td) { padding: 0; min-width: 0; }
+  .admin-students-name { align-self: center; font-size: 14px; }
+  :is(.admin-students-owner, .admin-students-group, .admin-students-visit) { grid-column: 1; }
+  .admin-students-account { grid-column: 2; grid-row: 1; justify-self: end; }
+  .admin-students-action { grid-column: 2; grid-row: 2 / span 3; align-self: end; }
+  .admin-students-action button { min-height: 44px; }
+  .admin-students-visit-label { display: inline; }
+}
