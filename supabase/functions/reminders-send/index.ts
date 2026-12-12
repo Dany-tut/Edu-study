@@ -1,4 +1,4 @@
-// reminders-send — отправляет созревшие напоминания ученикам ботом Искры.
+// reminders-send — отправляет напоминания ученикам и сводки преподавателям.
 // Будит его крон reminders-dispatch (миграция 20261108100000_tg_reminders.sql),
 // только когда в reminder_outbox есть строки к отправке.
 //
@@ -11,6 +11,7 @@
 // обратно в очередь через 2 минуты, до 3 попыток.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { sendTeacherDigest } from "./teacherDigest.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -37,6 +38,7 @@ Deno.serve(async (req: Request) => {
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
   if (!token) return new Response(JSON.stringify({ error: "not_configured" }), { status: 200 });
   const appUrl = Deno.env.get("APP_URL") ?? "https://edu-study-app.vercel.app";
+  const images = (Deno.env.get("TG_IMAGE_BASE") ?? "https://edu-study-app.vercel.app").replace(/\/$/, "");
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
   const { data: rows, error } = await sb.rpc("reminders_claim", { p_limit: 50 });
@@ -74,19 +76,21 @@ Deno.serve(async (req: Request) => {
     let result: SendResult;
     let rateLimited = false;
     try {
-      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: digest.chat_id,
-          text: digest.title + "\n\n" + digest.body,
-          reply_markup: { inline_keyboard: [[{ text: "Открыть Искру", url: new URL(digest.phase === "evening" ? "/?lessonPreparation=tomorrow#/teacher" : "/?lessonPreparation=today#/teacher", appUrl).href }]] },
-        }),
-        signal: AbortSignal.timeout(6000),
+      const telegram = await sendTeacherDigest(digest, appUrl, images, async (method, payload) => {
+        const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(6000),
+        });
+        const body = await res.json().catch(() => null);
+        return {
+          status: res.ok && body?.ok !== true ? 502 : res.status,
+          description: String(body?.description ?? ""),
+        };
       });
-      const body = await res.json().catch(() => null);
-      result = classify(res.ok && body?.ok !== true ? 502 : res.status, String(body?.description ?? ""));
-      rateLimited = res.status === 429;
+      result = classify(telegram.status, telegram.description);
+      rateLimited = telegram.status === 429;
     } catch {
       result = { ok: false, error: "network", blocked: false, retry: false };
     }

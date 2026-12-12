@@ -77,7 +77,7 @@ try {
   assert.equal(Number(claimed[0].chat_id), 100)
   const crossesMidnight = (await rows(`select (($1::timestamptz+interval '9 minutes') at time zone 'Asia/Bangkok')::date >
     (now() at time zone 'Asia/Bangkok')::date as value`, [now]))[0].value
-  assert.equal(claimed[0].phase, crossesMidnight ? 'evening' : 'before_lesson')
+  assert.equal(claimed[0].phase, crossesMidnight ? 'before_lesson_tomorrow' : 'before_lesson')
   await db.query('select public.teacher_lesson_digest_mark($1,100,true,false,false)', [claimed[0].id])
   assert.equal((await rows('select * from public.teacher_lesson_digest_claim(20)')).length, 0)
 
@@ -96,7 +96,7 @@ try {
   const nextDay = (await rows('select lesson_date::text as day from iskra_private.teacher_lesson_digests where schedule_id=$1', [id(20)]))[0]
   assert.equal(nextDay.day, testDate.next_day)
   await db.query("update iskra_private.teacher_lesson_digests set next_attempt_at=now(),created_at=now() where schedule_id=$1", [id(20)])
-  assert.equal((await rows('select * from public.teacher_lesson_digest_claim(20)'))[0].phase, 'evening')
+  assert.equal((await rows('select * from public.teacher_lesson_digest_claim(20)'))[0].phase, 'before_lesson_tomorrow')
 
   const later = new Date(new Date(now).getTime()+300000)
   await insert(22, null, group, 10, 'upcoming', later)

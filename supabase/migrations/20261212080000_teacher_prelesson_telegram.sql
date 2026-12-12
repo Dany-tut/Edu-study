@@ -1,4 +1,5 @@
 -- Keep the two daily digests and queue individual Telegram messages in the same outbox.
+-- Release the teacher-prelesson cover and updated reminders-send before enabling this planner.
 -- The occurrence ID remains in the delivery history if the calendar row is removed.
 alter table iskra_private.teacher_lesson_digests
   add column schedule_id uuid,
@@ -92,7 +93,7 @@ language sql security definer set search_path = '' as $$
     select d.id,t.chat_id,
       case when d.phase='before_lesson' and d.lesson_date >
         (now() at time zone iskra_private.teacher_readiness_timezone(u.raw_user_meta_data->>'timezone'))::date
-        then 'evening' else d.phase end as link_phase
+        then 'before_lesson_tomorrow' else d.phase end as link_phase
     from iskra_private.teacher_lesson_digests d
     join public.teacher_lesson_telegram t using (teacher_id)
     join auth.users u on u.id=d.teacher_id
