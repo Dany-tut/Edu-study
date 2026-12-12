@@ -27,7 +27,9 @@ export async function sendTeacherDigest(
     });
     // A rejected attachment is a definitive failure. Ambiguous timeouts and
     // rate limits flow through the existing queue without a duplicate message.
-    if (photo.status !== 400 || !/photo|file|url|image/i.test(photo.description)) return photo;
+    if (photo.status !== 400 || !/photo|file|url|image/i.test(photo.description)) {
+      return { ...photo, photo: photo.status >= 200 && photo.status < 300 };
+    }
   }
-  return post("sendMessage", { ...base, text });
+  return { ...await post("sendMessage", { ...base, text }), photo: false };
 }

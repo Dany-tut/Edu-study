@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
   }
   const { data: digests, error: digestError } = await sb.rpc("teacher_lesson_digest_claim", { p_limit: 20 });
   if (digestError) return new Response(JSON.stringify({ sent, failed, error: "teacher_claim_failed" }), { status: 500 });
-  let teacherSent = 0;
+  let teacherSent = 0, teacherPhotos = 0;
   for (const digest of (digests ?? []) as { id: string; chat_id: number; title: string; body: string; phase: string }[]) {
     let result: SendResult;
     let rateLimited = false;
@@ -91,6 +91,7 @@ Deno.serve(async (req: Request) => {
       });
       result = classify(telegram.status, telegram.description);
       rateLimited = telegram.status === 429;
+      if (telegram.photo) teacherPhotos++;
     } catch {
       result = { ok: false, error: "network", blocked: false, retry: false };
     }
@@ -101,5 +102,5 @@ Deno.serve(async (req: Request) => {
     if (result.ok) teacherSent++;
     await new Promise(resolve => setTimeout(resolve, 40));
   }
-  return new Response(JSON.stringify({ sent, failed, teacherSent }), { headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ sent, failed, teacherSent, teacherPhotos }), { headers: { "Content-Type": "application/json" } });
 });
