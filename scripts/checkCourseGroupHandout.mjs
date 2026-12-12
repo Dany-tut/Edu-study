@@ -26,7 +26,7 @@ try {
       trainer_id uuid,widget_id uuid,test_tasks jsonb,content jsonb,youtube_url text,description text,timecodes jsonb,
       chapter_variants jsonb,homework jsonb,materials jsonb,scheduled_date text,scheduled_time text,scheduled_duration int,
       rec_date text,rec_time text,rec_duration int,lesson_sched_manual boolean,delivery_mode text,updated_at timestamptz default now());
-    create table course_item_visibility(course_id uuid references courses,item_kind text,item_key text,hidden boolean,primary key(course_id,item_kind,item_key));
+    create table course_item_visibility(course_id uuid references courses,item_kind text,item_key text,hidden boolean,archived_at timestamptz,primary key(course_id,item_kind,item_key));
     create table groups(id uuid primary key,created_by uuid);
     create table students(id uuid primary key,group_id uuid references groups,created_by uuid);
     create table course_enrollments(course_id uuid references courses,student_id text,access_mode text,created_by uuid,primary key(course_id,student_id));
@@ -58,6 +58,7 @@ try {
   await db.exec(sql('0022_course_duplicate.sql'))
   await db.exec(sql('0109_teacher_duplicate_course_widget_owner.sql').split('-- 2.')[0])
   await db.exec(process.env.ISKRA_COPY_MIGRATION ? readFileSync(process.env.ISKRA_COPY_MIGRATION,'utf8') : sql('20261123090000_course_copy_snapshot.sql'))
+  await db.exec(sql('20261211175100_exclude_archived_lessons_from_course_copy.sql'))
   await db.exec(sql('20261101091040_course_access_changes.sql'))
   await db.exec(sql('20261122052719_course_schedule_atomic_and_error_collection.sql').split('-- Existing admin UI contract')[0])
   await db.exec(sql('20261123091000_course_group_handout.sql'))
@@ -161,6 +162,18 @@ try {
   const nested=await perform([randomUUID(),copy.short_id,oldGroup,'New stream',null,witness,JSON.stringify(roster),lessons.map(l=>l.short_id)])
   assert.equal(await one('select status from courses where id=$1',[nested.id]),'draft')
   assert.deepEqual(await rows('select d.node_type,d.date::text as day from schedule_lessons d join lessons l on l.id=d.lesson_id where l.course_id=$1',[nested.id]),[{node_type:'lesson',day:'2027-01-01'}])
+  const nextGroup = randomUUID()
+  await db.query('insert into groups values ($1,$2)',[nextGroup,actor])
+  await db.query("update lessons set scheduled_date='07.12.2026',scheduled_time='18:00' where short_id='original-1'")
+  await db.query("update schedule_lessons set status='cancelled' where group_id=$1 and lesson_id=(select id from lessons where short_id='original-0')",[oldGroup])
+  await db.query("insert into course_item_visibility values ($1,'lesson','original-0',true,now())",[source])
+  const beforeArchivedCopy = await original()
+  const activeCopy = await perform([randomUUID(),'biology',nextGroup,'After archiving','2027-02-01',stamp,modules,defaults[7]])
+  assert.equal(await one('select count(*)::int from lessons where course_id=$1',[activeCopy.id]),46)
+  assert.deepEqual(await rows("select l.title,s.date::text as day,s.time_start from schedule_lessons s join lessons l on l.id=s.lesson_id where s.group_id=$1",[nextGroup]),[
+    {title:'Lesson 1',day:'2027-02-01',time_start:'18:00'},
+  ])
+  assert.deepEqual(await original(),beforeArchivedCopy)
   await db.query("select set_config('qa.actor',$1,false)",[outsider])
   assert.equal(await one('select count(*)::int from course_handout_receipts'),0)
   await assert.rejects(perform(),{code:'42501'})

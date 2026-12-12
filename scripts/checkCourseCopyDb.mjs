@@ -24,7 +24,7 @@ try {
       trainer_id uuid,widget_id uuid,test_tasks jsonb,content jsonb,youtube_url text,description text,timecodes jsonb,
       chapter_variants jsonb,homework jsonb,materials jsonb,scheduled_date text,scheduled_time text,scheduled_duration int,
       rec_date text,rec_time text,rec_duration int,lesson_sched_manual boolean,delivery_mode text default 'live');
-    create table course_item_visibility(course_id uuid references courses, item_kind text,item_key text,hidden boolean,
+    create table course_item_visibility(course_id uuid references courses, item_kind text,item_key text,hidden boolean,archived_at timestamptz,
       primary key(course_id,item_kind,item_key));
     set qa.staff='yes'; set qa.mfa='yes';
   `)
@@ -43,6 +43,7 @@ try {
   await db.exec(file('0022_course_duplicate.sql'))
   await db.exec(file('0109_teacher_duplicate_course_widget_owner.sql').split('-- 2.')[0])
   await db.exec(file('20261123090000_course_copy_snapshot.sql'))
+  await db.exec(file('20261211175100_exclude_archived_lessons_from_course_copy.sql'))
   const request=(src,owner,title,req)=>scalar('select request_course_copy($1,$2,$3,$4)',[src,owner,title,req])
   await db.exec('set role anon')
   await assert.rejects(db.query("select request_course_copy('src',null,'Anon',$1)",[randomUUID()]),{code:'42501'})
@@ -92,6 +93,12 @@ try {
     assert.deepEqual(flags.map(x=>x.item_key),[rows[0].short_id,rows[0].module_id])
   }
   assert.equal(await scalar('select count(*)::int from courses'),1+copies.length)
+  assert.deepEqual(await sourceRows(),initial)
+  await db.query("update course_item_visibility set archived_at=now() where course_id=$1 and item_key='old-x'",[source])
+  await db.exec('set role authenticated')
+  const nextCopy = await request('src',null,'Only active lessons',randomUUID())
+  await db.exec('reset role')
+  assert.deepEqual((await db.query('select title from lessons where course_id=$1',[nextCopy])).rows,[{title:'Loose'}])
   assert.deepEqual(await sourceRows(),initial)
   console.log('PASS course copy: all content fields, generated refs, raw JSON, visibility, separate audience, old/new teacher and admin, retry/explicit repeat, ACL and unchanged source')
 } finally { await db.close() }

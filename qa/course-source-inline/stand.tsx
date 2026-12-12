@@ -14,7 +14,7 @@ function App(){
  const [selected,setSelected]=useState(''),[tab,setTab]=useState('main')
  const [lesson,setLesson]=useState<CELesson>({id:'qa-source',number:1,title:'QA source A',description:'',hwTasks:[{id:'prior',type:'testly',isHard:false,label:'Тестли',question:'Уже добавлен',testly:{id:'already',title:'Уже добавлен',questions:2,points:2}}]})
  return <><main data-qa-rail style={{width:248,height:'calc(100dvh - 48px)',margin:24,display:'flex'}}>
-  <HomeworkLeftPanel lesson={lesson} hwTab={tab} setHwTab={setTab} courseSubject="Химия" courseLessonIds={[]}
+  <HomeworkLeftPanel lesson={lesson} onPatchLesson={(id, patch) => setLesson(current => current.id === id ? patch(current) : current)} hwTab={tab} setHwTab={setTab} courseSubject="Химия" courseLessonIds={[]}
    onUpdate={next=>{setLesson(next);const last=next.hwTasks?.at(-1);setSelected(last?.testly ? 'test:'+last.testly.id : last?.question ?? '')}} />
  </main><output aria-label="Выбрано" style={{position:'fixed',top:24,left:300}}>{selected}</output></>
 }

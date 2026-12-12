@@ -20,6 +20,13 @@ jobs:
           node qa/course-atomic-save/archive-lessons.mjs
           node scripts/checkLegacyCoursePreservation.mjs
           node scripts/runBundledFixture.mjs scripts/checkCourseScheduledSaveRecovery.mjs
+          node scripts/runBundledFixture.mjs scripts/checkCourseDraftResume.mjs
+          node scripts/checkCourseScheduleAtomicDb.mjs
+          node scripts/checkCourseCopyDb.mjs
+          node scripts/checkCourseGroupHandout.mjs
+          node qa/course-atomic-save/full-preservation.mjs
+          node qa/course-atomic-save/late-editor-updates.mjs
+          node scripts/runBundledFixture.mjs scripts/checkLessonMontage.mjs
       - run: npx playwright install --with-deps chromium
       - name: Восстановление черновика после обновления
         run: |

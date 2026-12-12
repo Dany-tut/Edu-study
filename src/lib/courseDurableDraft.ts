@@ -28,13 +28,8 @@ function signedInUserId(): string | null {
 
 const keyFor = (owner: string, courseKey: string) => `${PREFIX}${owner}:${courseKey}`
 
-// «Взять из базы» отбрасывает версию курса на всём устройстве, а не только в
-// одной вкладке. Копия в localStorage общая: другая вкладка, открытая раньше,
-// со старой версией, при каждом сворачивании записывала её обратно, и окно
-// сверки возвращалось после перезагрузки. Отметка времени отказа запрещает
-// таким вкладкам писать копию и не даёт поднять копию, записанную до отказа.
-// Вкладка теряет только запасную копию; её собственный черновик в
-// sessionStorage остаётся, и при сохранении она пройдёт обычную сверку.
+// A discard invalidates the shared backup only if this tab owns the exact
+// snapshot. A different tab may still have independent unsaved work there.
 const DISCARD_PREFIX = 'iskra:course-draft-discarded:'
 const TAB_OPENED_AT = Date.now()
 const discardKeyFor = (owner: string, courseKey: string) => `${DISCARD_PREFIX}${owner}:${courseKey}`
@@ -47,15 +42,22 @@ export function discardDurableCourseDraft(courseKey: string) {
   const owner = signedInUserId()
   if (!owner) return
   try {
+    const key = keyFor(owner, courseKey)
+    const current = localStorage.getItem(key)
+    if (current !== null && current !== snapshotsSeen.get(key)) return
     localStorage.setItem(discardKeyFor(owner, courseKey), String(Date.now()))
-    localStorage.removeItem(keyFor(owner, courseKey))
+    localStorage.removeItem(key)
+    snapshotsSeen.delete(key)
   } catch { /* blocked storage */ }
 }
 
 export function writeDurableCourseDraft(courseKey: string, draft: unknown) {
   const owner = signedInUserId()
   if (!owner) return
-  if (discardedAt(owner, courseKey) >= TAB_OPENED_AT) return
+  const incoming = draft as VersionedDraft
+  const editTime = incoming?.editorRecovery?.editedAt
+  const discarded = discardedAt(owner, courseKey)
+  if (discarded && discarded >= (typeof editTime === 'number' && Number.isFinite(editTime) ? editTime : TAB_OPENED_AT)) return
   try {
     const key = keyFor(owner, courseKey)
     const current = localStorage.getItem(key)
@@ -63,7 +65,6 @@ export function writeDurableCourseDraft(courseKey: string, draft: unknown) {
       let previous: StoredDraft<VersionedDraft> | null = null
       try { previous = JSON.parse(current) } catch { /* A malformed snapshot has no recovery value. */ }
       if (previous?.draft && Date.now() - previous.savedAt <= MAX_AGE_MS) {
-        const incoming = draft as VersionedDraft
         const oldStamp = stampKey(previous.draft.serverStamp)
         const newStamp = stampKey(incoming.serverStamp)
         if (oldStamp && (!newStamp || newStamp < oldStamp)) return

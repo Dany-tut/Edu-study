@@ -186,7 +186,7 @@ import type { RecapPublished } from '../../lib/lessonRecap'
 import '../../components/teacher/lessonRecapPanel.css'
 import { termsSubject } from '../../lib/transcriptTerms'
 import { readTranscript, transcriptTime, type LessonTranscript } from '../../lib/localTranscription'
-import { readEdit, editFor, mergePlan, playerClips, clipOffsets, initialEdit, appendClip, addCut, moveClip, removeClip, editTotal, keptDuration, type LessonEdit } from '../../lib/lessonEdit'
+import { readEdit, editFor, mergePlan, playerClips, clipOffsets, initialEdit, appendClipToCurrentRecording, addCut, moveClip, removeClip, editTotal, keptDuration, type LessonEdit } from '../../lib/lessonEdit'
 import { MontageCard, MontageStrip, RecordingClipsCard, ReviewCard, clipsKey, fmtTime, probeDuration, type ReviewStats } from '../../components/teacher/RecordingMontage'
 import Modal from '../../components/Modal'
 import { useIpadScreenActions } from '../../store/ipadRailActionsStore'
@@ -2045,7 +2045,7 @@ export function CenterRecording({
     return () => { alive = false }
   }, [source, savedEdit])
   const editBase = probed || total
-  const edit = savedEdit ?? (lesson.videoUrl && editBase > 0 ? initialEdit(lesson.videoUrl, editBase) : undefined)
+  const edit = savedEdit ?? (lesson.videoUrl && editBase > 0 ? initialEdit(lesson.videoUrl.trim(), editBase) : undefined)
   const montageReady = !!lesson.videoUrl && !!source && ['file', 'youtube', 'rutube'].includes(source.kind)
   // Окно «Монтаж» (концепт стр. 36): работа с дорожкой — в окне, во вкладке — карточка.
   const [montageOpen, setMontageOpen] = useState(false)
@@ -2065,14 +2065,15 @@ export function CenterRecording({
   const firstClips = useRef(clipsKey(savedEdit))
   const clipsChanged = clipsKey(savedEdit) !== firstClips.current
   const updateEdit = (next: LessonEdit) => {
-    setHistory(h => [...h.slice(-49), lesson.edit])
+    const previous = editFor(latestLesson.current)
+    setHistory(h => [...h.slice(-49), previous])
     onUpdate({ ...latestLesson.current, edit: next })
   }
   const undoEdit = () => {
     const prev = history[history.length - 1]
     setHistory(h => h.slice(0, -1))
     const { edit: _drop, ...rest } = latestLesson.current
-    onUpdate(prev ? { ...rest, edit: prev } : { ...rest, edit: { clips: [(latestLesson.current.edit ?? edit)!.clips[0]] } })
+    onUpdate(prev ? { ...rest, edit: prev } : { ...rest, edit: { clips: [(editFor(latestLesson.current) ?? edit)!.clips[0]] } })
   }
   const canGlue = linkSource?.kind === 'file' && !localFile
   async function addClipFile(file: File) {
@@ -2084,7 +2085,8 @@ export function CenterRecording({
       const uploaded = await uploadLessonFileToR2(file)
       if (!active.current) return
       if (!uploaded.url) throw new Error()
-      updateEdit(appendClip(latestLesson.current.edit ?? edit, uploaded.url, duration))
+      const next = appendClipToCurrentRecording(latestLesson.current, edit, uploaded.url, duration)
+      if (next) updateEdit(next)
     } catch { if (active.current) setClipError('Не удалось добавить файл. Попробуйте ещё раз.') }
     finally { if (active.current) setClipBusy('') }
   }
@@ -2096,7 +2098,9 @@ export function CenterRecording({
     try {
       const duration = await probeDuration(url)
       if (!active.current) return
-      updateEdit(appendClip(latestLesson.current.edit ?? edit, url, duration)); setClipMenu(false)
+      const next = appendClipToCurrentRecording(latestLesson.current, edit, url, duration)
+      if (!next) return
+      updateEdit(next); setClipMenu(false)
     } catch { if (active.current) setClipError('Файл по ссылке не открылся. Проверьте, что он доступен по ссылке.') }
     finally { if (active.current) setClipBusy('') }
   }
@@ -2638,11 +2642,14 @@ function TheoryFigure({
  * каждый ввод: сборка обратно в строку схлопывает хвостовые переводы строки, и
  * пустая строка нового абзаца исчезала бы прямо под руками.
  */
+type PatchLesson = (id: string, patch: (lesson: CELesson) => CELesson) => void
+
 function TheoryEditor({
-  lesson, onUpdate, subject, writingFocus = false, onWritingFocusChange, structureTarget,
+  lesson, onUpdate, onPatchLesson, subject, writingFocus = false, onWritingFocusChange, structureTarget,
 }: {
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
+  onPatchLesson: PatchLesson
   writingFocus?: boolean
   structureTarget?: HTMLElement | null
   onWritingFocusChange?: (focus: boolean) => void
@@ -2667,9 +2674,7 @@ function TheoryEditor({
   /** Куда встанет картинка/модель из меню блоков; null — в конец (кнопки снизу). */
   const insertAt = useRef<number | null>(null)
   /** Новый маркер (последний абзац) — на место `insertAt`. */
-  function placeLast(text: string): string {
-    const at = insertAt.current
-    insertAt.current = null
+  function placeLast(text: string, at: number | null): string {
     if (at === null) return text
     const blocks = splitBlocks(text)
     const marker = blocks.pop()
@@ -2732,13 +2737,14 @@ function TheoryEditor({
   }
 
   function add(file: File) {
+    const at = insertAt.current
+    insertAt.current = null
     optimizePhoto(file)
       .then(url => {
-        const next = appendTheoryImage(theory, images, url, '')
-        const placed = placeLast(next.theory)
-        pushed.current = placed
-        setSegments(cutTheoryAtFigures(placed).segments)
-        onUpdate({ ...lesson, theory: placed, theoryImages: next.images })
+        onPatchLesson(lesson.id, current => {
+          const next = appendTheoryImage(current.theory ?? '', current.theoryImages ?? [], url, '')
+          return { ...current, theory: placeLast(next.theory, at), theoryImages: next.images }
+        })
       })
       .catch(err => { if (err instanceof ImageTooLargeError) void alertDialog({ title: err.message, tone: 'danger' }); else throw err })
   }
@@ -2750,7 +2756,8 @@ function TheoryEditor({
    */
   function addModel(ref: string) {
     const next = appendTheoryImage(theory, images, ref, '')
-    const placed = placeLast(next.theory)
+    const placed = placeLast(next.theory, insertAt.current)
+    insertAt.current = null
     pushed.current = placed
     setSegments(cutTheoryAtFigures(placed).segments)
     onUpdate({ ...lesson, theory: placed, theoryImages: next.images })
@@ -2954,7 +2961,7 @@ function RecapInLesson({ lesson, onUpdate }: { lesson: CELesson; onUpdate: (upda
 }
 
 export function CenterLesson({
-  lesson, onUpdate, subject, heldFiles, onClearHeldFiles, writingFocus = false, onWritingFocusChange, structureTarget,
+  lesson, onUpdate, onPatchLesson, subject, heldFiles, onClearHeldFiles, writingFocus = false, onWritingFocusChange, structureTarget,
 }: {
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
@@ -2962,6 +2969,7 @@ export function CenterLesson({
   writingFocus?: boolean
   structureTarget?: HTMLElement | null
   onWritingFocusChange?: (focus: boolean) => void
+  onPatchLesson: PatchLesson
   /** Файлы, которые убраны только здесь: у учеников они ещё есть (lib/lessonHeldFiles). */
   heldFiles?: LessonFiles | null
   /** «Убрать у учеников» — очистить файлы урока и на сервере. */
@@ -2993,11 +3001,9 @@ export function CenterLesson({
     setSlotErr(e => ({ ...e, [slot]: undefined }))
     const uploaded: LessonFile[] = []
     try {
-      // Файлы льём по одному, а урок обновляем ОДИН раз в конце: `lesson` в
-      // замыкании — снимок пропса, и обновление внутри цикла затирало бы
-      // предыдущие файлы (см. «Материалы», куда кладут сразу несколько).
+      // Применяем всю пачку к актуальному уроку после завершения загрузки.
       for (const f of picked) uploaded.push(await uploadLessonFile(f))
-      onUpdate({ ...lesson, files: withSlotFiles(lesson.files, slot, uploaded) })
+      onPatchLesson(lesson.id, current => ({ ...current, files: withSlotFiles(current.files, slot, uploaded) }))
     } catch (err) {
       // Уже залитое из этой пачки убираем, чтобы в бакете не оставался мусор,
       // на который никто не ссылается.
@@ -3219,7 +3225,7 @@ export function CenterLesson({
         </div>
 
         <div className="ce-theory-host">
-          <TheoryEditor lesson={lesson} onUpdate={onUpdate} subject={subject} structureTarget={structureTarget} writingFocus={writingFocus} onWritingFocusChange={onWritingFocusChange} />
+          <TheoryEditor lesson={lesson} onUpdate={onUpdate} onPatchLesson={onPatchLesson} subject={subject} structureTarget={structureTarget} writingFocus={writingFocus} onWritingFocusChange={onWritingFocusChange} />
         </div>
         <RecapInLesson lesson={lesson} onUpdate={onUpdate} />
       </div>
@@ -4771,11 +4777,12 @@ function patchHwSlot(lesson: CELesson, hwTab: string, p: { tasks?: HWTask[]; dat
 
 /** Вкладки «ДЗ · Доп 1 · Доп 2» и под ними кнопки «+ Доп. ДЗ» и «★ Сложное».
  *  Пока доп. домашек нет, вкладок нет вовсе — только кнопки. */
-function HwSlotSwitch({ lesson, onUpdate, hwTab, setHwTab, hardMode, onToggleHard, hardCount }: {
+function HwSlotSwitch({ lesson, onUpdate, onPatchLesson, hwTab, setHwTab, hardMode, onToggleHard, hardCount }: {
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
   hwTab: string
   setHwTab: (t: string) => void
+  onPatchLesson: PatchLesson
   hardMode: boolean
   onToggleHard: () => void
   hardCount: number
@@ -4800,7 +4807,11 @@ function HwSlotSwitch({ lesson, onUpdate, hwTab, setHwTab, hardMode, onToggleHar
       })
       if (!ok) return
     }
-    onUpdate({ ...lesson, extraHw: extras.filter(e => e.id !== x.id) })
+    onPatchLesson(lesson.id, current => {
+      const currentExtras = current.extraHw ?? []
+      if (!currentExtras.some(extra => extra.id === x.id)) return current
+      return { ...current, extraHw: currentExtras.filter(extra => extra.id !== x.id) }
+    })
     setHwTab(MAIN_HW)
   }
 
@@ -4882,12 +4893,13 @@ function HwSlotSwitch({ lesson, onUpdate, hwTab, setHwTab, hardMode, onToggleHar
 // ─── LEFT: Homework meta + task-type picker ──────────────────────────────────
 
 export function HomeworkLeftPanel({
-  lesson, onUpdate, hwTab, setHwTab, isLanguage = false, courseSubject, courseLessonIds,
+  lesson, onUpdate, onPatchLesson, hwTab, setHwTab, isLanguage = false, courseSubject, courseLessonIds,
 }: {
   lesson: CELesson
   onUpdate: (updated: CELesson) => void
   hwTab: string
   setHwTab: (t: string) => void
+  onPatchLesson: PatchLesson
   isLanguage?: boolean
   /** Предмет курса — для подстановки в пикер ФИПИ по умолчанию. */
   courseSubject?: string
@@ -4943,7 +4955,7 @@ export function HomeworkLeftPanel({
         visibility: sourceExpanded ? 'hidden' : undefined,
         ...fadeMask(hwFade),
       }}>
-      <HwSlotSwitch lesson={lesson} onUpdate={onUpdate} hwTab={hwTab} setHwTab={setHwTab}
+      <HwSlotSwitch lesson={lesson} onUpdate={onUpdate} onPatchLesson={onPatchLesson} hwTab={hwTab} setHwTab={setHwTab}
         hardMode={hardMode} onToggleHard={() => setHardMode(m => !m)} hardCount={hardCount} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -6996,6 +7008,7 @@ export default function TeacherCourseEditorPage() {
     () => lessonShortIdMap(course.dbCourseId ?? course.id, course.lessons),
     [course])
   const editorVisibility = useCourseVisibility(course.dbCourseId ?? course.id, !!course.dbCourseId)
+  const activePublicationLessons = course.lessons.filter(lesson => !editorVisibility.archived.has(lessonShortIdById[lesson.id]))
 
   // Load which lessons are already open for students (any non-locked progress).
   useEffect(() => {
@@ -7449,6 +7462,16 @@ export default function TeacherCourseEditorPage() {
     setCourse(c => ({ ...c, lessons: c.lessons.map(l => l.id === updated.id ? updated : l) }))
   }
 
+  const patchLesson: PatchLesson = (id, patch) => {
+    setCourse(current => {
+      const lesson = current.lessons.find(item => item.id === id)
+      if (!lesson) return current
+      const updated = patch(lesson)
+      if (updated === lesson) return current
+      return { ...current, lessons: current.lessons.map(item => item === lesson ? updated : item) }
+    })
+  }
+
   function updateTaskPhoto(lessonId: string, slotId: string | null, taskId: string, image: string | undefined) {
     setCourse(current => ({
       ...current,
@@ -7882,10 +7905,7 @@ export default function TeacherCourseEditorPage() {
         .map(lesson => lessonIndexById[lesson.id]))
       const scheduledLessons = c.lessons.filter(l => !archivedRefs.has(shortIds[l.id]) &&
         ((l.scheduledDate && l.scheduledTime) || (l.recDate && l.recTime)))
-      if (c.groupIds.length === 0 && c.studentIds.length === 0) {
-        return await finishSave()
-      }
-
+      // An empty audience still needs a schedule plan to remove obsolete future events.
       // Fetch course row + lessons from DB to get UUIDs
       const { data: courseRow, error: courseRowErr } = savedLessons ? { data: { id: courseDbId!, lessons: savedLessons }, error: null } : await supabase
         .from('courses')
@@ -8612,9 +8632,10 @@ export default function TeacherCourseEditorPage() {
   // Publish requires an audience (кому/для кого) and a date+time for AT LEAST ONE
   // lesson — остальные уроки можно оставить без расписания.
   function publishBlocker(c: CourseEdData): string | null {
+    if (c.dbCourseId && !editorVisibility.archiveKnown) return HEAVY_WAIT_MSG()
     const hasAudience = c.groupIds.length > 0 || c.studentIds.length > 0
     if (!hasAudience) return t('Выберите, кому виден курс (группа или ученик) — иначе можно только сохранить в черновик.')
-    const realLessons = c.lessons.filter(l => l.kind !== 'test')
+    const realLessons = activePublicationLessons.filter(l => l.kind !== 'test')
     // Дата нужна только тем, кому уроки открываются «По датам». Если всем
     // открыто «Всё открыто» или «Настраиваемый», расписание ничего не решает
     // (курс в своём темпе, 25.11.2026). У группы без учеников режим ещё не
@@ -8631,9 +8652,9 @@ export default function TeacherCourseEditorPage() {
   }
 
   // «Урок 3 · ДЗ · задание 2» — где в курсе задания без ответа.
-  function courseMissingAnswers(c: CourseEdData): string[] {
+  function courseMissingAnswers(lessons: CELesson[]): string[] {
     const out: string[] = []
-    for (const l of c.lessons) {
+    for (const l of lessons) {
       const where = l.kind === 'test' ? `«${l.title}»` : `${t('Урок')} ${l.number}`
       const scan = (tasks: HWTask[] | undefined, part: string) => (tasks ?? []).forEach((task, i) => {
         if (isMissingAnswer(task as TaskPayload)) out.push(`${where}${part} · ${t('задание')} ${i + 1}`)
@@ -8654,14 +8675,14 @@ export default function TeacherCourseEditorPage() {
       setPublishErr(blocker)
       return
     }
-    if (course.lessons.some(lesson => [
+    if (activePublicationLessons.some(lesson => [
       ...(lesson.hwTasks ?? []), ...(lesson.recHwTasks ?? []), ...(lesson.testTasks ?? []),
       ...(lesson.extraHw ?? []).flatMap(extra => extra.tasks ?? []),
     ].some(needsExamCondition))) {
       setPublishErr(t('Допишите условия заданий из каталога ФИПИ перед публикацией.'))
       return
     }
-    if (alertMissingAnswers(courseMissingAnswers(course))) return
+    if (alertMissingAnswers(courseMissingAnswers(activePublicationLessons))) return
     setPublishErr(null)
     persistPublicationStatus('published')
   }
@@ -9102,6 +9123,7 @@ export default function TeacherCourseEditorPage() {
                 </>)}
                 {lessonMode === 'homework' && (
                   <HomeworkLeftPanel
+                    onPatchLesson={patchLesson}
                     lesson={selectedLesson}
                     onUpdate={updateLesson}
                     hwTab={hwTab}
@@ -9325,7 +9347,7 @@ export default function TeacherCourseEditorPage() {
                       />
                     )}
                     {lessonMode === 'lesson' && (
-                      <CenterLesson key={selectedLesson.id} lesson={selectedLesson} onUpdate={updateLesson} subject={course.subject}
+                      <CenterLesson key={selectedLesson.id} lesson={selectedLesson} onPatchLesson={patchLesson} onUpdate={updateLesson} subject={course.subject}
                         structureTarget={PLATFORM === 'pc' ? lessonStructureTarget : undefined}
                         writingFocus={writingFocus} onWritingFocusChange={on => setFocusLessonId(on ? selectedLesson.id : null)}
                         heldFiles={heldFilesFor(selectedLesson)} onClearHeldFiles={() => clearHeldFiles(selectedLesson)} />

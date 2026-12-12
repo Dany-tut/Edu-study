@@ -106,7 +106,20 @@ export function prepareFullPreservedSnapshot(base:ConfirmedBaseline<CourseConten
    if(!previous)continue // newly inserted lesson is root coordinator's authority
    const authoritative=raw?.[row.short_id];if(!authoritative||authoritative.id!==previous.id||canonical.id!==previous.id)return null
    for(const column of jsonColumns)if(own(canonical,column)) {
-    const merged=merge(authoritative[column],previous[column],canonical[column],[],(path,id)=>arrayDeletes.push({lessonId:row.id,lessonShortId:row.short_id,column,path:[...path],id,idType:typeof id as 'string'|'number'}))
+    let source = authoritative[column]
+    const projected = previous[column]
+    const proposed = canonical[column]
+    if (column === 'homework' && obj(source) && obj(projected) && obj(proposed)) {
+      const homework = { ...source }
+      for (const key of ['hwTasks', 'recHwTasks', 'extraHw']) {
+        const before = projected[key], after = proposed[key]
+        if (own(homework, key) || !Array.isArray(before) || before.length || !Array.isArray(after) || !after.length) continue
+        indexed(after)
+        homework[key] = []
+      }
+      source = homework
+    }
+    const merged=merge(source,projected,proposed,[],(path,id)=>arrayDeletes.push({lessonId:row.id,lessonShortId:row.short_id,column,path:[...path],id,idType:typeof id as 'string'|'number'}))
     copy(row,column,merged)
    }
   }

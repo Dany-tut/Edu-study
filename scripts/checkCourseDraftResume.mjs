@@ -37,6 +37,8 @@ const b = makeDraft('Edited in the other tab', 200, 2)
 const draftKey = 'coursed.c.course'
 tabA.writeDurableCourseDraft(draftKey, a)
 tabB.writeDurableCourseDraft(draftKey, b)
+tabA.discardDurableCourseDraft(draftKey)
+assert.equal(tabB.readDurableCourseDraft(draftKey).title, b.title)
 tabA.writeDurableCourseDraft(draftKey, a)
 tabA.clearDurableCourseDraft(draftKey)
 assert.equal(tabB.readDurableCourseDraft(draftKey).title, b.title)
@@ -46,6 +48,22 @@ tabA.writeDurableCourseDraft(draftKey, makeDraft('Stale source', 300, 99, '2026-
 assert.equal(tabB.readDurableCourseDraft(draftKey).title, b.title)
 tabB.clearDurableCourseDraft(draftKey)
 assert.equal(tabA.readDurableCourseDraft(draftKey), null)
+
+const beforeDiscard = Date.now() - 10
+tabA.writeDurableCourseDraft(draftKey, makeDraft('Discarded', beforeDiscard, 1))
+assert.equal(tabB.readDurableCourseDraft(draftKey).title, 'Discarded')
+tabB.discardDurableCourseDraft(draftKey)
+const discardedAt = Number(kv.get('iskra:course-draft-discarded:owner:' + draftKey))
+tabA.writeDurableCourseDraft(draftKey, makeDraft('Old tab replays discarded edit', beforeDiscard, 1))
+assert.equal(tabB.readDurableCourseDraft(draftKey), null)
+const now = Date.now
+try {
+  Date.now = () => discardedAt + 1
+  tabA.writeDurableCourseDraft(draftKey, makeDraft('Fresh edit in an already open tab', discardedAt + 1, 2))
+  assert.equal(tabB.readDurableCourseDraft(draftKey).title, 'Fresh edit in an already open tab')
+} finally {
+  Date.now = now
+}
 
 const local = { ...course, lessons: course.lessons.map(lesson => lesson.id === 'A2' ? { ...lesson, title: 'Edited after pause' } : lesson) }
 const current = { ...course, lessons: [...course.lessons, { id: 'A5', title: 'Added elsewhere' }] }

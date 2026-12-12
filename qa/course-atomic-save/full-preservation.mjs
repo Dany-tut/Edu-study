@@ -29,4 +29,25 @@ test('editedscalararrays requireexactbefore/raw',()=>{const b=structuredClone(ba
 test('nullable/default scalar edits valid unknownsiblings retained',()=>{const a=after();a.course.description='New course description';a.lessons[0].description='New lesson description';a.lessons[0].homework.hwTitle='New homeworktitle';const r=prepare(base,a,scope);assert.ok(r);assert.equal(r.snapshot.course.description,'New course description');assert.equal(r.snapshot.lessons[0].description,'New lesson description');assert.equal(r.snapshot.lessons[0].homework.hwTitle,'New homeworktitle');assert.equal(r.snapshot.lessons[0].homework.recHwTime,'21:45');assert.deepEqual(r.snapshot.lessons[0].homework.unknownHomework,{keep:true});assert.equal(r.snapshot.lessons[1].description,null)})
 test('unchanged79 recaps/timecodes retained requestimmutable',()=>{const original=structuredClone(base),a=after(),oldAfter=structuredClone(a);a.lessons[0].homework.hwTasks[0].text='One changed task';const frozen=structuredClone(a),r=prepare(base,a,scope);assert.ok(r);assert.deepEqual(base,original);assert.deepEqual(a,frozen);for(let i=1;i<80;i++){assert.deepEqual(r.snapshot.lessons[i].content,raw['l'+i].content);assert.deepEqual(r.snapshot.lessons[i].homework,raw['l'+i].homework);assert.deepEqual(r.snapshot.lessons[i].timecodes,rows[i].timecodes)}a.lessons[0].homework.hwTasks[0].text='Later edit';assert.equal(r.snapshot.lessons[0].homework.hwTasks[0].text,'One changed task')})
 test('unmatched/restored/currentauth scopes andrawmissing BLOCK',()=>{assert.equal(prepare(null,after(),scope),null);assert.equal(prepare({...base,source:'recovered'},after(),scope),null);assert.equal(prepare(base,after(),{...scope,authEpoch:5}),null);const b=structuredClone(base);delete b.serialized.rawLessons.l0;assert.equal(prepare(b,after(),scope),null)})
+test('initialize first homework in a confirmed old object only', () => {
+ for (const key of ['hwTasks', 'recHwTasks', 'extraHw']) {
+  const b = structuredClone(base)
+  b.serialized.lessons[0].homework = { [key]: [] }
+  b.serialized.rawLessons.l0.homework = { unknownHomework: { keep: true } }
+  const a = structuredClone(b.serialized)
+  a.lessons[0].homework[key] = [{ id: 'first', text: 'First item' }]
+  const result = prepare(b, a, scope)
+  assert.deepEqual(result?.snapshot.lessons[0].homework, {
+   [key]: a.lessons[0].homework[key], unknownHomework: { keep: true },
+  })
+  assert.deepEqual(result?.arrayDeletes, [])
+  for (const malformed of [null, {}, 'unknown']) {
+   b.serialized.rawLessons.l0.homework[key] = malformed
+   assert.equal(prepare(b, a, scope), null)
+  }
+  delete b.serialized.rawLessons.l0.homework[key]
+  b.serialized.rawLessons.l0.homework = null
+  assert.equal(prepare(b, a, scope), null)
+ }
+})
 writeFileSync(new URL('full-preserved-snapshot-results.json',dir),JSON.stringify({pass:true,tests,lessons:80,productionExecution:false,explicitDeleteIntents:true,hiddenRawIDsRetained:true,actualSharedPrepare:true},null,2)+'\n');console.log('PASS FULL preserved snapshot '+tests+' pure cases/80lessons')

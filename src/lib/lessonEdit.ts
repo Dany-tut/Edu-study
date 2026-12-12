@@ -41,6 +41,13 @@ export function editFor(lesson: { videoUrl?: string; edit?: LessonEdit }): Lesso
   return e && e.clips[0]?.url === (lesson.videoUrl?.trim() || '') ? e : undefined
 }
 
+export function appendClipToCurrentRecording(
+  lesson: { videoUrl?: string; edit?: LessonEdit }, source: LessonEdit, url: string, duration: number,
+): LessonEdit | undefined {
+  if (lesson.videoUrl?.trim() !== source.clips[0]?.url) return undefined
+  return appendClip(editFor(lesson) ?? source, url, duration)
+}
+
 export const editTotal = (e: LessonEdit) => e.clips.reduce((a, c) => a + c.duration, 0)
 export function clipOffsets(e: LessonEdit) { const out: number[] = []; let acc = 0; for (const c of e.clips) { out.push(acc); acc += c.duration } return out }
 

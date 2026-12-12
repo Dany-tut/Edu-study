@@ -93,6 +93,14 @@ console.log('Lesson montage: course trend passed')
 // ── Монтаж записи до разбора: склейка, подрезка, вырезки (lib/lessonEdit) ──
 {
   const E = await import('../src/lib/lessonEdit.ts')
+  const oldRecording = E.initialEdit('a.mp4', 60)
+  const newRecording = E.initialEdit('b.mp4', 80)
+  const switched = { videoUrl: 'b.mp4', edit: oldRecording }
+  const appended = E.appendClipToCurrentRecording(switched, newRecording, 'c.mp4', 20)
+  assert.deepEqual(E.editFor({ ...switched, edit: E.readEdit(JSON.parse(JSON.stringify(appended))) }).clips.map(clip => clip.url), ['b.mp4', 'c.mp4'])
+  assert.equal(E.appendClipToCurrentRecording(switched, oldRecording, 'c.mp4', 20), undefined)
+  assert.deepEqual(E.appendClipToCurrentRecording({ ...switched, edit: appended }, newRecording, 'd.mp4', 10).clips.map(clip => clip.url), ['b.mp4', 'c.mp4', 'd.mp4'])
+
   const base = E.initialEdit(' https://x/1.mp4 ', 100)
   assert.equal(base.clips[0].url, 'https://x/1.mp4')
   assert.equal(E.editWorthSaving(base), false, 'нетронутый монтаж не пишем')
