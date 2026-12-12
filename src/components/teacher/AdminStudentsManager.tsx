@@ -1,14 +1,13 @@
 import OpticalText from '../OpticalText'
 import FadeText from '../FadeText'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { confirmDialog } from '../ConfirmHost'
-import { FIELD } from '../../lib/fieldStyle'
 import Modal from '../Modal'
 import TeacherSaveButton from './TeacherSaveButton'
 import { RefreshCw, Search, ChevronDown } from '../icons/appIcons'
 import { supabase } from '../../lib/supabase'
 import Skeleton from '../Skeleton'
-import GrowTextarea from '../GrowTextarea'
+import FloatField from '../FloatField'
 import TeacherSelect from './TeacherSelect'
 import { useLang, useT, useTc } from '../../lib/i18n'
 import { Alert } from '../Alert'
@@ -58,7 +57,7 @@ const NO_OWNER = '__no_owner__'
 const SORT_LABELS = { name: 'Ученик', teacher: 'Учитель', visit: 'Последний визит' } as const
 type SortKey = keyof typeof SORT_LABELS
 
-export default function AdminStudentsManager() {
+export default function AdminStudentsManager({ viewSwitch }: { viewSwitch: ReactNode }) {
   const t = useT()
   const { tc, tn } = useTc()
   const lang = useLang(state => state.lang)
@@ -198,24 +197,27 @@ export default function AdminStudentsManager() {
   return (
     <section className="admin-students" aria-label={t('Ученики')} aria-busy={loading}>
       <div className="admin-students-toolbar">
-        <label className="admin-students-search">
-          <Search size={15} aria-hidden />
-          <input type="search" value={query} onChange={e => setQuery(e.target.value)}
-            aria-label={t('Поиск: имя, группа, учитель…')} placeholder={t('Поиск: имя, группа, учитель…')} />
-        </label>
-        <div role="group" aria-label={t('Фильтр по учителю')}>
-          <TeacherSelect
-            placeholder={t('Все учителя')}
-            value={ownerFilter}
-            onChange={setOwnerFilter}
-            options={[...teacherOptions, ...(orphans ? [{ value: NO_OWNER, label: t('Без учителя') }] : [])]}
-            triggerStyle={{ minHeight: 44 }}
-          />
+        {viewSwitch}
+        <div className="admin-students-tools">
+          <label className="admin-students-search">
+            <Search size={15} aria-hidden />
+            <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+              aria-label={t('Поиск: имя, группа, учитель…')} placeholder={t('Поиск: имя, группа, учитель…')} />
+          </label>
+          <div role="group" aria-label={t('Фильтр по учителю')}>
+            <TeacherSelect
+              placeholder={t('Все учителя')}
+              value={ownerFilter}
+              onChange={setOwnerFilter}
+              options={[...teacherOptions, ...(orphans ? [{ value: NO_OWNER, label: t('Без учителя') }] : [])]}
+              triggerStyle={{ minHeight: 44 }}
+            />
+          </div>
+          <button type="button" data-hover="layer" onClick={load} disabled={loading}
+            aria-label={t('Обновить')} title={t('Обновить')} style={btn('M', 'secondary')}>
+            <RefreshCw size={16} aria-hidden />
+          </button>
         </div>
-        <button type="button" data-hover="layer" onClick={load} disabled={loading}
-          aria-label={t('Обновить')} title={t('Обновить')} style={btn('M', 'secondary')}>
-          <RefreshCw size={16} aria-hidden />
-        </button>
       </div>
 
       {notice && <Alert tone={notice.tone} text={notice.text} onClose={() => setNotice(null)} style={{ marginBottom: 12 }} />}
@@ -282,17 +284,8 @@ export default function AdminStudentsManager() {
   )
 }
 
-const fieldStyle: React.CSSProperties = { ...FIELD }
-
-function Field({ label, value, onChange, placeholder }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder?: string
-}) {
-  return (
-    <label style={{ display: 'block', marginBottom: 12 }}>
-      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-3)', display: 'block', marginBottom: 6, paddingLeft: 13 }}>{label}</span>
-      <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} style={fieldStyle} />
-    </label>
-  )
+const cardSelectStyle = {
+  minHeight: 52, padding: '22px 13px 7px', background: 'transparent', borderRadius: 'inherit',
 }
 
 function EditStudentModal({ row, groups, teachers, busy, onClose, onSave, onReassign, onDelete }: {
@@ -322,26 +315,22 @@ function EditStudentModal({ row, groups, teachers, busy, onClose, onSave, onReas
 
   return (
     <Modal onClose={onClose} title={t('Карточка ученика')} subtitle={tn(row.name)} width={460}>
-      <Field label={t('Имя')} value={name} onChange={setName} />
-      <Field label={t('Email (логин)')} value={email} onChange={setEmail} placeholder="student@example.com" />
-      <Field label={t('Телефон')} value={phone} onChange={setPhone} />
-      <Field label={t('Telegram')} value={telegram} onChange={setTelegram} />
-      <Field label={t('Контакт родителя')} value={parent} onChange={setParent} />
+      <div className="admin-students-card-fields">
+        <FloatField label={t('Имя')} value={name} onChange={setName} />
+        <FloatField label={t('Email (логин)')} value={email} onChange={setEmail}
+          inputMode="email" placeholder="student@example.com" />
+        <FloatField label={t('Телефон')} value={phone} onChange={setPhone} type="tel" />
+        <FloatField label={t('Telegram')} value={telegram} onChange={setTelegram} />
+        <FloatField label={t('Контакт родителя')} value={parent} onChange={setParent} />
+        <FloatField label={t('Комментарий')} value={comment} onChange={setComment} multiline rows={1} />
 
-      <label style={{ display: 'block', marginBottom: 12 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-3)', display: 'block', marginBottom: 6, paddingLeft: 13 }}>{t('Комментарий')}</span>
-        <GrowTextarea value={comment} onChange={setComment} minHeight={60} style={fieldStyle} />
-      </label>
-
-      <div style={{ marginBottom: 18 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-3)', display: 'block', marginBottom: 6, paddingLeft: 13 }}>{t('Группа (и вместе с ней — учитель)')}</span>
-        <TeacherSelect
-          clearable={false}
-          placeholder={t('— без группы —')}
-          value={groupId}
-          onChange={setGroupId}
-          options={groupOptions}
-        />
+        <div className="ff" data-floated="" role="group" aria-label={t('Группа (и вместе с ней — учитель)')}>
+          <div className="ff-box">
+            <span className="ff-label" aria-hidden>{t('Группа (и вместе с ней — учитель)')}</span>
+            <TeacherSelect clearable={false} placeholder={t('— без группы —')}
+              value={groupId} onChange={setGroupId} options={groupOptions} triggerStyle={cardSelectStyle} />
+          </div>
+        </div>
       </div>
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -362,10 +351,12 @@ function EditStudentModal({ row, groups, teachers, busy, onClose, onSave, onReas
         />
       </div>
       <div className="admin-students-card-management">
-        <div role="group" aria-label={t('Учитель')}>
-          <span className="admin-students-muted">{t('Учитель')}</span>
-          <TeacherSelect clearable={false} disabled={busy} placeholder={t('— без учителя —')}
-            value={row.owner_id ?? ''} onChange={onReassign} options={teachers} />
+        <div className="ff" data-floated="" data-disabled={busy || undefined} role="group" aria-label={t('Учитель')}>
+          <div className="ff-box">
+            <span className="ff-label" aria-hidden>{t('Учитель')}</span>
+            <TeacherSelect clearable={false} disabled={busy} placeholder={t('— без учителя —')}
+              value={row.owner_id ?? ''} onChange={onReassign} options={teachers} triggerStyle={cardSelectStyle} />
+          </div>
         </div>
         <button type="button" data-hover="layer" disabled={busy} onClick={onDelete}
           style={{ ...btn('M', 'secondary'), color: 'var(--color-red-text)' }}>

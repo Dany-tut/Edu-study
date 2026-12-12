@@ -130,14 +130,16 @@ export default function AdminUserActivity() {
   ] as const
   const mobileSelectStyle = { minHeight: 44, padding: '10px 14px', border: 0, borderRadius: 12, background: 'var(--color-bg-3)', fontSize: 16, color: 'var(--color-text)' }
 
+  const viewSwitch = onPhone ? <LoopSelect aria-label={t('Пользователи')} value={view} style={mobileSelectStyle}
+      onChange={e => setView(e.target.value as View)}>
+      {views.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+    </LoopSelect> : <Segmented variant="mode" value={view} onChange={setView} items={[...views]} />
+
   return (
     <div>
       {/* Controls */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
-        {onPhone ? <LoopSelect aria-label={t('Пользователи')} value={view} style={mobileSelectStyle}
-          onChange={e => setView(e.target.value as View)}>
-          {views.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </LoopSelect> : <Segmented variant="mode" value={view} onChange={setView} items={[...views]} />}
+      {view !== 'students' && <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
+        {viewSwitch}
         {view === 'people' && (
           <button data-hover="layer" onClick={() => setCleanupOpen(true)} style={{ ...uiBtn('S', 'secondary'), marginLeft: 'auto' }}>
             <Eraser size={14} strokeWidth={2} />
@@ -150,7 +152,7 @@ export default function AdminUserActivity() {
             <OpticalText as="iskra-button-label">{t('Пригласить учителя')}</OpticalText>
           </button>
         )}
-        {view !== 'students' && (onPhone ? <LoopSelect aria-label={t('Период')} value={String(days)} style={mobileSelectStyle}
+        {onPhone ? <LoopSelect aria-label={t('Период')} value={String(days)} style={mobileSelectStyle}
           onChange={e => setDays(Number(e.target.value) as typeof days)}>
           {DAYS.map(d => <option key={d} value={d}>{d} {t('дн')}</option>)}
         </LoopSelect> : (
@@ -158,12 +160,12 @@ export default function AdminUserActivity() {
           variant="filter" value={String(days)} onChange={v => setDays(Number(v) as typeof days)}
           items={DAYS.map(d => ({ id: String(d), label: `${d} ${t('дн')}` }))}
         />
-        ))}
-        {loading && view !== 'students' && <RefreshCw size={14} style={{ color: 'var(--color-text-3)', animation: 'spin 1s linear infinite' }} />}
-      </div>
+        )}
+        {loading && <RefreshCw size={14} style={{ color: 'var(--color-text-3)', animation: 'spin 1s linear infinite' }} />}
+      </div>}
 
       {view === 'students' ? (
-        <AdminStudentsManager />
+        <AdminStudentsManager viewSwitch={viewSwitch} />
       ) : (
         <>
           {/* KPI row */}

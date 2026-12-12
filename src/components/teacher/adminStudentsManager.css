@@ -1,10 +1,18 @@
 .admin-students { container: admin-students / inline-size; }
 .admin-students-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.admin-students-tools {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(140px, 210px) auto;
+  flex: 1 1 460px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 170px) auto;
   align-items: center;
   gap: 10px;
-  margin-bottom: 16px;
 }
 .admin-students-search { position: relative; min-width: 0; }
 .admin-students-search svg {
@@ -68,10 +76,8 @@
 .admin-students-visit { font-variant-numeric: tabular-nums; }
 .admin-students-visit-label { display: none; }
 .admin-students-card-management { display: grid; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--color-border); }
-.admin-students-card-management .admin-students-muted { display: block; margin: 0 0 6px 12px; }
+.admin-students-card-fields { display: grid; gap: 10px; margin-bottom: 16px; }
 @container admin-students (max-width: 625px) {
-  .admin-students-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
-  .admin-students-search { grid-column: 1 / -1; }
   .admin-students-summary > div { padding: 8px; }
   .admin-students-summary dd { font-size: 20px; }
   .admin-students-table table, .admin-students-table tbody { display: block; }
@@ -100,4 +106,8 @@
   .admin-students-action { grid-column: 2; grid-row: 2 / span 3; align-self: end; }
   .admin-students-action button { min-height: 44px; }
   .admin-students-visit-label { display: inline; }
+}
+@container admin-students (max-width: 460px) {
+  .admin-students-tools { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-students-search { grid-column: 1 / -1; }
 }
