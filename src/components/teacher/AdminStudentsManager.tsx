@@ -1,10 +1,10 @@
 import OpticalText from '../OpticalText'
 import FadeText from '../FadeText'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { confirmDialog } from '../ConfirmHost'
 import Modal from '../Modal'
 import TeacherSaveButton from './TeacherSaveButton'
-import { RefreshCw, Search, ChevronDown } from '../icons/appIcons'
+import { RefreshCw, Search, ChevronDown, X } from '../icons/appIcons'
 import { supabase } from '../../lib/supabase'
 import Skeleton from '../Skeleton'
 import FloatField from '../FloatField'
@@ -67,6 +67,11 @@ export default function AdminStudentsManager({ viewSwitch }: { viewSwitch: React
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchId = useId()
+  const searchInput = useRef<HTMLInputElement>(null)
+  const searchButton = useRef<HTMLButtonElement>(null)
+
   const [ownerFilter, setOwnerFilter] = useState('')
   const [editing, setEditing] = useState<StudentRow | null>(null)
   const [notice, setNotice] = useState<{ tone: 'danger' | 'success'; text: string } | null>(null)
@@ -74,6 +79,16 @@ export default function AdminStudentsManager({ viewSwitch }: { viewSwitch: React
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(lang, {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   }), [lang])
+
+  useEffect(() => {
+    if (searchOpen) searchInput.current?.focus({ preventScroll: true })
+  }, [searchOpen])
+
+  function closeSearch() {
+    setQuery('')
+    setSearchOpen(false)
+    searchButton.current?.focus({ preventScroll: true })
+  }
 
   async function load() {
     setLoading(true)
@@ -199,22 +214,35 @@ export default function AdminStudentsManager({ viewSwitch }: { viewSwitch: React
       <div className="admin-students-toolbar">
         {viewSwitch}
         <div className="admin-students-tools">
-          <label className="admin-students-search">
-            <Search size={15} aria-hidden />
-            <input type="search" value={query} onChange={e => setQuery(e.target.value)}
-              aria-label={t('Поиск: имя, группа, учитель…')} placeholder={t('Поиск: имя, группа, учитель…')} />
-          </label>
-          <div role="group" aria-label={t('Фильтр по учителю')}>
+          <div className="admin-students-search" data-open={searchOpen || undefined}>
+            <button type="button" ref={searchButton} className="admin-students-tool-button" data-hover="layer"
+              aria-expanded={searchOpen} aria-controls={searchId}
+              aria-label={t(searchOpen ? 'Закрыть поиск' : 'Поиск ученика')}
+              onClick={searchOpen ? closeSearch : () => setSearchOpen(true)}>
+              {searchOpen ? <X size={16} aria-hidden /> : <Search size={16} aria-hidden />}
+            </button>
+            <input id={searchId} ref={searchInput} type="search" tabIndex={searchOpen ? 0 : -1}
+              style={{ background: 'transparent' }} value={query} onChange={e => setQuery(e.target.value)}
+              aria-label={t('Поиск: имя, группа, учитель…')} placeholder={t('Поиск')}
+              onKeyDown={e => {
+                if (e.key !== 'Escape') return
+                e.preventDefault()
+                e.stopPropagation()
+                closeSearch()
+              }} />
+          </div>
+          <div className="admin-students-filter" role="group" aria-label={t('Фильтр по учителю')}>
             <TeacherSelect
               placeholder={t('Все учителя')}
               value={ownerFilter}
               onChange={setOwnerFilter}
               options={[...teacherOptions, ...(orphans ? [{ value: NO_OWNER, label: t('Без учителя') }] : [])]}
-              triggerStyle={{ minHeight: 44 }}
+              triggerStyle={{ height: 'var(--admin-tool-size)', paddingBlock: 0, borderRadius: 10 }}
             />
           </div>
-          <button type="button" data-hover="layer" onClick={load} disabled={loading}
-            aria-label={t('Обновить')} title={t('Обновить')} style={btn('M', 'secondary')}>
+          <button type="button" className="admin-students-tool-button admin-students-refresh"
+            data-hover="layer" onClick={load} disabled={loading}
+            aria-label={t('Обновить')} title={t('Обновить')}>
             <RefreshCw size={16} aria-hidden />
           </button>
         </div>
