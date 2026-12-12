@@ -58,8 +58,8 @@ export default function MobileJournalTransfer({ data, index, students, columns, 
       for (const c of changes) byEvent.set(c.event!.id, [...(byEvent.get(c.event!.id) ?? []), c])
       for (const group of byEvent.values()) {
         const event = group[0].event!
-        await saveLesson(event.group_id, event.date, group.map(c => ({ studentId: c.student.id, present: draft[c.student.id], grade: draft[c.student.id] ? c.grade : null })),
-          event.lesson_title, event.id, signal, 'transfer')
+        await saveLesson(event.id, group.map(c => ({ studentId: c.student.id, present: draft[c.student.id], grade: draft[c.student.id] ? c.grade : null })),
+          signal, 'transfer')
         signal.throwIfAborted()
         onCommitted?.(group.map(c => ({ event, studentId: c.student.id, present: draft[c.student.id],
           grade: draft[c.student.id] ? c.grade : null, source: 'transfer' })))

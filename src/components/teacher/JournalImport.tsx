@@ -137,9 +137,9 @@ export default function JournalImport({ mobile = false, data, columns, students,
       for (const items of byEvent.values()) {
         signal.throwIfAborted()
         const event = items[0].cell.event!
-        await saveLesson(event.group_id, event.date, items.map(({ cell, mark }) => ({
+        await saveLesson(event.id, items.map(({ cell, mark }) => ({
           studentId: cell.student.id, present: mark.present, grade: mark.present ? mark.grade ?? cell.grade : null,
-        })), event.lesson_title, event.id, signal, 'transfer')
+        })), signal, 'transfer')
       }
       for (const { cell, mark } of plan.homework) {
         signal.throwIfAborted()

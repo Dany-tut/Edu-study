@@ -15,14 +15,12 @@ export function applyConfirmedAttendance(data: CourseJournalData, edits: Confirm
     const old = marks.find(m => m.schedule_id === edit.event.id)
     const mark = { schedule_id: edit.event.id, attendance: { ...old?.attendance, [edit.studentId]: edit.present } }
     marks = old ? marks.map(m => m === old ? mark : m) : [...marks, mark]
-    const prior = legacy.find(m => m.student_id === edit.studentId && m.lesson_date === edit.event.date)
-    // The server preserves another lesson's legacy row on same-day collisions.
-    if (prior && prior.lesson_title !== edit.event.lesson_title) continue
+    const prior = legacy.find(m => m.student_id === edit.studentId && m.schedule_lesson_id === edit.event.id)
     if (edit.present === null) {
       legacy = legacy.filter(m => m !== prior)
     } else {
       const row: JournalLegacyMark = { ...prior, student_id: edit.studentId, lesson_date: edit.event.date,
-        lesson_title: edit.event.lesson_title, present: edit.present, grade: edit.present ? edit.grade : null,
+        lesson_title: edit.event.lesson_title, schedule_lesson_id: edit.event.id, present: edit.present, grade: edit.present ? edit.grade : null,
         source: prior?.source ?? edit.source }
       legacy = prior ? legacy.map(m => m === prior ? row : m) : [...legacy, row]
     }

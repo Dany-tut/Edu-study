@@ -30,6 +30,14 @@ function decode(data: unknown): unknown {
       return Object.fromEntries(columns.map((name, i) => [name, row[i]]))
     })
   }
+  const attendanceLinks = payload.attendanceLinks as Record<string, [string | null, string]> | undefined
+  if (attendanceLinks) {
+    for (const row of payload.legacy as Array<Record<string, unknown>>) {
+      const link = attendanceLinks[String(row.id)]
+      if (link) [row.schedule_lesson_id, row.source] = link
+    }
+    delete payload.attendanceLinks
+  }
   return payload
 }
 

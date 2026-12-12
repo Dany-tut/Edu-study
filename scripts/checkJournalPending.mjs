@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { pendingJournalRows } from '../src/lib/journalPending.ts'
-import { scheduleAttendanceCells } from '../src/lib/courseJournal.ts'
+import { buildJournalIndex, journalCell, journalColumns, scheduleAttendanceCells } from '../src/lib/courseJournal.ts'
 const now = Date.parse('2026-11-02T18:00:00')
 const event = (id, extra = {}) => ({ id, date: '2026-11-02', time_start: '10:00', lesson_title: 'Тема', group_id: 'group', student_id: null, lesson_id: 'lesson', subject: 'Химия', node_type: 'lesson', groups: {name:'Группа'}, ...extra })
 const roster = [{id:'anna',groupId:'group'},{id:'boris',groupId:'group'}]
@@ -37,6 +37,20 @@ assert.equal(read([event('empty',{group_id:'empty'})]).length,1)
   assert.deepEqual(cells('outside').map(c => [c.student.id, c.event.id, c.present]), [['anna', 'outside', true], ['boris', 'outside', null]])
   assert.deepEqual(cells('course').map(c => [c.student.id, c.column.lesson?.id]), [['anna', 'L'], ['boris', 'L']])
   assert.equal(cells('gone').length, 0, 'cancelled lesson opens nothing')
+  const repeated = {
+    ...data,
+    events: [...data.events, ev('course-second', { lesson_id: 'L', time_start: '14:00' })],
+    legacy: [
+      { student_id: 'anna', schedule_lesson_id: 'course', lesson_date: '2026-11-02', lesson_title: 'Тема', present: true, grade: 5 },
+      { student_id: 'anna', schedule_lesson_id: 'course-second', lesson_date: '2026-11-02', lesson_title: 'Тема', present: true, grade: 3 },
+    ],
+  }
+  const repeatedIndex = buildJournalIndex(repeated)
+  assert.equal(journalColumns(repeated, 'C').length, 1, 'work remains one per course lesson')
+  const attendanceColumns = journalColumns(repeated, 'C', true)
+  assert.deepEqual(attendanceColumns.map(c => c.time), ['12:00', '14:00'])
+  assert.deepEqual(attendanceColumns.map(c => journalCell(repeated, repeatedIndex, data.students[0], c, '2026-11-02').grade), [5, 3])
+  assert.deepEqual(scheduleAttendanceCells(repeated, 'course-second', '2026-11-02').map(c => [c.event.id, c.grade]), [['course-second', 3], ['course-second', null]])
   assert.equal(cells('missing').length, 0)
 }
 console.log('PASS: shared pending journal preserves group/direct events, complete and partial marks, ambiguous legacy marks, separate lessons and two-hour grace')

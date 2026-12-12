@@ -71,18 +71,18 @@ function sourceOf(types: string[]): WorkSource {
   if (!types.includes('testly')) return 'Искра'
   return types.every((type) => type === 'testly') ? 'Тестли' : 'Искра + Тестли'
 }
-export function buildStandIndex(data: CourseJournalData) {
+export function buildStandIndex(data: CourseJournalData, separateAttendance = false) {
   const journal = buildJournalIndex(data)
   const slots = new Map<string, WorkSlot>()
   const roster = new Map(data.courses.map((c) => [c.id, new Set(courseRoster(data, c.id).map((s) => s.id))]))
   roster.set(OUTSIDE_COURSES, new Set(courseRoster(data, OUTSIDE_COURSES).map((s) => s.id)))
   const lessons = new Map(data.lessons.map((l) => [l.id, l]))
   for (const course of data.courses) {
-    for (const column of journalColumns(data, course.id)) {
+    for (const column of journalColumns(data, course.id, separateAttendance)) {
       const l = column.lesson!
       const base = {
         ref: column.id,
-        title: l.title,
+        title: column.title,
         course: course.id,
         module: l.module_id,
         topic: { id: l.id, title: l.title },
@@ -198,6 +198,7 @@ export function studentWorks(
   const members = data.students.filter((other) => sameLearner(student, other))
   return slots.flatMap((slot) => {
     const assigned = members.filter((member) => {
+      if (slot.lesson?.baseRef && !slot.lesson.events.some(e => eventReaches(e, member))) return false
       if (slot.group !== undefined) return !!slot.group && slot.group === member.groupId
       if (slot.course === OUTSIDE_COURSES) return slot.lesson?.events.some((e) => eventReaches(e, member))
       return index.roster.get(slot.course)?.has(member.id)

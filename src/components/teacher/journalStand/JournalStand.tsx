@@ -937,7 +937,8 @@ export default function JournalStand({ owner, user, production = false }: { owne
       /* optional */
     }
   }, [storageKey, selected])
-  const index = useMemo(() => (journalActive && data ? buildStandIndex(data) : null), [data, journalActive])
+  const separateAttendance = selected.tab === 'Посещаемость'
+  const index = useMemo(() => (journalActive && data ? buildStandIndex(data, separateAttendance) : null), [data, journalActive, separateAttendance])
   const course =
     data?.courses.some((c) => c.id === selected.course) || [ALL_COURSES, OUTSIDE_COURSES].includes(selected.course)
       ? selected.course

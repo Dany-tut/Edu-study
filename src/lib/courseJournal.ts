@@ -32,6 +32,7 @@ export interface JournalAssignment {
 export interface JournalMark { schedule_id: string; attendance: Record<string, boolean | null> }
 export interface JournalLegacyMark {
   student_id: string; lesson_date: string; lesson_title: string; present: boolean; grade: number | null
+  schedule_lesson_id?: string | null
   /** live | recording | transfer — после миграции 20261121120000. */
   source?: string
 }
@@ -47,6 +48,7 @@ export interface JournalColumn {
   moduleId: string | null; date: string | null; time: string | null
   recording: boolean; events: JournalEvent[]; required: boolean; due: string | null
   assignment?: JournalAssignment
+  baseRef?: string
 }
 export type JournalWorkState = 'none' | 'available' | 'future' | 'progress' | 'pending' | 'returned' | 'passed' | 'low' | 'submitted' | 'overdue'
 export interface JournalCell {
@@ -89,7 +91,7 @@ function eventHasEnded(event: JournalEvent, today: string, time: string): boolea
   if (event.time_end && end < start) end += 86400000
   return Number.isFinite(end) && Date.parse(`${today}T${time}:00Z`) >= end
 }
-export function journalColumns(data: CourseJournalData, courseId: string): JournalColumn[] {
+export function journalColumns(data: CourseJournalData, courseId: string, separateAttendance = false): JournalColumn[] {
   if (courseId === OUTSIDE_COURSES) {
     const lessonIds = new Set(data.lessons.map(l => l.id))
     const events: JournalColumn[] = data.events.filter(e => !e.lesson_id || !lessonIds.has(e.lesson_id))
@@ -105,13 +107,36 @@ export function journalColumns(data: CourseJournalData, courseId: string): Journ
     .sort((a, b) => (a.lesson_number ?? a.position) - (b.lesson_number ?? b.position))
     .flatMap(l => {
       const split = l.lesson_sched_manual && l.rec_date && (l.rec_date !== l.scheduled_date || l.rec_time !== l.scheduled_time)
-      return (split ? [true, false] : [false]).map(recording => ({
-        id: l.short_id + (recording ? '~rec' : ''), title: l.title, lesson: l, moduleId: l.module_id,
-        date: journalDate(recording ? l.rec_date : l.scheduled_date), time: recording ? l.rec_time : l.scheduled_time,
-        recording, events: data.events.filter(e => e.lesson_id === l.id && (e.node_type === 'rec') === recording),
-        required: l.kind === 'test' || hasBasicTask(recording ? l.recTask : l.hwTask),
-        due: journalDate(recording ? l.recHwDate : l.hwDate),
-      }))
+      return (split ? [true, false] : [false]).flatMap(recording => {
+        const column: JournalColumn = {
+          id: l.short_id + (recording ? '~rec' : ''), title: l.title, lesson: l, moduleId: l.module_id,
+          date: journalDate(recording ? l.rec_date : l.scheduled_date), time: recording ? l.rec_time : l.scheduled_time,
+          recording, events: data.events.filter(e => e.lesson_id === l.id && (e.node_type === 'rec') === recording),
+          required: l.kind === 'test' || hasBasicTask(recording ? l.recTask : l.hwTask),
+          due: journalDate(recording ? l.recHwDate : l.hwDate),
+        }
+        if (!separateAttendance || column.events.length < 2) return [column]
+        const occurrences = new Map<string, JournalEvent[]>()
+        for (const event of column.events) {
+          const key = `${event.date}T${event.time_start.padStart(5, '0').slice(0, 5)}`
+          const events = occurrences.get(key) ?? []
+          occurrences.set(key, [...events, event])
+        }
+        const hasRepeat = data.students.some(student => {
+          const days = new Set<string>()
+          for (const events of occurrences.values()) {
+            if (!events.some(event => event.status !== 'cancelled' && eventReaches(event, student))) continue
+            if (days.has(events[0].date)) return true
+            days.add(events[0].date)
+          }
+          return false
+        })
+        if (!hasRepeat) return [column]
+        return [...occurrences].sort(([a], [b]) => a.localeCompare(b)).map(([slot, events]) => {
+          const [date, time] = slot.split('T')
+          return { ...column, baseRef: column.id, id: `${column.id}@${slot}`, title: `${column.title} · ${time}`, date, time, events }
+        })
+      })
     })
 }
 function hasBasicTask(tasks: unknown): boolean {
@@ -124,6 +149,16 @@ export function buildJournalIndex(data: CourseJournalData) {
   const attempts = new Map<string, JournalAttempt[]>()
   const marks = new Map(data.marks.map(m => [m.schedule_id, m.attendance]))
   const related = new Map<string, JournalWork[]>()
+  const eventRows = new Map<string, JournalLegacyMark>()
+  const unlinkedRows = new Map<string, JournalLegacyMark | null>()
+  for (const row of data.legacy) {
+    if (row.schedule_lesson_id) {
+      eventRows.set(`${row.student_id}:${row.schedule_lesson_id}`, row)
+    } else {
+      const key = `${row.student_id}:${row.lesson_date}:${row.lesson_title}`
+      unlinkedRows.set(key, unlinkedRows.has(key) ? null : row)
+    }
+  }
   for (const row of data.work) {
     work.set(`${row.student_id}:${row.lesson_ref}`, row)
     const base = row.lesson_ref.replace(/^video-/, '').replace(/-hard$/, '').split('~')[0]
@@ -134,31 +169,31 @@ export function buildJournalIndex(data: CourseJournalData) {
     const key = `${row.student_id}:${row.lesson_ref}`
     attempts.set(key, [...(attempts.get(key) ?? []), row])
   }
-  return { work, attempts, marks, related }
+  return { work, attempts, marks, related, eventRows, unlinkedRows }
 }
 export function journalCell(data: CourseJournalData, index: ReturnType<typeof buildJournalIndex>, student: Student, column: JournalColumn, today: string, time = '23:59'): JournalCell {
   const events = column.events.filter(e => eventReaches(e, student))
   const event = events.find(e => e.status !== 'cancelled' && e.student_id === student.id)
     ?? events.find(e => e.status !== 'cancelled') ?? events[0] ?? null
   const cancelled = events.length > 0 && events.every(e => e.status === 'cancelled')
-  const applicable = !!column.lesson || events.length > 0 || (!!column.assignment && column.assignment.group_id === student.groupId)
-  let present: boolean | null = null
-  // Exact event marks win, including an explicit null. Legacy marks are used only
-  // if all matching events identify the same lesson, node, date and time.
-  const exact = [event, ...events].find(e => e && e.status !== 'cancelled' && Object.prototype.hasOwnProperty.call(index.marks.get(e.id) ?? {}, student.id))
-  if (exact) present = index.marks.get(exact.id)![student.id]
-  const legacy = event ? data.legacy.find(m => m.student_id === student.id && m.lesson_date === event.date && m.lesson_title === event.lesson_title) : undefined
-  const sameTitle = event ? data.events.filter(e => e.status !== 'cancelled' && eventReaches(e, student) && e.date === event.date && e.lesson_title === event.lesson_title) : []
-  const unambiguous = new Set(sameTitle.map(e => JSON.stringify([e.lesson_id, e.node_type, e.time_start, e.subject]))).size === 1
-  if (!exact && unambiguous && legacy) present = legacy.present
-  const grade = unambiguous ? legacy?.grade ?? null : null
+  const applicable = (!!column.lesson && !column.baseRef) || events.length > 0 || (!!column.assignment && column.assignment.group_id === student.groupId)
+  const marks = event ? index.marks.get(event.id) : undefined
+  const hasSessionMark = !!marks && Object.prototype.hasOwnProperty.call(marks, student.id)
+  const exact = event ? index.eventRows.get(`${student.id}:${event.id}`) : undefined
+  const legacy = event && !exact ? index.unlinkedRows.get(`${student.id}:${event.date}:${event.lesson_title}`) : null
+  const unambiguous = legacy && data.events.filter(e => e.status !== 'cancelled' && eventReaches(e, student)
+    && e.date === event!.date && e.lesson_title === event!.lesson_title).length === 1
+  const row = exact ?? (unambiguous ? legacy : null)
+  const present = hasSessionMark ? marks![student.id] : row?.present ?? null
+  const grade = present === true ? row?.grade ?? null : null
   const assignments = data.assignments.filter(a => a.status !== 'draft' && a.status !== 'archived' && a.lesson_id === column.lesson?.id && a.group_id === student.groupId)
-  const direct = index.work.get(`${student.id}:${column.id}`)
+  const ref = column.baseRef ?? column.id
+  const direct = index.work.get(`${student.id}:${ref}`)
   const assignmentWork = assignments.map(a => index.work.get(`${student.id}:hw-${a.id}`)).find(Boolean)
   const work = direct ?? assignmentWork ?? null
   const attempts = work ? [...(index.attempts.get(`${student.id}:${work.lesson_ref}`) ?? [])].sort((a, b) => a.number - b.number) : []
   const result = work ? homeworkResult(work.attachments, work.score, work.status, attempts) : undefined
-  const video = index.work.get(`${student.id}:video-${column.id}`)?.attachments as { video?: { completed?: boolean; ranges?: unknown[] } } | undefined
+  const video = index.work.get(`${student.id}:video-${ref}`)?.attachments as { video?: { completed?: boolean; ranges?: unknown[] } } | undefined
   const watched = video?.video?.completed === true
   const watchStarted = watched || !!video?.video?.ranges?.length
   const submitted = !!work && ['submitted', 'returned', 'completed'].includes(work.status)
@@ -181,8 +216,8 @@ export function journalCell(data: CourseJournalData, index: ReturnType<typeof bu
   return { column, student, event, present, grade, cancelled, applicable, watched, watchStarted,
     // «Был» на записи — учитель провёл её в Телемосте: зачёт, как у живого урока.
     studied: !cancelled && (watched || present === true),
-    transferred: legacy?.source === 'transfer' && present !== null && present === legacy.present,
-    work, related: index.related.get(`${student.id}:${column.lesson?.short_id ?? column.id}`) ?? [],
+    transferred: row?.source === 'transfer' && present !== null && present === row.present,
+    work, related: index.related.get(`${student.id}:${column.lesson?.short_id ?? ref}`) ?? [],
     state, score: homeworkDisplayScore(result), latestScore: result?.percent ?? null,
     passingScore: result?.passingScore ?? 80, passed: result?.passed === true, attempts, due, required: required && !cancelled && applicable,
     needsAttendance, attention: !cancelled && applicable && (['pending', 'returned', 'low', 'overdue'].includes(state) || needsAttendance) }
@@ -221,7 +256,7 @@ export function scheduleAttendanceCells(data: CourseJournalData, scheduleId: str
     const column = journalColumns(data, course).find(col => col.events.some(e => e.id === scheduleId))
     if (!column) continue
     return data.students.filter(s => eventReaches(event, s))
-      .map(s => journalCell(data, index, s, column, today))
+      .map(s => journalCell(data, index, s, { ...column, events: [event] }, today))
       .filter(cell => !!cell.event && !cell.cancelled)
   }
   return []

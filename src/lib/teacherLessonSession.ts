@@ -36,13 +36,28 @@ export async function loadTeacherLesson(item: SchedItem): Promise<LessonDetail> 
   const session = state.data as TeacherLessonSession | null
   const roster = (people.data ?? []) as LessonPerson[]
   const attendance: LessonAttendance = Object.fromEntries(roster.map(p => [p.id, null]))
-  // Existing desktop marks are a valid starting point, but another lesson on
-  // the same date must never become this event's attendance accidentally.
-  if (roster.length) {
-    const { data, error } = await supabase.from('lesson_attendance').select('student_id, present, lesson_title')
-      .eq('lesson_date', item.date).in('student_id', roster.map(p => p.id))
+  const unmarked = roster.filter(person => !session
+    || !Object.prototype.hasOwnProperty.call(session.attendance, person.id))
+  if (unmarked.length) {
+    const { data, error } = await supabase.from('lesson_attendance').select('student_id, present')
+      .eq('schedule_lesson_id', item.id).in('student_id', unmarked.map(p => p.id))
     if (error) throw error
-    for (const r of data ?? []) if ((r.lesson_title ?? '') === item.title) attendance[r.student_id] = r.present
+    for (const row of data ?? []) attendance[row.student_id] = row.present
+
+    const withoutEvent = unmarked.filter(person => attendance[person.id] === null)
+    if (withoutEvent.length) {
+      const { data: legacy, error: legacyError } = await supabase.from('lesson_attendance').select('student_id')
+        .is('schedule_lesson_id', null).eq('lesson_date', item.date).eq('lesson_title', item.title)
+        .in('student_id', withoutEvent.map(p => p.id))
+      if (legacyError) throw legacyError
+      await Promise.all([...new Set((legacy ?? []).map(row => row.student_id))].map(async studentId => {
+        const { data: marks, error: markError } = await supabase.rpc('student_schedule_attendance', {
+          p_student: studentId, p_schedules: [item.id],
+        })
+        if (markError) throw markError
+        attendance[studentId] = (marks as Array<{ present: boolean | null }> | null)?.[0]?.present ?? null
+      }))
+    }
   }
   for (const person of roster) {
     if (session && Object.prototype.hasOwnProperty.call(session.attendance, person.id)) attendance[person.id] = session.attendance[person.id]

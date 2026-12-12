@@ -108,8 +108,8 @@ export default function AttendanceEditor({ cells, onClose, onSaved, onCommitted,
       for (const indices of events.values()) {
         signal.throwIfAborted()
         const event = cells[indices[0]].event!
-        await saveLesson(event.group_id, event.date, indices.map(i => ({ studentId: cells[i].student.id, present: draft[i].present, grade: draft[i].grade })),
-          event.lesson_title, event.id, signal, transfer ? 'transfer' : undefined)
+        await saveLesson(event.id, indices.map(i => ({ studentId: cells[i].student.id, present: draft[i].present, grade: draft[i].grade })),
+          signal, transfer ? 'transfer' : undefined)
         signal.throwIfAborted()
         committed = true
         onCommitted?.(indices.map(i => ({ event, studentId: cells[i].student.id,

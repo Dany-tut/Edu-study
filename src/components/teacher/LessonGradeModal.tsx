@@ -87,7 +87,13 @@ export default function LessonGradeModal({ groupId, onClose, initialLessonId, sc
   // Pre-populate grades & attendance from saved records when lesson changes.
   useEffect(() => {
     if (!isoDate || groupStudents.length === 0 || attendanceLoading) return
-    const dateRecords = eventRecords ? eventRecords[selectedLesson?.id ?? ''] ?? [] : records.filter(r => legacyUnambiguous && r.lessonDate === isoDate && r.lessonTitle === lessonTitle)
+    const exactRecords = records.filter(r => r.scheduleId && r.scheduleId === selectedLesson?.id)
+    const provisional = records.filter(r => !r.scheduleId && legacyUnambiguous && r.lessonDate === isoDate && r.lessonTitle === lessonTitle)
+    const dateRecords = eventRecords?.[selectedLesson?.id ?? ''] ?? [
+      ...provisional.filter(r => !exactRecords.some(exact => exact.studentId === r.studentId)
+        && provisional.filter(other => other.studentId === r.studentId).length === 1),
+      ...exactRecords,
+    ]
     const newPresent: Record<string, boolean | null> = {}
     const newGrades: Record<string, Grade> = {}
     for (const r of dateRecords) {
@@ -128,7 +134,7 @@ export default function LessonGradeModal({ groupId, onClose, initialLessonId, sc
         present: present[s.id] ?? null,
         grade: Object.prototype.hasOwnProperty.call(grades, s.id) ? grades[s.id] ?? null : undefined,
       }))
-      await saveLesson(selectedLesson.groupId, isoDate, entries, lessonTitle, selectedLesson.id)
+      await saveLesson(selectedLesson.id, entries)
       setSaved(true)
       setTimeout(onClose, 900)
     } catch (e: any) {

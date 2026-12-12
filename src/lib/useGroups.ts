@@ -712,6 +712,7 @@ export function useStudents(groupId: string | null) {
 }
 
 export type AttendanceRecord = {
+  scheduleId?: string | null
   studentId: string
   lessonDate: string // 'YYYY-MM-DD'
   present: boolean
@@ -881,13 +882,14 @@ export function useAttendance(groupId: string | null) {
     setLoading(true)
     const { data } = await supabase
       .from('lesson_attendance')
-      .select('student_id, lesson_date, present, grade, lesson_title')
+      .select('student_id, lesson_date, present, grade, lesson_title, schedule_lesson_id')
       .eq('group_id', groupId)
       .order('lesson_date')
     if (data) {
       setRecords(data.map((r: any) => ({
         studentId: r.student_id,
         lessonDate: r.lesson_date,
+        scheduleId: r.schedule_lesson_id,
         present: r.present,
         grade: r.grade ?? null,
         lessonTitle: r.lesson_title ?? '',
@@ -908,60 +910,28 @@ export function useAttendance(groupId: string | null) {
   }, [groupId])
 
   async function saveLesson(
-    groupId: string | null,
-    lessonDate: string,
+    scheduleId: string,
     entries: { studentId: string; present: boolean | null; grade?: number | null }[],
-    lessonTitle = '',
-    scheduleId?: string,
     signal?: AbortSignal,
     /** Перенос прошлого: сервер не списывает такие отметки с баланса. */
     source?: 'transfer'
   ) {
     signal?.throwIfAborted()
-    // Scheduled journal edits commit attendance, grades, balance and the roster
-    // percentage in one transaction. Do not gate the editor on another history
-    // download plus N student writes. Older servers retain the legacy path.
-    if (scheduleId) {
-      const request = supabase.rpc('teacher_journal_save_fast', {
-        p_schedule: scheduleId, p_entries: entries, p_source: source ?? null,
-      })
-      const { error } = await (signal ? request.abortSignal(signal) : request)
-      signal?.throwIfAborted()
-      if (!error) {
-        void load()
-        bumpJournalPending()
-        return
-      }
-      if (error.code !== 'PGRST202') throw error
+    const request = supabase.rpc('teacher_journal_save_fast', {
+      p_schedule: scheduleId, p_entries: entries, p_source: source ?? null,
+    })
+    const { error: fastError } = await (signal ? request.abortSignal(signal) : request)
+    signal?.throwIfAborted()
+    if (!fastError) {
+      void load()
+      bumpJournalPending()
+      return
     }
-    // A personal lesson given to a group member (student-scoped schedule row,
-    // groupId null) still belongs to that student's GROUP journal — just as a
-    // single personal entry, not a whole-group one. So resolve each student's own
-    // group and file the row under it. Truly group-less students keep group_id
-    // null (the column is nullable). The entry is "personal" implicitly: only the
-    // graded student gets a row for that date, the rest of the group is untouched.
-    const groupByStudent = new Map<string, string>()
-    if (!groupId) {
-      const ids = [...new Set(entries.map(e => e.studentId))]
-      const { data: studs } = await supabase.from('students').select('id, group_id').in('id', ids)
-      for (const s of studs ?? []) if (s.group_id) groupByStudent.set(s.id, s.group_id)
-    }
-    // Оценку не передали (телефонный журнал отмечает только присутствие) —
-    // значит, её не меняли: берём уже стоящую. Раньше `grade ?? null` стирал
-    // оценки, выставленные с компьютера, при любой правке посещаемости.
-    const keepGrade = new Map<string, number | null>()
-    const untouched = scheduleId ? [] : entries.filter(e => e.grade === undefined).map(e => e.studentId)
-    if (untouched.length > 0) {
-      const { data: prev, error: prevErr } = await supabase
-        .from('lesson_attendance').select('student_id, grade')
-        .eq('lesson_date', lessonDate).in('student_id', untouched)
-      // Не прочитали старые оценки — не пишем, иначе затёрли бы их пустотой.
-      if (prevErr) throw prevErr
-      for (const r of prev ?? []) keepGrade.set(r.student_id as string, (r.grade as number | null) ?? null)
-    }
+    if (fastError.code !== 'PGRST202') throw fastError
+
     // Exact event marks survive multiple lessons on the same date and may be
     // saved after the lesson. null remains explicitly unmarked.
-    if (scheduleId) {
+    {
       const send = (withSource: boolean) => {
         const request = supabase.rpc('teacher_journal_save', {
           p_schedule: scheduleId, p_entries: entries, ...(withSource ? { p_source: source } : {}),
@@ -975,23 +945,6 @@ export function useAttendance(groupId: string | null) {
       if (error) throw error
     }
     signal?.throwIfAborted()
-    const rows = entries.filter(e => e.present !== null).map(e => ({
-      group_id: groupId ?? groupByStudent.get(e.studentId) ?? null,
-      student_id: e.studentId,
-      lesson_date: lessonDate,
-      present: e.present,
-      // Absent students keep no grade; present students store whatever was set.
-      grade: e.present ? (e.grade === undefined ? (keepGrade.get(e.studentId) ?? null) : e.grade) : null,
-      lesson_title: lessonTitle,
-    }))
-    const { error: upsertError } = !scheduleId && rows.length ? await supabase
-      .from('lesson_attendance')
-      .upsert(rows, { onConflict: 'student_id,lesson_date' }) : { error: null }
-    if (upsertError) {
-      console.error('saveLesson: lesson_attendance upsert failed', upsertError, rows)
-      throw upsertError
-    }
-
     // Single source of truth: recompute each affected student's attendance %
     // straight from lesson_attendance and write it back to students.attendance,
     // so the roster / Оценки tab stop reading a stale denormalised snapshot.

@@ -252,7 +252,8 @@ export default function CourseJournal({ mobile = false, nativeIphone = false }: 
   }, [data])
   const index = useMemo(() => data ? buildJournalIndex(data) : null, [data])
   const roster = useMemo(() => data ? courseRoster(data, courseId) : [], [data, courseId])
-  const allColumns = useMemo(() => data ? journalColumns(data, courseId) : [], [data, courseId])
+  const separateAttendance = mode === 'attendance'
+  const allColumns = useMemo(() => data ? journalColumns(data, courseId, separateAttendance) : [], [data, courseId, separateAttendance])
   const needsEventRecords = !nativeIphone || markId !== null
   const eventRecords = useMemo(() => {
     const records: Record<string, AttendanceRecord[]> = {}
@@ -423,7 +424,7 @@ export default function CourseJournal({ mobile = false, nativeIphone = false }: 
           const open = e.currentTarget.open
           if (open !== expanded) setExpandedStudents(current => ({ ...current, [student.id]: open }))
         } : undefined}><summary><span className="cj-avatar">{tn(student.name).split(' ').map(n => n[0]).slice(0, 2).join('')}</span><span><strong><FadeText>{tn(student.name)}</FadeText></strong><small>{t('Зачтено')}: {stats.passed}/{stats.required}{stats.attention ? ` · ${t('Внимание')}: ${stats.attention}` : ''}</small></span><ChevronRight size={16} /></summary>
-          {(!nativeIphone || expanded) && <div>{row.map(cell => <button data-hover="row" type="button" key={cell.column.id} className="cj-mobile-lesson" onClick={() => setSelected({ studentId: student.id, columnId: cell.column.id })}><span><strong><FadeText>{tc(cell.column.title)}</FadeText></strong><small>{slotLabel(cell.event?.date ?? cell.column.date, cell.event?.time_start ?? cell.column.time, tz)} · {t(mode === 'work' ? workLabels[cell.state] : attendanceLabel(cell))}{cell.watched ? ` · ${t('Запись просмотрена')}` : ''}</small></span>{mode === 'attendance' ? <span className={`cj-badge ${cell.present === true ? 'cj-passed' : ''}`}>{t(attendanceLabel(cell))}</span> : <WorkBadge cell={cell} />}</button>)}</div>}
+          {(!nativeIphone || expanded) && <div>{row.map(cell => <button data-hover="row" type="button" key={cell.column.id} className="cj-mobile-lesson" onClick={() => setSelected({ studentId: student.id, columnId: cell.column.id })}><span><strong><FadeText>{tc(cell.column.title)}</FadeText></strong><small>{slotLabel(cell.event?.date ?? cell.column.date, cell.event?.time_start ?? cell.column.time, tz)} · {t(mode === 'work' ? workLabels[cell.state] : attendanceLabel(cell))}{cell.watched ? ` · ${t('Запись просмотрена')}` : ''}</small></span>{mode === 'attendance' ? <span className={`cj-badge ${cell.present === true ? 'cj-passed' : ''}`}>{t(attendanceLabel(cell))}{cell.grade !== null && !cell.cancelled ? ` · ${cell.grade}` : ''}</span> : <WorkBadge cell={cell} />}</button>)}</div>}
         </details>
       })}</div>
       : mode === 'stats' ? <JournalTable mobile={mobile}><table className="cj-table cj-stats"><thead><tr>{['Ученик', 'Изучено', 'Зачтено работ', 'Результат', 'Посещение', 'Требуют внимания'].map(label => <th key={label} scope="col">{t(label)}</th>)}</tr></thead><tbody>{students.map(student => {
