@@ -22,6 +22,7 @@ export interface HomeworkResult {
   percent: number | null
   passingScore: number
   pending?: boolean
+  testlyPendingPoints?: number
   bestPercent?: number | null
   passed?: boolean
   draft?: boolean
@@ -48,6 +49,10 @@ export function homeworkResult(snapshot: unknown, score: number | null | undefin
     || rows.some(row => row.type !== 'testly' && (row.verdict === 'review' || row.verdict === 'skip'))
   const reviewed = !!a?.reviewedAt || (manual && status === 'completed')
   const pending = status !== 'returned' && !a?.draft && manual && !reviewed
+  const pendingTest = pending && rows.length === 1 && external[0]?.testly?.pending ? external[0].testly : undefined
+  const testlyPendingPoints = typeof pendingTest?.got === 'number' && Number.isFinite(pendingTest.got)
+    && typeof pendingTest.max === 'number' && Number.isFinite(pendingTest.max)
+    && pendingTest.max > 0 && pendingTest.got >= 0 && pendingTest.got <= pendingTest.max ? pendingTest.got : undefined
   const incomplete = external.some(row => !row.testly || row.testly.returned
     || !Number.isFinite(row.testly.got) || !Number.isFinite(row.testly.max) || !(row.testly.max! > 0))
   const grading = manual ? 'teacher' : known && !incomplete && rawPercent !== null ? 'auto' : 'unknown'
@@ -55,7 +60,7 @@ export function homeworkResult(snapshot: unknown, score: number | null | undefin
   const finalScores = attempts.filter(x => x.score !== null && x.status === 'completed').map(x => x.score!)
   if (percent !== null && status !== 'returned') finalScores.push(percent)
   const bestPercent = finalScores.length ? Math.max(...finalScores) : null
-  return { grading, percent, passingScore, pending, bestPercent, selfAssessment: parseLessonSelfAssessment(a?.selfAssessment),
+  return { grading, percent, passingScore, pending, testlyPendingPoints, bestPercent, selfAssessment: parseLessonSelfAssessment(a?.selfAssessment),
     passed: bestPercent !== null && bestPercent >= passingScore,
     autoTestlyRework: status === 'returned' && external.some(row => row.testly?.autoRework === true),
     draft: a?.draft, attemptId: a?.attemptId, testlyKey: a?.testlyKey, attempts,

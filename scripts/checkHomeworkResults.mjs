@@ -66,3 +66,24 @@ assert.equal(isStoredTestlySubmission({ ...retryDraft, draft: false, attemptId: 
 assert.equal(isStoredTestlySubmission({ ...retryDraft, rows: [...retryDraft.rows, { type: 'single' }] }, trusted), false)
 assert.equal(isStoredTestlySubmission({ ...retryDraft, rows: [{ ...retryDraft.rows[0], testly: { testId: 'other' } }] }, trusted), false)
 console.log('PASS: webhook/browser completion race, zero result accepted, returned/draft/stale/mixed work rejected')
+
+const { homeworkResult, homeworkDisplayScore } = await import('../src/lib/homeworkResult.ts')
+const manualTest = { ...retryDraft, draft: false, rows: [{ ...retryDraft.rows[0],
+  testly: { testId: 'test', pending: true, got: 10, max: 19, submittedAt: at } }] }
+const waiting = homeworkResult(manualTest, null, 'submitted')
+assert.equal(waiting.pending, true)
+assert.equal(waiting.testlyPendingPoints, 10)
+assert.equal(homeworkDisplayScore(waiting), null)
+assert.equal(waiting.passed, false)
+const zero = { ...manualTest, rows: [{ ...manualTest.rows[0], testly: { ...manualTest.rows[0].testly, got: 0 } }] }
+assert.equal(homeworkResult(zero, null, 'submitted').testlyPendingPoints, 0)
+const missing = { ...manualTest, rows: [{ ...manualTest.rows[0], testly: { ...manualTest.rows[0].testly, max: 0 } }] }
+assert.equal(homeworkResult(missing, null, 'submitted').testlyPendingPoints, undefined)
+assert.equal(homeworkResult({ ...manualTest, rows: [...manualTest.rows, { type: 'extended' }] }, null, 'submitted').testlyPendingPoints, undefined)
+assert.equal(homeworkResult(manualTest, null, 'returned').testlyPendingPoints, undefined)
+const reviewed = { ...manualTest, rows: [{ ...manualTest.rows[0], testly: { ...manualTest.rows[0].testly, pending: false, got: 17 } }] }
+const final = homeworkResult(reviewed, 89, 'submitted')
+assert.equal(final.testlyPendingPoints, undefined)
+assert.equal(homeworkDisplayScore(final), 89)
+assert.equal(final.passed, true)
+console.log('PASS: pending Testly points are visible separately from the final homework score')

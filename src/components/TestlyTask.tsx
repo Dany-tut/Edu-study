@@ -148,7 +148,7 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
 
   const { doneAt, score, started, pending, progress, percent } = testlyPresentation(hideResult && attempt ? { ...attempt, got: undefined, max: undefined, pending: true, review: undefined } : attempt, hideResult ? undefined : value)
   const statusLabel = sessionError ? t('Требуется вход') : offline ? t('Нет связи')
-    : doneAt !== null ? pending ? t('На проверке') : t('Тест сдан')
+    : doneAt !== null ? pending ? t('Тест отправлен на проверку') : t('Тест сдан')
     : started ? t('В процессе') : t('Не начат')
 
   const btn = (bg: string, fg: string) => ({
@@ -163,7 +163,7 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
     ? t('Не удалось обновить статус. Последние полученные данные сохранены; Искра проверит статус ещё раз автоматически.')
     : doneAt !== null
       ? pending
-        ? t('Итоговый балл придёт сам, когда преподаватель проверит вторую часть в Тестли.')
+        ? null
         : score ? t('Баллы и результат — из Тестли.') : t('Результат покажет преподаватель.')
       : t('Ответы сохраняются в Тестли на каждом шаге. Балл появится здесь после сдачи.'))
 
@@ -212,7 +212,7 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
               </div>
             </div>
           )}
-          {doneAt !== null && pending && <p style={{ fontSize: 13, color: 'var(--color-text-2)' }}>{t('Итоговый результат появится после проверки всей работы.')}</p>}
+          {doneAt !== null && pending && <p style={{ fontSize: 13, color: 'var(--color-text-2)' }}>{t('Развёрнутые ответы проверит преподаватель в Тестли.')}</p>}
           {progress && (
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', fontSize: 13, color: 'var(--color-text-2)' }}>
@@ -258,7 +258,7 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
           onDone={d => { setDoneMsg(d); setEmbedUrl(null); void refresh() }}
         />
       )}
-      <span style={{ fontSize: 11.5, color: 'var(--color-text-3)', lineHeight: 1.4 }}>{note}</span>
+      {note && <span style={{ fontSize: 11.5, color: 'var(--color-text-3)', lineHeight: 1.4 }}>{note}</span>}
     </div>
   )
 }
