@@ -1,6 +1,16 @@
+/** Keep only aggregate counts from Testly's pending review status. */
+export function testlyManualReviewOf(value: unknown) {
+  if (!value || typeof value !== 'object') return undefined
+  const { got, max, pending } = value as { got?: number; max?: number; pending?: number }
+  if (typeof got !== 'number' || !Number.isFinite(got) || typeof max !== 'number' || !Number.isFinite(max)
+    || got < 0 || max < got || typeof pending !== 'number' || !Number.isSafeInteger(pending) || pending < 1) return undefined
+  return { got, max, pending }
+}
+
 /** Apply a trusted Testly result without treating a zero score as an empty answer. */
 export function applyTestlyResult(attachments: any, testId: string, result: any, status?: string) {
   if (attachments?.reviewedAt || attachments?.v !== 'basic-1' || !Array.isArray(attachments.rows) || !['submitted', 'started'].includes(result.state)) return null
+  const review = result.pending ? testlyManualReviewOf(result.manualReview) : undefined
   let changed = false
   let returned = false
   const credit = (x: any) => x?.max > 0 ? Math.max(0, Math.min(1, x.got / x.max)) : 0
@@ -22,7 +32,8 @@ export function applyTestlyResult(attachments: any, testId: string, result: any,
     if (submitted < previousSubmission) return row
     if (row.testly.autoRework && (result.requiresManual !== false || result.pending !== false
       || !Number.isFinite(submitted) || submitted <= previousSubmission)) return row
-    const testly = { ...row.testly, requiresManual: result.requiresManual === true ? true : result.requiresManual === false ? false : null, ...(result.updatedAt ? { updatedAt: result.updatedAt } : {}), ...(row.testly.returned ? { returned: false } : {}), got: result.got, max: result.max, pending: !!result.pending, submittedAt: result.submittedAt }
+    const testly = { ...row.testly, requiresManual: result.requiresManual === true ? true : result.requiresManual === false ? false : null, ...(result.updatedAt ? { updatedAt: result.updatedAt } : {}), ...(row.testly.returned ? { returned: false } : {}), got: result.got, max: result.max, pending: !!result.pending, submittedAt: result.submittedAt,
+      manualReview: result.pending ? review ?? (submitted === previousSubmission ? row.testly.manualReview : undefined) : undefined }
     const next = { ...row, answer: 'сдал тест в Тестли', testly, verdict: result.pending ? 'review' : credit(testly) === 1 ? 'correct' : 'wrong' }
     if (JSON.stringify(next) === JSON.stringify(row)) return row
     changed = true

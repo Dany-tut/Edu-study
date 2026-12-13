@@ -26,10 +26,11 @@ import type { TestlyDone } from '../lib/testlyEmbed'
 // устраняет длинное окно, в котором Искра ещё считает тест начатым.
 const POLL_MS = 5_000
 
-export default function TestlyTask({ test, value, disabled, onChange, onReopen, lessonRef, hideResult, hideReview }: {
+export default function TestlyTask({ test, value, disabled, onChange, onReopen, lessonRef, hideResult, hideReview, showPendingReview }: {
   lessonRef?: string
   hideResult?: boolean
   hideReview?: boolean
+  showPendingReview?: boolean
   test: TestlyRef | undefined
   value: string | undefined
   disabled?: boolean
@@ -147,6 +148,7 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
   }
 
   const { doneAt, score, started, pending, progress, percent } = testlyPresentation(hideResult && attempt ? { ...attempt, got: undefined, max: undefined, pending: true, review: undefined } : attempt, hideResult ? undefined : value)
+  const manualReview = showPendingReview && attempt?.state === 'submitted' && attempt.pending ? attempt.manualReview : undefined
   const statusLabel = sessionError ? t('Требуется вход') : offline ? t('Нет связи')
     : doneAt !== null ? pending ? t('Тест отправлен на проверку') : t('Тест сдан')
     : started ? t('В процессе') : t('Не начат')
@@ -212,8 +214,12 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
               </div>
             </div>
           )}
+          {manualReview && <div style={{ display: 'grid', gap: 4, fontSize: 13, color: 'var(--color-text-2)' }}>
+            {manualReview.max > 0 && <p>{t('Автоматическая часть')} · <strong>{manualReview.got} {t('из')} {manualReview.max}</strong></p>}
+            <p>{t('Заданий на ручной проверке')} · <strong>{manualReview.pending}</strong></p>
+          </div>}
           {doneAt !== null && pending && <p style={{ fontSize: 13, color: 'var(--color-text-2)' }}>{t('Развёрнутые ответы проверит преподаватель в Тестли.')}</p>}
-          {progress && (
+          {!pending && progress && (
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', fontSize: 13, color: 'var(--color-text-2)' }}>
                 <span>{t('Ответов')} {progress.answered} {t('из')} {progress.total}</span>
@@ -225,7 +231,7 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
               </div>
             </div>
           )}
-          {!progress && (started || doneAt !== null) && (
+          {!pending && !progress && (started || doneAt !== null) && (
             <p style={{ fontSize: 12, color: 'var(--color-text-3)' }}>{t('Заполненность пока недоступна.')}</p>
           )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>

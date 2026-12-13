@@ -4273,6 +4273,7 @@ function StudentHomeworkFlow({
                       lessonRef={lessonId}
                       hideResult={basicReviewCount > 0 || !!basicProgress?.result?.pending}
                       hideReview={autoTestlyRework}
+                      showPendingReview={onlyTestly && !basicProgress?.result?.testlyManualReview}
                       test={question.testly}
                       value={selectedAnswer}
                       disabled={locked}

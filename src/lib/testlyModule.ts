@@ -9,6 +9,7 @@ import { create } from 'zustand'
 import { supabase } from './supabase'
 import { getOwnerId, getViewAs } from './owner'
 import { t } from './i18n'
+import type { TestlyManualReview } from './basicAnswers'
 
 /** Сайт Тестли: по нему ученик проходит тест, учитель открывает его в редакторе. */
 export const TESTLY_SITE = 'https://testly-sigma.vercel.app'
@@ -124,6 +125,7 @@ export interface TestlyAttempt {
   got?: number
   max?: number
   pending?: boolean
+  manualReview?: TestlyManualReview
   /** токен разбора /r/<token> */
   review?: string
 }

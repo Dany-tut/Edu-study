@@ -22,7 +22,7 @@
 // TESTLY_ISKRA_SECRET — тот же, что ISKRA_BRIDGE_SECRET у функции iskra в Тестли.
 
 import { teacherReadContext } from '../_shared/teacherView.ts'
-import { applyTestlyResult, ensureTestlySnapshots } from '../_shared/testlyProgress.ts'
+import { applyTestlyResult, ensureTestlySnapshots, testlyManualReviewOf } from '../_shared/testlyProgress.ts'
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 import { MFA_REQUIRED, mfaPending } from '../_shared/mfa.ts'
@@ -131,11 +131,13 @@ Deno.serve(async (req) => {
   /** Ученику — то, что Тестли разрешает показать после сдачи (настройка «что показывать»). */
   const forStudent = (x: Record<string, unknown>, passingScore: number) => {
     const show = x.showAfter
+    const manualReview = x.state === 'submitted' && x.pending ? testlyManualReviewOf(x.manualReview) : undefined
     const needsRework = x.requiresManual === false && typeof x.got === 'number'
       && typeof x.max === 'number' && x.max > 0 && x.got / x.max * 100 < passingScore
     return {
       state: x.state, total: x.total, answered: x.answered, startedAt: x.startedAt, submittedAt: x.submittedAt, updatedAt: x.updatedAt,
       ...(x.state === 'submitted' ? { pending: x.pending, ...(!x.pending ? { got: x.got, max: x.max } : {}) } : {}),
+      ...(manualReview ? { manualReview } : {}),
       ...(show === 'review' && x.state === 'submitted' && !x.pending && !needsRework ? { review: x.review } : {}),
     }
   }
@@ -262,10 +264,13 @@ Deno.serve(async (req) => {
           for (const lesson of assigned.get(String(result.testId)) ?? []) if (!seen.lessons.has(lesson)) return false
           if (result.state === 'started') return seen.rows.every(row => !row.testly.submittedAt || row.testly.returned)
           const max = Number(result.max), got = Number(result.got)
+          const manualReview = result.pending ? testlyManualReviewOf(result.manualReview) : undefined
           const verdict = result.pending ? 'review' : max > 0 && got / max >= 1 ? 'correct' : 'wrong'
           return result.state === 'submitted' && !!result.updatedAt && seen.rows.every(({ testly: t, answer, verdict: v }) =>
             t.updatedAt === result.updatedAt && t.submittedAt === result.submittedAt && !t.returned
             && t.got === result.got && t.max === result.max && !!t.pending === !!result.pending
+            && (!manualReview || (t.manualReview?.got === manualReview.got &&
+              t.manualReview?.max === manualReview.max && t.manualReview?.pending === manualReview.pending))
             && t.requiresManual === (result.requiresManual ?? null)
             && answer === 'сдал тест в Тестли' && v === verdict)
         }

@@ -63,7 +63,13 @@ export default function HomeworkAttemptPanel({ result, status, studentId, lesson
       {heading}
     </strong>
     {result.pending && <>
-      {result.testlyPendingPoints !== undefined && <p>
+      {result.testlyManualReview && <>
+        {result.testlyManualReview.max > 0 && <p>
+          {t('Автоматическая часть')} · <strong>{result.testlyManualReview.got} {t('из')} {result.testlyManualReview.max}</strong>
+        </p>}
+        <p>{t('Заданий на ручной проверке')} · <strong>{result.testlyManualReview.pending}</strong></p>
+      </>}
+      {!result.testlyManualReview && result.testlyPendingPoints !== undefined && <p>
         {t('Уже учтено в Тестли')} · <strong>{result.testlyPendingPoints}</strong>
       </p>}
       <p>{t('Работа и вложения получены. Итог появится здесь после проверки преподавателем.')}</p>

@@ -1,4 +1,4 @@
-import type { BasicAnswersPayload } from './basicAnswers'
+import type { BasicAnswersPayload, TestlyManualReview } from './basicAnswers'
 import type { Lesson } from '../data/mockData'
 import { parseLessonSelfAssessment, type LessonSelfAssessment } from './lessonSelfAssessment'
 
@@ -23,6 +23,7 @@ export interface HomeworkResult {
   passingScore: number
   pending?: boolean
   testlyPendingPoints?: number
+  testlyManualReview?: TestlyManualReview
   bestPercent?: number | null
   passed?: boolean
   draft?: boolean
@@ -60,7 +61,7 @@ export function homeworkResult(snapshot: unknown, score: number | null | undefin
   const finalScores = attempts.filter(x => x.score !== null && x.status === 'completed').map(x => x.score!)
   if (percent !== null && status !== 'returned') finalScores.push(percent)
   const bestPercent = finalScores.length ? Math.max(...finalScores) : null
-  return { grading, percent, passingScore, pending, testlyPendingPoints, bestPercent, selfAssessment: parseLessonSelfAssessment(a?.selfAssessment),
+  return { grading, percent, passingScore, pending, testlyPendingPoints, testlyManualReview: pendingTest?.manualReview, bestPercent, selfAssessment: parseLessonSelfAssessment(a?.selfAssessment),
     passed: bestPercent !== null && bestPercent >= passingScore,
     autoTestlyRework: status === 'returned' && external.some(row => row.testly?.autoRework === true),
     draft: a?.draft, attemptId: a?.attemptId, testlyKey: a?.testlyKey, attempts,

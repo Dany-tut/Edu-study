@@ -87,3 +87,14 @@ assert.equal(final.testlyPendingPoints, undefined)
 assert.equal(homeworkDisplayScore(final), 89)
 assert.equal(final.passed, true)
 console.log('PASS: pending Testly points are visible separately from the final homework score')
+const aggregated = { got: 10, max: 11, pending: 3 }
+const withReview = applyTestlyResult(manualTest, 'test',
+  { state: 'submitted', got: 10, max: 19, pending: true, manualReview: aggregated, submittedAt: at }, 'submitted')
+assert.deepEqual(homeworkResult(withReview.attachments, null, 'submitted').testlyManualReview, aggregated)
+const oldSender = { state: 'submitted', got: 10, max: 19, pending: true, submittedAt: at }
+const sameAttempt = applyTestlyResult(withReview.attachments, 'test', oldSender, 'submitted')
+assert.deepEqual((sameAttempt?.attachments ?? withReview.attachments).rows[0].testly.manualReview, aggregated)
+const scored = applyTestlyResult(withReview.attachments, 'test',
+  { ...oldSender, got: 17, pending: false }, 'submitted')
+assert.equal(scored.attachments.rows[0].testly.manualReview, undefined)
+assert.equal(homeworkResult(scored.attachments, scored.score, 'submitted').percent, 89)

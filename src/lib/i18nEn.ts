@@ -696,6 +696,8 @@ export const EN: Record<string, string> = {
   "Работа и вложения получены. Итог появится здесь после проверки преподавателем.": "Your homework and attachments were received. Your final result will appear here after your teacher reviews them.",
   "Развёрнутые ответы проверит преподаватель в Тестли.": "Your teacher will grade the written answers in Testly.",
   "Тест отправлен на проверку": "Test submitted for review",
+  "Автоматическая часть": "Automatically graded",
+  "Заданий на ручной проверке": "Questions awaiting manual grading",
   "Уже учтено в Тестли": "Points already recorded in Testly",
   "Итоговый результат появится после проверки всей работы.": "Your final result will appear after the whole homework is graded.",
   "Результат после проверки": "Result after grading",
