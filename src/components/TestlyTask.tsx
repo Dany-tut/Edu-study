@@ -10,6 +10,7 @@ import { useT, useLang } from '../lib/i18n'
 import { TestlyTile } from './TestlyMark'
 import { testlyPresentation } from '../lib/testlyPresentation'
 import TestlyFrame from './TestlyFrame'
+import TestlyReviewReceipt from './TestlyReviewReceipt'
 import type { TestlyDone } from '../lib/testlyEmbed'
 
 /*
@@ -26,11 +27,12 @@ import type { TestlyDone } from '../lib/testlyEmbed'
 // устраняет длинное окно, в котором Искра ещё считает тест начатым.
 const POLL_MS = 5_000
 
-export default function TestlyTask({ test, value, disabled, onChange, onReopen, lessonRef, hideResult, hideReview, showPendingReview }: {
+export default function TestlyTask({ test, value, disabled, onChange, onReopen, lessonRef, hideResult, hideReview, singleTest, receiptAbove }: {
   lessonRef?: string
   hideResult?: boolean
   hideReview?: boolean
-  showPendingReview?: boolean
+  singleTest?: boolean
+  receiptAbove?: boolean
   test: TestlyRef | undefined
   value: string | undefined
   disabled?: boolean
@@ -148,7 +150,10 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
   }
 
   const { doneAt, score, started, pending, progress, percent } = testlyPresentation(hideResult && attempt ? { ...attempt, got: undefined, max: undefined, pending: true, review: undefined } : attempt, hideResult ? undefined : value)
-  const manualReview = showPendingReview && attempt?.state === 'submitted' && attempt.pending ? attempt.manualReview : undefined
+  if (singleTest && !offline && !sessionError && !embedUrl) {
+    if (receiptAbove && (!attempt || (attempt.state === 'submitted' && attempt.pending))) return null
+    if (attempt?.state === 'submitted' && attempt.pending) return <TestlyReviewReceipt review={attempt.manualReview} />
+  }
   const statusLabel = sessionError ? t('Требуется вход') : offline ? t('Нет связи')
     : doneAt !== null ? pending ? t('Тест отправлен на проверку') : t('Тест сдан')
     : started ? t('В процессе') : t('Не начат')
@@ -214,10 +219,6 @@ export default function TestlyTask({ test, value, disabled, onChange, onReopen, 
               </div>
             </div>
           )}
-          {manualReview && <div style={{ display: 'grid', gap: 4, fontSize: 13, color: 'var(--color-text-2)' }}>
-            {manualReview.max > 0 && <p>{t('Автоматическая часть')} · <strong>{manualReview.got} {t('из')} {manualReview.max}</strong></p>}
-            <p>{t('Заданий на ручной проверке')} · <strong>{manualReview.pending}</strong></p>
-          </div>}
           {doneAt !== null && pending && <p style={{ fontSize: 13, color: 'var(--color-text-2)' }}>{t('Развёрнутые ответы проверит преподаватель в Тестли.')}</p>}
           {!pending && progress && (
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>

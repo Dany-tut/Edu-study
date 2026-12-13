@@ -8,6 +8,7 @@ import type { Lesson } from '../data/mockData'
 import { startHomeworkRetake } from '../lib/homeworkAttempts'
 import type { BasicAnswersPayload } from '../lib/basicAnswers'
 import LessonSelfAssessment from './LessonSelfAssessment'
+import TestlyReviewReceipt from './TestlyReviewReceipt'
 
 export default function HomeworkAttemptPanel({ result, status, studentId, lessonRef, kind, readOnly, onRetake }: {
   result?: HomeworkResult; status?: string; studentId: string; lessonRef: string; kind?: Lesson['kind'];
@@ -43,6 +44,13 @@ export default function HomeworkAttemptPanel({ result, status, studentId, lesson
     return () => { gone = true }
   }, [intro, verdictKey, wave])
   if (!result || (!result.attemptId && !result.pending && result.percent === null)) return null
+  if (result.testlyPending) return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <TestlyReviewReceipt review={result.testlyManualReview} points={result.testlyPendingPoints} />
+      {(!readOnly || result.selfAssessment) && <LessonSelfAssessment key={result.attemptId}
+        readOnly={readOnly} lessonId={lessonRef} studentId={studentId} status={status} result={result} />}
+    </div>
+  )
   const score = homeworkDisplayScore(result)
   let heading = t('Работа отправлена')
   if (status === 'returned') heading = t('Возвращено на доработку')
@@ -62,18 +70,7 @@ export default function HomeworkAttemptPanel({ result, status, studentId, lesson
     <strong ref={headingRef} style={{alignSelf:'flex-start',color: result.pending || intro ? 'var(--color-peach-text)' : result.passed ? 'var(--color-green-text)' : 'var(--color-text)'}}>
       {heading}
     </strong>
-    {result.pending && <>
-      {result.testlyManualReview && <>
-        {result.testlyManualReview.max > 0 && <p>
-          {t('Автоматическая часть')} · <strong>{result.testlyManualReview.got} {t('из')} {result.testlyManualReview.max}</strong>
-        </p>}
-        <p>{t('Заданий на ручной проверке')} · <strong>{result.testlyManualReview.pending}</strong></p>
-      </>}
-      {!result.testlyManualReview && result.testlyPendingPoints !== undefined && <p>
-        {t('Уже учтено в Тестли')} · <strong>{result.testlyPendingPoints}</strong>
-      </p>}
-      <p>{t('Работа и вложения получены. Итог появится здесь после проверки преподавателем.')}</p>
-    </>}
+    {result.pending && <p>{t('Работа и вложения получены. Итог появится здесь после проверки преподавателем.')}</p>}
     <LessonSelfAssessment key={`${lessonRef}:${result.attemptId}`} readOnly={readOnly} lessonId={lessonRef} studentId={studentId} status={status} result={result} />
     {status !== 'returned' && !result.pending && !result.draft && score !== null && score < result.passingScore && <p>{t('Ниже проходного балла')} · {t('порог')} {result.passingScore}%</p>}
     {onRetake && canRetakeHomework(result,status) && <button data-hover="layer" type="button" onClick={retry} disabled={busy} style={{padding:'12px 18px',borderRadius:14,border:0,background:'var(--grad-purple)',color:'#fff',fontWeight:700,cursor:'pointer'}}><OpticalText as="iskra-button-label">{busy ? t('Открываем попытку…') : t('Пройти заново')}</OpticalText></button>}

@@ -2083,6 +2083,11 @@ function StudentHomeworkFlow({
   // У подключённого теста свой результат и разбор. Не дублируем его общей
   // оценкой и не считаем целый тест одним неверным ответом.
   const onlyTestly = basicQuestions.length > 0 && basicQuestions.every(q => qType(q) === 'testly')
+  const singleTestly = onlyTestly && basicQuestions.length === 1
+  const testlyReceiptShown = singleTestly && !!basicProgress?.result?.testlyPending
+  useEffect(() => {
+    if (testlyReceiptShown) setShowResultModal(current => current === 'basic' ? null : current)
+  }, [testlyReceiptShown, showResultModal])
   // Словарь урока — это сами flashcard-задания домашки, показанные лицом и
   // оборотом до начала решения (см. VocabIntro). Отдельного списка слов у урока
   // нет, и заводить его значило бы держать одно слово в двух местах.
@@ -3300,7 +3305,7 @@ function StudentHomeworkFlow({
   }
 
   const jumpToSummary = () => {
-    if (onlyTestly) jumpToQuestion(basicQuestions[0].id)
+    if (onlyTestly && !testlyReceiptShown) jumpToQuestion(basicQuestions[0].id)
     else summaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   const autoTestlyRework = basicProgress?.result?.autoTestlyRework
@@ -3381,7 +3386,7 @@ function StudentHomeworkFlow({
     </HomeworkViewportChrome>
     <HomeworkViewportChrome>
     <AnimatePresence>
-      {showResultModal && (
+      {showResultModal && !(showResultModal === 'basic' && testlyReceiptShown) && (
         <ResultModal
           context={showResultModal}
           score={showResultModal === 'basic' && !homeworkResult(buildBasicSnapshot(), basicScore).pending ? basicScore : undefined}
@@ -3720,7 +3725,7 @@ function StudentHomeworkFlow({
               {/* Итоги сдачи. До этого сданная домашка оставляла ученика в том же
                   списке заданий: балл был, а «сколько ошибок, каких именно и что
                   делать дальше» — нет, и он просто закрывал вкладку. */}
-              {(state.basicSubmitted || basicProgress?.result?.percent != null || !!(basicProgress?.result?.attemptCount ?? basicProgress?.result?.attempts?.length)) && <section tabIndex={-1} ref={summaryRef} style={{ scrollMarginTop: 96 }}>
+              {(state.basicSubmitted || basicProgress?.result?.testlyPending || basicProgress?.result?.percent != null || !!(basicProgress?.result?.attemptCount ?? basicProgress?.result?.attempts?.length)) && <section tabIndex={-1} ref={summaryRef} style={{ scrollMarginTop: 96 }}>
                 <HomeworkAttemptPanel result={basicProgress?.result} status={basicProgress?.status}
                   studentId={ownerStudentIdFor(subject)} lessonRef={lessonId}
                   onRetake={autoTestlyRework ? undefined : async draft => {
@@ -3891,7 +3896,7 @@ function StudentHomeworkFlow({
 
                 return (
                   <React.Fragment key={question.id}>
-                  {opensPart && (
+                  {opensPart && !testlyReceiptShown && (
                     <SectionHeader
                       part={partIdx + 1}
                       count={partQuestions.length}
@@ -3910,9 +3915,11 @@ function StudentHomeworkFlow({
                       // на мобилке задание рисуется прямо на фоне страницы.
                       gap: 14,
                       padding: '4px 0 8px',
+                      display: testlyReceiptShown ? 'none' : undefined,
                     } : {
                       gap: 14,
                       padding: 20,
+                      display: testlyReceiptShown ? 'none' : undefined,
                       borderRadius: 24,
                       background: 'rgba(var(--glass-rgb), 0.96)',
                       border: showVerdict
@@ -4273,7 +4280,8 @@ function StudentHomeworkFlow({
                       lessonRef={lessonId}
                       hideResult={basicReviewCount > 0 || !!basicProgress?.result?.pending}
                       hideReview={autoTestlyRework}
-                      showPendingReview={onlyTestly && !basicProgress?.result?.testlyManualReview}
+                      singleTest={singleTestly}
+                      receiptAbove={testlyReceiptShown}
                       test={question.testly}
                       value={selectedAnswer}
                       disabled={locked}
