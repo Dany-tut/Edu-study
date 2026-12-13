@@ -1,7 +1,11 @@
 .testly-review-receipt {
+  --receipt-radius: 24px;
+  --receipt-inset: 24px;
+  --receipt-icon: 44px;
+  --receipt-gap: 14px;
   container: testly-review / inline-size;
   border: 1px solid var(--color-border-soft);
-  border-radius: 24px;
+  border-radius: var(--receipt-radius);
   background: var(--color-bg-input);
   color: var(--color-text);
 }
@@ -10,17 +14,17 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: clamp(16px, 4vw, 24px);
+  gap: var(--receipt-gap);
+  padding: 20px var(--receipt-inset);
   background: var(--color-purple-soft);
-  border-radius: 23px 23px 0 0;
+  border-radius: calc(var(--receipt-radius) - 1px) calc(var(--receipt-radius) - 1px) 0 0;
 }
 
 .testly-review-success {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--receipt-icon);
+  height: var(--receipt-icon);
   border-radius: 14px;
   background: var(--color-bg-input);
   color: var(--color-purple-text);
@@ -59,16 +63,17 @@
 .testly-review-score > span { font-size: 12px; font-weight: 600; }
 
 .testly-review-footer {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px clamp(16px, 4vw, 24px);
+  display: grid;
+  grid-template-columns: var(--receipt-icon) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--receipt-gap);
+  padding: 14px var(--receipt-inset);
   color: var(--color-text-2);
   font-size: 13px;
   line-height: 1.35;
 }
 
-.testly-review-footer svg { flex: none; color: var(--color-text-3); }
+.testly-review-footer svg { justify-self: center; color: var(--color-text-3); }
 
 @container testly-review (max-width: 430px) {
   .testly-review-main { grid-template-columns: auto minmax(0, 1fr); }
@@ -81,5 +86,5 @@
 
 @container testly-review (max-width: 330px) {
   .testly-review-success { width: 36px; height: 36px; border-radius: 11px; }
-  .testly-review-main { gap: 10px; }
+  .testly-review-main, .testly-review-footer { --receipt-icon: 36px; --receipt-gap: 10px; }
 }
