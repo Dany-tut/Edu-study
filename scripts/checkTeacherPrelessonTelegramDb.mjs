@@ -39,16 +39,17 @@ try {
     '20261212080000_teacher_prelesson_telegram.sql',
     '20261214090000_teacher_digest_dual_time.sql',
     '20261214115100_teacher_digest_meridiem.sql',
+    '20261214115600_teacher_digest_time_punctuation.sql',
   ]) await db.exec(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'))
 
   const labels = await rows(`select
-    iskra_private.teacher_digest_time('2026-12-14 11:29:00+00','Asia/Bangkok') as thailand,
+    iskra_private.teacher_digest_time('2026-12-14 12:03:00+00','Asia/Bangkok') as thailand,
     iskra_private.teacher_digest_time('2026-12-14 13:00:00+00','Europe/Moscow') as moscow,
     iskra_private.teacher_digest_time('2026-12-14 17:05:00+00','Asia/Bangkok') as midnight`)
   assert.deepEqual(labels[0], {
-    thailand: '6:29 p.m. · 18:29 (14:29 МСК)',
-    moscow: '4:00 p.m. · 16:00 МСК',
-    midnight: '12:05 a.m. · 00:05 (20:05 МСК, 14.12)',
+    thailand: '7:03 PM | 19:03 · (15:03 МСК)',
+    moscow: '4:00 PM | 16:00 МСК',
+    midnight: '12:05 AM | 00:05 · (20:05 МСК, 14.12)',
   })
 
   await db.query('insert into auth.users values ($1,\'{"timezone":"Asia/Bangkok"}\'),($2,\'{}\')', [teacher, unlinked])
@@ -79,7 +80,7 @@ try {
   assert.equal(await plan(now), 0)
   const queued = await rows('select schedule_id,body from iskra_private.teacher_lesson_digests order by schedule_id')
   assert.deepEqual(queued.map(row => row.schedule_id), [id(11), id(12)])
-  assert.match(queued[0].body, /^\d{1,2}:\d{2} [ap]\.m\. · \d{2}:\d{2} \(\d{2}:\d{2} МСК(?:, \d{2}\.\d{2})?\) · Живой урок/)
+  assert.match(queued[0].body, /^\d{1,2}:\d{2} [AP]M \| \d{2}:\d{2} · \(\d{2}:\d{2} МСК(?:, \d{2}\.\d{2})?\) · Живой урок/)
   assert.match(queued[0].body, /Добавить материалы/)
   assert.match(queued[1].body, /Проверьте привязку/)
   assert.equal((await rows('select count(*)::int as n from notifications'))[0].n, 0)
@@ -129,8 +130,8 @@ try {
   assert.equal(dailyDigests.length, 2)
   assert.equal(dailyDigests[0].title, 'Уроки завтра')
   assert.equal(dailyDigests[1].title, 'Уроки сегодня')
-  assert.match(dailyDigests[0].body, /12:05 a\.m\. · 00:05 \(20:05 МСК, \d{2}\.\d{2}\) · Живой урок/)
-  assert.match(dailyDigests[1].body, /12:00 p\.m\. · 12:00 \(08:00 МСК\) · Живой урок/)
+  assert.match(dailyDigests[0].body, /12:05 AM \| 00:05 · \(20:05 МСК, \d{2}\.\d{2}\) · Живой урок/)
+  assert.match(dailyDigests[1].body, /12:00 PM \| 12:00 · \(08:00 МСК\) · Живой урок/)
   assert.equal((await rows("select count(*)::int as n from notifications where type='lesson_readiness'"))[0].n, 2)
   assert.equal((await rows("select has_function_privilege('authenticated','iskra_private.teacher_prelesson_plan(timestamptz)','EXECUTE') as allowed"))[0].allowed, false)
   const dispatch = (await rows("select pg_get_functiondef('public.reminders_dispatch()'::regprocedure) as definition"))[0].definition
