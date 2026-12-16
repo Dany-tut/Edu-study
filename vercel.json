@@ -11,6 +11,58 @@
       "installCommand": "npm ci"
     }
   },
+  "redirects": [
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.10.dmg",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.10.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.11.dmg",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.11.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.12.dmg",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.12.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.4.zip",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.4.zip",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.5.dmg",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.5.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.5.zip",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.5.zip",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.6.dmg",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.6.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.7.dmg",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.7.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.8.dmg",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.8.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Iskra-Transcription-Mac-v1.0.9.dmg",
+      "destination": "https://iskra-study.ru/downloads/Iskra-Transcription-Mac-v1.0.9.dmg",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/t/:id",
