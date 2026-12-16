@@ -3,10 +3,11 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import { execSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { copyVercelPublicFiles } from './scripts/archivedInstallerPolicy.mjs'
 
 // Версия сборки. Номер (`1.0.<N>`, N — порядковый номер коммита) штампуется в
 // public/version.json ХУКОМ pre-commit и едет внутри самого коммита, поэтому
@@ -33,13 +34,8 @@ const archiveOnVercel = command === 'build' && process.env.VERCEL === '1'
 const staticRoot = fileURLToPath(new URL('./public', import.meta.url))
 let staticStaging: string | undefined
 if (archiveOnVercel) {
-  const config = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8'))
-  const archived = new Set<string>(config.redirects.map(({ source }: { source: string }) => source))
   staticStaging = mkdtempSync(join(tmpdir(), 'iskra-vercel-static-'))
-  cpSync(staticRoot, staticStaging, {
-    recursive: true,
-    filter: source => !archived.has('/' + relative(staticRoot, source)),
-  })
+  copyVercelPublicFiles(staticRoot, staticStaging)
 }
 return {
   publicDir: staticStaging ?? staticRoot,
