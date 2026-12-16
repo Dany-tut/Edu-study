@@ -15,6 +15,7 @@ import { prepareFullPreservedSnapshot } from '../../src/lib/courseFullPreservati
 import { prepareFullDispatch as prepareFullContentDispatch, advanceConfirmedFull as advanceFullContentDispatch } from '../../src/lib/courseFullAcknowledgement'
 import { buildWholeWitnessPublicationArgs, prepareConfirmedPublicationDispatch, advanceConfirmedPublication } from '../../src/lib/coursePublicationConfirmed'
 import { ordinaryContentDelta, ordinaryContentPlan, noCourseAccessIntents } from '../../src/lib/courseOrdinaryDelta'
+import { rebindDraftRecordings } from '../../src/lib/recordingCopy'
 import { enqueueChapterSave } from '../../src/lib/chapterSaveQueue'
 import { plainTitle } from '../../src/lib/lessonKey'
 import { theoryToParagraphs } from '../../src/lib/theoryImages'
@@ -232,7 +233,7 @@ for (const race of ['none','remote-before-choice','remote-before-write','close',
       data:{id:original.courseId,created_by:original.ownerId,updated_at:race==='mixed'?second:clock,course_modules:modules,
         lessons:original.lessons.map((r,i)=>({...rawLessons[i],id:r.id,short_id:r.shortId,module_id:r.moduleId,updated_at:clock}))},error:null,
     }}}}},
-    stampKey,courseDraftIntent,applyCourseDraftIntent,normalizeLegacyDraftFiles,isAmbiguousLegacyRecovery,
+    stampKey,courseDraftIntent,applyCourseDraftIntent,normalizeLegacyDraftFiles,isAmbiguousLegacyRecovery,rebindDraftRecordings,
     reconcileCourse:fn=>{visible=fn(visible)}, buildConflict:async(_key,_c,stamp)=>({stamp}),noteSaveFailure:()=>{},
     classifyCourseSaveFailure,courseSaveCause:()=> 'Could not save',
     runAutosave:async c=>{if(race==='remote-before-write')clock=second;return client.write(c)},

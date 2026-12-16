@@ -4,6 +4,8 @@
 // сама ставит ссылку в урок. Отсюда — только чтение статусов и подтверждения.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
+import { isDriveFileLink, r2CachedUrl } from './videoSource'
+import { recordingCopy } from './recordingCopy'
 
 const MEDIA_SYNC = 'https://api.iskra-study.ru/media-sync'
 
@@ -163,30 +165,40 @@ export const formatBytes = (n: number | null | undefined) => {
   return n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1).replace('.', ',')} ГБ` : `${Math.max(1, Math.round(n / 1024 ** 2))} МБ`
 }
 
-/** Перенос одиночной ссылки Google Диска этого урока в R2 (kind 'single').
- *  Включён, пока в уроке ссылка на файл Диска; пока копируем — опрос раз в 10 с. */
-export function useLessonDriveCopy(lessonShortId: string | undefined, enabled: boolean) {
+// Poll only while importing from Drive. A lesson already on R2 needs a single
+// reverse lookup so that drafts made before the import survive reopening.
+export function useLessonDriveCopy(lessonShortId: string | undefined, source: string | undefined) {
+  const url = source?.trim() ?? ''
+  const drive = isDriveFileLink(url)
   const [item, setItem] = useState<RecordingItem | null>(null)
-  const [misses, setMisses] = useState(0)
-  useEffect(() => { setMisses(0) }, [enabled, lessonShortId])
-  const refresh = useCallback(async () => {
-    if (!enabled || !lessonShortId) { setItem(null); return }
-    const { data } = await supabase.from('recording_import_items')
-      .select('id, kind, source_id, lesson_id, provider_file_id, file_name, size_bytes, match_kind, status, error, expected_old_url, media_url, updated_at, lessons!inner(short_id)')
-      .eq('kind', 'single').eq('lessons.short_id', lessonShortId).order('updated_at', { ascending: false }).limit(1)
-    const row = (data?.[0] ?? null) as (RecordingItem & { lessons?: unknown }) | null
-    setItem(row ? { ...row, lesson_short_id: lessonShortId } : null)
-    if (!row) setMisses(n => n + 1)
-  }, [enabled, lessonShortId])
-  useEffect(() => { void refresh() }, [refresh])
-  const busy = !!item && ACTIVE.includes(item.status)
-  // Триггер ставит урок в очередь при сохранении ссылки: первые секунды строки
-  // может ещё не быть — переспрашиваем, пока статус не «готово»/«ошибка».
-  const waiting = enabled && (busy || (!item && misses < 6))
   useEffect(() => {
-    if (!waiting) return
-    const timer = setInterval(() => { void refresh() }, 10000)
-    return () => clearInterval(timer)
-  }, [waiting, refresh])
-  return item
+    if (!lessonShortId || (!drive && !r2CachedUrl(url))) { setItem(null); return }
+    let active = true
+    let misses = 0
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh(shortId: string) {
+      const { data, error } = await supabase.from('recording_import_items')
+        .select('id, kind, source_id, lesson_id, provider_file_id, file_name, size_bytes, match_kind, status, error, expected_old_url, media_url, updated_at, lessons!inner(short_id)')
+        .eq('kind', 'single').eq('lessons.short_id', shortId).eq(drive ? 'expected_old_url' : 'media_url', url)
+        .order('updated_at', { ascending: false }).limit(1)
+      if (!active) return
+      const row = (data?.[0] ?? null) as RecordingItem | null
+      if (!error) setItem(row ? { ...row, lesson_short_id: shortId } : null)
+      if (error ? ++misses < 3 : drive && (row ? ACTIVE.includes(row.status) : ++misses < 6)) {
+        timer = setTimeout(() => void refresh(shortId), 10000)
+      }
+    }
+    void refresh(lessonShortId)
+    return () => { active = false; clearTimeout(timer) }
+  }, [drive, url, lessonShortId])
+  if (!item || item.lesson_short_id !== lessonShortId) return null
+  return item.expected_old_url === url || item.media_url === url ? item : null
+}
+
+export async function verifyRecordingCopy(id: string, shortId: string, from: string, to: string, signal: AbortSignal) {
+  const { data, error } = await supabase.from('recording_import_items')
+    .select('kind,status,expected_old_url,media_url')
+    .eq('lesson_id', id).eq('kind', 'single').eq('status', 'applied')
+    .eq('expected_old_url', from).eq('media_url', to).abortSignal(signal).maybeSingle()
+  return !error && data ? recordingCopy({ ...data, lesson_short_id: shortId }, shortId, to) : null
 }

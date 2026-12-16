@@ -14,6 +14,7 @@ import { taxonCase } from '../../lib/taxonCase'
 import { SlideRegionPicker, PRESET_BOXES, rememberRegion, rememberedRegion } from './SlideRegionPicker'
 import { reportSlideChapterIssue, slideChapterNotice, type SlideNotice, type SlideStats } from '../../lib/slideChapterCheck'
 import { hasChapterVariant, prepareSlideChapters, sentenceTitle, type ChapterVariants, type ChapterControls, type ChapterMode } from '../../lib/chapterVariants'
+import { copiedSource } from '../../lib/recordingCopy'
 import { sameChapterProjection, transcriptionChapterState, type ChapterDraft } from '../../lib/transcriptionChapterDraft'
 import type { LessonTimecode } from '../../data/lessonContent'
 import { MODULE_DOWNLOAD_URL, appNeedsManualUpdate, useModuleState, readModule, updateModule } from '../../lib/transcriptionModuleUpdate'
@@ -310,6 +311,8 @@ type Pending = { id: string; source: string; fileSignature?: string; mode?: Tran
 const megabytes = (bytes: number) => (bytes / 1048576).toFixed(1) + ' МБ'
 const fileSignature = (file: File) => JSON.stringify([file.name, file.size, file.lastModified])
 type Props = { owner: string; lessonKey: string; source: string; file?: File | null
+  /** Original URL of the same lesson's verified, completed Drive import. */
+  copiedFrom?: string
   /** Склеенная запись (монтаж урока): файлы по порядку со сдвигом на общей шкале. */
   parts?: RecordingPart[]
   /** Тот же ролик с компьютера при уроке со ссылкой: модуль берёт его, а не
@@ -330,10 +333,11 @@ type Props = { owner: string; lessonKey: string; source: string; file?: File | n
   recap?: RecapControl
   recapSignal?: number }
 
-function readPending(owner: string, lessonKey: string, source: string, file?: File | null): Pending | null {
+function readPending({ owner, lessonKey, source, file, copiedFrom }: Pick<Props, 'owner' | 'lessonKey' | 'source' | 'file' | 'copiedFrom'>): Pending | null {
   try {
     const job = JSON.parse(localStorage.getItem('iskra.transcription.job.' + JSON.stringify([owner, lessonKey])) || 'null')
-    return job?.source === source.trim() && typeof job.id === 'string' && (!file || job.fileSignature === fileSignature(file)) ? job : null
+    const current = copiedSource(job, copiedFrom, source.trim())
+    return current?.source === source.trim() && typeof current.id === 'string' && (!file || current.fileSignature === fileSignature(file)) ? current : null
   } catch { return null }
 }
 
@@ -438,7 +442,7 @@ export type TranscriptionJobView = { steps: string[]; current: number; stage: st
 export type TranscriptionStatus = { state: 'idle' | 'running' | 'ready'; job?: TranscriptionJobView; start: () => void; show: () => void }
 type ActionProps = Props & { children: (action: React.ReactNode, rail?: TranscriptRail, chapters?: ChapterControls, status?: TranscriptionStatus) => React.ReactNode }
 export function TranscriptionAction(props: ActionProps) {
-  return <TranscriptionActionState key={JSON.stringify([props.owner, props.lessonKey, props.source.trim(), props.file ? fileSignature(props.file) : null])} {...props} />
+  return <TranscriptionActionState key={JSON.stringify([props.owner, props.lessonKey, props.copiedFrom ?? props.source.trim(), props.file ? fileSignature(props.file) : null])} {...props} />
 }
 
 function TranscriptionActionState(props: ActionProps) {
@@ -447,7 +451,7 @@ function TranscriptionActionState(props: ActionProps) {
   const storageKey = 'iskra.transcription.job.' + JSON.stringify([props.owner, jobKey])
   const [slidesNotice, setSlidesNotice] = useState<SlideNotice | null>(null)
   const [attemptFailure, setAttemptFailure] = useState(() => {
-    const job = readPending(props.owner, jobKey, props.source, props.file)
+    const job = readPending(props)
     return job?.dismissed ? '' : job?.failure ?? ''
   })
   const alive = useRef(true)
@@ -455,7 +459,11 @@ function TranscriptionActionState(props: ActionProps) {
   const [requestedMode, setRequestedMode] = useState<TranscriptionMode>('text')
   const signature = props.file ? fileSignature(props.file) : undefined
   const oldVariantsKey = storageKey + '.chapter-variants'
-  const variantsKey = storageKey + '.' + JSON.stringify([props.source.trim(), signature ?? null]) + '.chapter-variants'
+  const source = props.source.trim()
+  const variantKey = (url: string) => storageKey + '.' + JSON.stringify([url, signature ?? null]) + '.chapter-variants'
+  const variantsKey = variantKey(source)
+  const priorKey = props.copiedFrom && variantKey(props.copiedFrom)
+  const bind = <T extends { source: string }>(value: T) => copiedSource(value, props.copiedFrom, source)
   const [correctionNotice, setCorrectionNotice] = useState('')
   async function syncCorrections() {
     try { const pending = pendingCorrections(props.owner).length; await flushCorrections(props.owner); setCorrectionNotice(pending ? 'Исправления сохранены' : '') }
@@ -481,7 +489,10 @@ function TranscriptionActionState(props: ActionProps) {
     const read = (key: string) => {
       try { return JSON.parse(localStorage.getItem(key) || 'null') } catch { return null }
     }
-    return { saved: (read(variantsKey) ?? read(oldVariantsKey)) as ChapterDraft | null, oldTranscript: read(storageKey + '.draft'), oldSlides: read(storageKey + '.slides-draft') }
+    const current = read(variantsKey), prior = priorKey && read(priorKey)
+    const saved = prior && prior.source === props.copiedFrom && (!current || prior.revision > current.revision)
+      ? prior : current ?? read(oldVariantsKey)
+    return { saved: saved as ChapterDraft | null, oldTranscript: read(storageKey + '.draft'), oldSlides: read(storageKey + '.slides-draft') }
   })
   const [edited, setEdited] = useState<ChapterDraft | null>(restored.saved)
   const [ack, setAck] = useState<{ value: ChapterVariants; previous: LessonTimecode[]; revision: number } | null>(null)
@@ -492,16 +503,17 @@ function TranscriptionActionState(props: ActionProps) {
     // while its parent is propagating the committed chapter revision.
     const remote = props.chapterVariants?.source === props.source.trim() ? props.chapterVariants : undefined
     const acknowledged = ack && ack.revision === (remote?.revision ?? 0) &&
-      sameChapterProjection(ack.previous, props.existingChapters ?? props.existing?.timecodes ?? []) ? ack.value : undefined
+      sameChapterProjection(ack.previous, props.existingChapters ?? props.existing?.timecodes ?? []) ? bind(ack.value) : undefined
     return transcriptionChapterState({
       source: props.source.trim(), signature, remote: acknowledged ?? remote,
       published: acknowledged ? acknowledged[acknowledged.active] : props.existingChapters,
-      transcriptCodes: props.existing?.timecodes, saved: edited,
-      oldTranscript: ack ? null : restored.oldTranscript, oldSlides: ack ? null : restored.oldSlides,
+      transcriptCodes: props.existing?.timecodes, saved: edited && bind(edited),
+      oldTranscript: !ack && restored.oldTranscript ? { ...restored.oldTranscript, transcript: bind(restored.oldTranscript.transcript) } : null,
+      oldSlides: ack ? null : bind(restored.oldSlides),
     })
-  }, [props.source, signature, props.chapterVariants, props.existingChapters, props.existing?.timecodes, edited, ack, restored])
+  }, [props.source, props.copiedFrom, signature, props.chapterVariants, props.existingChapters, props.existing?.timecodes, edited, ack, restored])
   const [view, setView] = useState<'entry' | 'setup' | 'review' | 'preview'>(() => {
-    const job = readPending(props.owner, jobKey, props.source, props.file)
+    const job = readPending(props)
     return connected && job && !job.dismissed && !(job.failure && (props.existing || props.existingChapters?.length)) && (job.mode === 'slides' ? !localStorage.getItem(storageKey + '.slides-draft') : !localStorage.getItem(storageKey + '.draft')) ? 'review' : 'entry'
   })
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -514,17 +526,19 @@ function TranscriptionActionState(props: ActionProps) {
     catch { setLocalSaveFailed(true) }
   }
   const draftKey = storageKey + '.draft'
-  const [working, setWorking] = useState<LocalDraft | null>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(draftKey) || 'null')
-      return saved?.transcript?.source === props.source.trim() && saved.fileSignature === signature && readTranscript(saved.transcript) && Array.isArray(saved.timecodes) ? { ...saved, transcript: readTranscript(saved.transcript) } : null
-    } catch { return null }
+  const [localDraft, setWorking] = useState<LocalDraft | null>(() => {
+    const saved = restored.oldTranscript
+    const transcript = readTranscript(bind(saved?.transcript))
+    return transcript && transcript.source === source && saved.fileSignature === signature && Array.isArray(saved.timecodes) ? { ...saved, transcript } : null
   })
+  const working = useMemo(() => localDraft && { ...localDraft, transcript: bind(localDraft.transcript) },
+    [localDraft, props.copiedFrom, source])
   const [localSaveFailed, setLocalSaveFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState('')
   const draft = working ?? props.existing
   function change(value: LocalDraft) {
+    value = { ...value, transcript: bind(value.transcript) }
     editRevision.current++
     setFailed(''); setWorking(value)
     try { localStorage.setItem(draftKey, JSON.stringify({...value, fileSignature: props.file ? fileSignature(props.file) : undefined})); setLocalSaveFailed(false) }
@@ -533,12 +547,14 @@ function TranscriptionActionState(props: ActionProps) {
   const apply = async () => {
     if ((!working && !chapterDirty) || saving) return
     const dispatched = editRevision.current
-    const storedAtDispatch = [variantsKey, oldVariantsKey, storageKey + '.slides-draft', storageKey, draftKey].map(key => {
+    const storedAtDispatch = [variantsKey, ...(priorKey ? [priorKey] : []), oldVariantsKey, storageKey + '.slides-draft', storageKey, draftKey].map(key => {
       const raw = localStorage.getItem(key)
       try {
         const item = raw && JSON.parse(raw)
-        const source = item?.source ?? item?.transcript?.source
-        return [key, source === props.source.trim() && item.fileSignature === signature ? raw : null] as const
+        const url = item?.source ?? item?.transcript?.source
+        const matches = url === source || (!!props.copiedFrom && url === props.copiedFrom)
+        const newer = typeof item?.revision === 'number' && item.revision > variants.revision
+        return [key, matches && !newer && item.fileSignature === signature ? raw : null] as const
       } catch { return [key, null] as const }
     })
     setSaving(true)
@@ -559,7 +575,7 @@ function TranscriptionActionState(props: ActionProps) {
     } catch (error) { setFailed(error instanceof Error && error.message ? error.message : 'Сохранение не подтверждено. Черновик сохранён — повторите попытку.') }
     finally { setSaving(false) }
   }
-  if (!props.owner || (!props.source && !props.file && !draft && !readPending(props.owner, jobKey, props.source))) return <>{props.children(null)}</>
+  if (!props.owner || (!props.source && !props.file && !draft && !readPending(props))) return <>{props.children(null)}</>
   // Запуск и ход расшифровки — окном поверх вкладки (концепт стр. 36, путь A).
   // Пока задание идёт, окно можно закрыть: Review остаётся смонтированным
   // скрытым и опрашивает модуль, а ход показывает карточка «Разбор».
@@ -567,7 +583,7 @@ function TranscriptionActionState(props: ActionProps) {
   const closeSheet = () => {
     if (view === 'review' && running) { setSheetOpen(false); return }
     if (view === 'review') {
-      const job = readPending(props.owner, jobKey, props.source, props.file)
+      const job = readPending(props)
       if (job?.failure) { localStorage.setItem(storageKey, JSON.stringify({...job, dismissed:true})); setAttemptFailure('') }
     }
     setSheetOpen(false); setView('entry')
@@ -598,7 +614,7 @@ function TranscriptionActionState(props: ActionProps) {
       changeVariants(variants)
       if (localStorage.getItem(variantsKey)) localStorage.removeItem(storageKey + '.slides-draft')
     }
-    const pending = readPending(props.owner, jobKey, props.source, props.file)
+    const pending = readPending(props)
     if (pending && connected) {
       try {
         const state = await localRequest('/jobs/' + pending.id, localStorage.getItem(tokenKey(props.owner)) || '')
@@ -680,9 +696,9 @@ function TranscriptionActionState(props: ActionProps) {
       <p>{attemptFailure}</p>
       <p>Ниже показан ранее сохранённый результат. Эта попытка его не изменила.</p>
       <div className="transcription-recovery-actions">
-        <button type="button" style={btn('M','secondary')} onClick={() => void openMode(readPending(props.owner, jobKey, props.source, props.file)?.mode ?? requestedMode)}><OpticalText as="iskra-button-label">Повторить или выбрать файл</OpticalText></button>
+        <button type="button" style={btn('M','secondary')} onClick={() => void openMode(readPending(props)?.mode ?? requestedMode)}><OpticalText as="iskra-button-label">Повторить или выбрать файл</OpticalText></button>
         <button type="button" style={btn('M','secondary')} onClick={() => {
-          const job = readPending(props.owner, jobKey, props.source, props.file)
+          const job = readPending(props)
           if (job?.failure) localStorage.setItem(storageKey, JSON.stringify({...job, dismissed:true}))
           setAttemptFailure('')
         }}><OpticalText as="iskra-button-label">Скрыть сообщение</OpticalText></button>
@@ -701,12 +717,12 @@ function TranscriptionActionState(props: ActionProps) {
   </>
 }
 
-function Review({ owner, lessonKey, source, file, localFile, parts, subject, lessonTitle, courseTitle, lessonText, initialMode, onSlidesReady, onReady, onClose, onFailed, onStatus }: Props & { onFailed: (message: string) => void; initialMode: TranscriptionMode; onSlidesReady: (chapters: LessonTimecode[], notice: SlideNotice | null) => void; onReady: (result: LocalDraft) => void; onClose: () => void
+function Review({ owner, lessonKey, source, copiedFrom, file, localFile, parts, subject, lessonTitle, courseTitle, lessonText, initialMode, onSlidesReady, onReady, onClose, onFailed, onStatus }: Props & { onFailed: (message: string) => void; initialMode: TranscriptionMode; onSlidesReady: (chapters: LessonTimecode[], notice: SlideNotice | null) => void; onReady: (result: LocalDraft) => void; onClose: () => void
   /** Ход задания для карточки «Разбор»; null — задания нет. */
   onStatus?: (job: TranscriptionJobView | null) => void }) {
   const key = 'iskra.transcription.job.' + JSON.stringify([owner, lessonKey])
   const token = localStorage.getItem(tokenKey(owner)) || ''
-  const [pending, setPending] = useState(() => readPending(owner, lessonKey, source, file))
+  const [pending, setPending] = useState(() => readPending({ owner, lessonKey, source, copiedFrom, file }))
   const [mode, setMode] = useState<TranscriptionMode>(pending?.mode ?? initialMode)
   const [titleRegion, setTitleRegion] = useState(() => pending?.titleRegion ?? rememberedRegion(owner, lessonKey, courseTitle) ?? 'top-left')
   const [presetRegion, setPresetRegion] = useState(() => PRESET_BOXES[titleRegion] ? titleRegion : 'top-left')

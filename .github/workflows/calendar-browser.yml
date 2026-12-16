@@ -21,6 +21,7 @@ jobs:
           node scripts/checkLegacyCoursePreservation.mjs
           node scripts/runBundledFixture.mjs scripts/checkCourseScheduledSaveRecovery.mjs
           node scripts/runBundledFixture.mjs scripts/checkCourseDraftResume.mjs
+          node scripts/runBundledFixture.mjs scripts/checkDriveCopyRecovery.mjs
           node scripts/checkCourseScheduleAtomicDb.mjs
           node scripts/checkCourseCopyDb.mjs
           node scripts/checkCourseGroupHandout.mjs
@@ -34,6 +35,7 @@ jobs:
           node qa/course-atomic-save/hydration-effects.mjs
           node qa/course-atomic-save/restore-effects.mjs
           node qa/course-atomic-save/account-drafts.mjs
+          node scripts/checkTranscriptionChapterRecovery.mjs
         env:
           PLAYWRIGHT_CHANNEL: chromium
       - run: npm run check:calendar-browser

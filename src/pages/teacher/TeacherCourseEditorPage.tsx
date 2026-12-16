@@ -24,7 +24,8 @@ import './lessonRow.css'
 import './teacherCourseEditorLayout.css'
 import { writingFocusLayout } from '../../components/teacher/konspektRich/writingFocusLayout'
 import { LessonRecordingCloud, ModuleRecordingsButton } from '../../components/teacher/ModuleRecordings'
-import { useCourseRecordings, useLessonDriveCopy, type RecordingItem } from '../../lib/recordingImports'
+import { copiedSource, followCourseCopy, rebindDraftRecordings, recordingCopy, singleCopyCandidate, type RecordingCopy } from '../../lib/recordingCopy'
+import { useCourseRecordings, useLessonDriveCopy, verifyRecordingCopy, type RecordingItem } from '../../lib/recordingImports'
 import { isModelRef, modelRefLabel } from '../../lib/models3d/registry'
 import Model3DThumb from '../../components/Model3DThumb'
 import Model3DPicker from '../../components/teacher/Model3DPicker'
@@ -1914,9 +1915,10 @@ function montagePlan(lesson: CELesson) {
 }
 
 export function CenterRecording({
-  lesson, onUpdate, onSaveTranscript, onSaveChapters, onSaveLink, saveUnavailable, courseKey, courseTitle, published, loading, linesSlot, trend, preview = false, subject = '', recapCourse,
+  lesson, verifiedCopy, onUpdate, onSaveTranscript, onSaveChapters, onSaveLink, saveUnavailable, courseKey, courseTitle, published, loading, linesSlot, trend, preview = false, subject = '', recapCourse,
 }: {
   lesson: CELesson
+  verifiedCopy?: RecordingCopy
   /** Предмет курса — словарь расшифровки этого предмета. */
   subject?: string
   /** Название курса — подпись задания в виджете очереди расшифровки. */
@@ -1947,7 +1949,14 @@ export function CenterRecording({
   // Вход здесь и кнопка в окне монтажа ведут в один черновик (useLessonRecap).
   // Собираются по СОХРАНЁННОЙ расшифровке: её читает функция lesson-recap.
   const recapOn = useRecapAvailable()
-  const savedTranscript = !!lesson.transcript?.segments.length && lesson.transcript.source === (lesson.videoUrl?.trim() || '')
+  const driveCopy = useLessonDriveCopy(lesson.persistedShortId, lesson.videoUrl)
+  // A Save may observe completion before the next polling tick. Keep the
+  // same transcription component mounted while the URL changes in React.
+  const copy = verifiedCopy && verifiedCopy.lesson === (lesson.persistedShortId ?? lesson.id) && verifiedCopy.to === lesson.videoUrl
+    ? verifiedCopy : recordingCopy(driveCopy, lesson.persistedShortId, lesson.videoUrl)
+  const copiedFrom = copy?.to === lesson.videoUrl ? copy?.from : undefined
+  const storedTranscript = lesson.transcript && copiedSource(lesson.transcript, copiedFrom, lesson.videoUrl?.trim() ?? '')
+  const savedTranscript = !!storedTranscript?.segments.length && storedTranscript.source === (lesson.videoUrl?.trim() || '')
   const recap = useLessonRecap(recapOn && savedTranscript && owner ? lesson.persistedShortId ?? lesson.id : undefined, recapCourse?.lang ?? '', recapOn)
   const [recapSignal, setRecapSignal] = useState(0)
   const [recapToast, setRecapToast] = useState<{ published: RecapPublished; skipped: string[] } | null>(null)
@@ -2005,17 +2014,11 @@ export function CenterRecording({
   }, [localFile])
   // Файл с компьютера при ссылке — тот же ролик: учитель смотрит и ставит главы
   // по нему (Google Диск в iframe не перематывается), ученики — по ссылке.
-  const linkSource = useMemo(() => lesson.videoUrl ? parseVideoSource(lesson.videoUrl) : undefined, [lesson.videoUrl])
-  // Ссылка на файл Google Диска сама переезжает в R2 (служба iskra-media-sync).
+  // media_sync_finish already wrote the URL. Switching playback is not an
+  // editor edit: do not arm autosave or remount an in-flight transcription.
+  const playbackUrl = copy?.to ?? lesson.videoUrl
+  const linkSource = useMemo(() => parseVideoSource(playbackUrl), [playbackUrl])
   const driveFile = isDriveFileLink(lesson.videoUrl)
-  const driveCopy = useLessonDriveCopy(lesson.persistedShortId, driveFile && !preview)
-  // Служба уже поставила ссылку R2 в базу, а открытый редактор держит старую
-  // ссылку Диска и показывает плеер Google (Дани 01.12). Подхватываем R2 сразу.
-  const appliedUrl = driveCopy?.status === 'applied' ? driveCopy.media_url : null
-  useEffect(() => {
-    if (appliedUrl && driveFile && lesson.videoUrl !== appliedUrl) onUpdate({ ...lesson, videoUrl: appliedUrl })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appliedUrl, driveFile])
   const source = useMemo(() => localFile && localUrl ? { kind: 'file' as const, url: localUrl } : linkSource,
     [localFile, localUrl, linkSource])
   const localInput = useRef<HTMLInputElement>(null)
@@ -2023,9 +2026,9 @@ export function CenterRecording({
   // Первая ссылка к уже открытому файлу (запись без ссылки) его сохраняет.
   const linkedUrl = useRef(lesson.videoUrl)
   useEffect(() => {
-    if (linkedUrl.current && lesson.videoUrl !== linkedUrl.current) setLocalFile(null)
+    if (linkedUrl.current && lesson.videoUrl !== linkedUrl.current && linkedUrl.current !== copiedFrom) setLocalFile(null)
     linkedUrl.current = lesson.videoUrl
-  }, [lesson.videoUrl])
+  }, [lesson.videoUrl, copiedFrom])
   // Ссылка на облачный диск — показываем бренд-логотип и название (приписку).
   const disk = useMemo(() => detectDisk(lesson.videoUrl), [lesson.videoUrl])
   const playerRef = useRef<LessonVideoHandle>(null)
@@ -2464,8 +2467,8 @@ export function CenterRecording({
 
   return (
     <div className="recording-workspace" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', paddingBottom: RECORDING_BLEED }}>
-      {loading || !transcription || (linkMode && !lesson.videoUrl && !localFile) ? content(null) : <TranscriptionAction key={JSON.stringify([owner, lesson.id, lesson.videoUrl, localFile?.name, localFile?.size, localFile?.lastModified])} trend={trend} subject={termsSubject(subject)} lessonTitle={lesson.title} courseTitle={courseTitle} lessonText={[lesson.description, lesson.theory, ...(lesson.timecodes ?? []).map(c => c.label)].filter(Boolean).join('\n')} owner={owner} lessonKey={JSON.stringify([courseKey,lesson.id])} source={lesson.videoUrl ?? ''} parts={transcriptionParts} file={lesson.videoUrl ? null : localFile} localFile={lesson.videoUrl ? localFile : null} published={published}
-        existing={lesson.transcript && lesson.transcript.source === (lesson.videoUrl?.trim() || '') ? { transcript: lesson.transcript, timecodes: codes } : undefined}
+      {loading || !transcription || (linkMode && !lesson.videoUrl && !localFile) ? content(null) : <TranscriptionAction copiedFrom={copiedFrom} trend={trend} subject={termsSubject(subject)} lessonTitle={lesson.title} courseTitle={courseTitle} lessonText={[lesson.description, lesson.theory, ...(lesson.timecodes ?? []).map(c => c.label)].filter(Boolean).join('\n')} owner={owner} lessonKey={JSON.stringify([courseKey,lesson.id])} source={lesson.videoUrl ?? ''} parts={transcriptionParts} file={lesson.videoUrl ? null : localFile} localFile={lesson.videoUrl ? localFile : null} published={published}
+        existing={savedTranscript && storedTranscript ? { transcript: storedTranscript, timecodes: codes } : undefined}
         recap={recapControl} recapSignal={recapSignal}
         chapterVariants={lesson.chapterVariants} existingChapters={codes}
         onApplyChapters={onSaveChapters}
@@ -6685,6 +6688,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   const recoveryBlocked = useRef(false)
   const recovering = useRef(!!course.dbCourseId && (recoveredDraft || !needsHeavyFill))
   const metadataRead = useRef<EditorMetadataRead | null>(null)
+  const verifiedCopy = useRef<RecordingCopy | undefined>(undefined)
   const reviewedContentOverwrite = useRef(false)
   const confirmedContent = useRef<ConfirmedBaseline<CourseContentSnapshot> | null>(null)
   // «Убрать у учеников»: пары «short_id:materials», которые учитель разрешил очистить (lib/lessonHeldFiles).
@@ -6792,8 +6796,16 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
       let restored: CourseEdData | null = null
       if (recoveredDraft) {
         const local = needsHeavyFill ? mergeCourseHeavy(course, rows) : { ...course, heavyPending: false }
-        if (fresh && recoveryIntent) restored = applyCourseDraftIntent(fresh, local, recoveryIntent)
-        else if (fresh) restored = normalizeLegacyDraftFiles(local, confirmedContent.current?.serialized.rawLessons)
+        if (fresh && pair && recoveryIntent) {
+          const merged = applyCourseDraftIntent(fresh, local, recoveryIntent)
+          const bound = merged && await rebindDraftRecordings(local, merged, pair.baseline,
+            (id, ref, from, to) => verifyRecordingCopy(id, ref, from, to, AbortSignal.timeout(10000))).catch(() => null)
+          if (!currentRead()) return
+          if (bound) {
+            restored = bound.course
+            verifiedCopy.current = bound.copy
+          }
+        } else if (fresh) restored = normalizeLegacyDraftFiles(local, confirmedContent.current?.serialized.rawLessons)
         else restored = local
         recoveryBlocked.current = !fresh || !restored
         restored ??= local
@@ -7616,7 +7628,14 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
         || isAmbiguousLegacyRecovery(baseline, local.serverStamp, courseContentSnapshot(recovered, baseline.lessons))))) {
         throw guard(t('Другие уроки изменились после создания старого черновика. Скопируйте свои правки, затем откройте версию из базы. Черновик сохранён на устройстве.'))
       }
-      const next = { ...recovered, dbCourseId: courseKey, serverStamp: baseline.stamp }
+      const bound = await rebindDraftRecordings(local, recovered, baseline,
+        (id, ref, from, to) => verifyRecordingCopy(id, ref, from, to, controller.signal))
+      if (!active()) return
+      if (!bound || latestCourse.current !== local) {
+        throw guard(t('Не удалось проверить все уроки курса. Черновик сохранён. Повторите сравнение.'))
+      }
+      if (bound.copy) verifiedCopy.current = bound.copy
+      const next = { ...bound.course, dbCourseId: courseKey, serverStamp: baseline.stamp }
       confirmedContent.current = baseline
       freshEditor.current = fresh
       draftSource.current = fresh
@@ -7661,6 +7680,40 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   function rebaseChapters(c: CourseEdData): CourseEdData {
     return {...c, lessons:rebaseChapterLessons(c.lessons, confirmedChapters.current)}
   }
+  async function readVideoRefresh(shortId: string, stamp: string, scope: Scope, signal: AbortSignal) {
+    const token: ReadToken = { courseShortId: shortId, scope, requestId: ++readSequence.current }
+    const loaded = await loadCourseEditorMetadata(shortId, signal)
+    const { data, error } = await supabase.from('courses').select(heavyCourseFields)
+      .eq('short_id', shortId).abortSignal(signal).single()
+    const pair = error ? null : matchedEditorRead(editorMetadataRead(token, loaded), data, token, token, readScope.current)
+    const freshStamp = stampKey(pair?.baseline.stamp), expected = stampKey(stamp)
+    return pair && freshStamp && expected && freshStamp >= expected ? pair : null
+  }
+  async function confirmedRecordingCopy(base: ConfirmedBaseline<CourseContentSnapshot> | null,
+    after: ConfirmedBaseline<CourseContentSnapshot>, signal: AbortSignal) {
+    if (!base || base !== confirmedContent.current || recoveryBlocked.current
+      || !baselineCanDriveDelta(base, { courseShortId: after.courseShortId, baselineStamp: baselineStamp.current, scope: readScope.current })) return null
+    const candidate = singleCopyCandidate(base, after)
+    if (!candidate) return null
+    const { id, shortId, from, to } = candidate
+    const copy = await verifyRecordingCopy(id, shortId, from, to, signal)
+    return base === confirmedContent.current ? copy : null
+  }
+  function adoptVideoRefresh(pair: NonNullable<Awaited<ReturnType<typeof readVideoRefresh>>>, local: CourseEdData, previous: CourseEdData, copy?: RecordingCopy | null) {
+    if (copy) verifiedCopy.current = copy
+    const next = { ...local, serverStamp: pair.baseline.stamp }
+    confirmedContent.current = pair.baseline
+    freshEditor.current = pair.fresh
+    draftSource.current = pair.fresh
+    baselineStamp.current = pair.baseline.stamp
+    latestCourse.current = next
+    reconcileCourse(current => current === previous ? next : current)
+    if (unsaved.current) writeDraft(draftKey, persistedSnapshot(next, true))
+    try { trackEvent('course_save_rebased', { course: pair.baseline.courseShortId, trigger: 'video_url_change' }) }
+    catch { /* Telemetry does not affect the retry. */ }
+    return next
+  }
+
   async function saveChaptersOnly(lessonId: string, value: ChapterVariants): Promise<boolean> {
     const target = latestCourse.current.lessons.find(l => l.id === lessonId)
     if (!target || publicationPending || latestCourse.current.metadataPending || latestCourse.current.heavyPending) return false
@@ -7672,25 +7725,47 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
       if (!sameEditorSession()) return false
       const base = confirmedContent.current
       if (base && baselineCanDriveDelta(base, { courseShortId: latestCourse.current.dbCourseId!, baselineStamp: baselineStamp.current, scope: readScope.current })) {
-        const raw = base.serialized.rawLessons?.[shortId]
-        if (!raw) throw new Error('Не удалось проверить исходные главы. Черновик сохранён.')
-        const request = buildWholeWitnessChapterArgs({ courseShortId: base.courseShortId, baseline: base.stamp,
-          modules: base.modules, lessonShortId: shortId, variants: value,
-          expectedCodes: (raw.timecodes ?? []) as LessonTimecode[], expectedVariants: raw.chapter_variants as ChapterVariants | null })
-        const dispatch = prepareConfirmedChapterDispatch(base, request, readScope.current)
-        if (!dispatch) throw new Error('Не удалось безопасно сохранить главы. Черновик сохранён.')
-        const { data: saved, error } = await supabase.rpc('save_course_chapters_whole', request)
-        if (!sameEditorSession()) return false
-        if (error || !saved) {
-          if ((error?.code === 'PT409' || error?.code === '40001') && error.message?.startsWith('ISKRA_COURSE_CONFLICT:')) {
-            setConflict(await buildConflict(base.courseShortId, latestCourse.current, error.message.slice('ISKRA_COURSE_CONFLICT:'.length), error.code))
+        const submit = async (snapshot: typeof base): Promise<boolean> => {
+          const raw = snapshot.serialized.rawLessons?.[shortId]
+          if (!raw) throw new Error('Не удалось проверить исходные главы. Черновик сохранён.')
+          const request = buildWholeWitnessChapterArgs({ courseShortId: snapshot.courseShortId, baseline: snapshot.stamp,
+            modules: snapshot.modules, lessonShortId: shortId, variants: value,
+            expectedCodes: (raw.timecodes ?? []) as LessonTimecode[], expectedVariants: raw.chapter_variants as ChapterVariants | null })
+          const dispatch = prepareConfirmedChapterDispatch(snapshot, request, readScope.current)
+          if (!dispatch) throw new Error('Не удалось безопасно сохранить главы. Черновик сохранён.')
+          const { data: saved, error } = await supabase.rpc('save_course_chapters_whole', request)
+          if (!sameEditorSession()) return false
+          if (error || !saved) {
+            if ((error?.code === 'PT409' || error?.code === '40001') && error.message?.startsWith('ISKRA_COURSE_CONFLICT:')) {
+              const stamp = error.message.slice('ISKRA_COURSE_CONFLICT:'.length)
+              if (snapshot === base && isDriveFileLink(value.source)) {
+                // The import may have completed between the last poll and Save.
+                // Retry this same chapter RPC once, still against a whole-course witness.
+                const local = latestCourse.current
+                const signal = AbortSignal.timeout(10000)
+                const pair = await readVideoRefresh(base.courseShortId, stamp, { ...readScope.current }, signal)
+                const copy = pair && await confirmedRecordingCopy(base, pair.baseline, signal)
+                if (!sameEditorSession() || latestCourse.current !== local) return false
+                if (pair && copy && copy.lesson === shortId && copy.from === value.source) {
+                  const recovered = followCourseCopy(local, copy)
+                  if (recovered) {
+                    adoptVideoRefresh(pair, recovered, local, copy)
+                    value = copiedSource(value, copy.from, copy.to)
+                    return submit(pair.baseline)
+                  }
+                }
+              }
+              setConflict(await buildConflict(base.courseShortId, latestCourse.current, stamp, error.code))
+            }
+            throw new Error(courseSaveReason('course', error, base.courseShortId))
           }
-          throw new Error(courseSaveReason('course', error, base.courseShortId))
+          const next = advanceConfirmedChapter(dispatch, saved, readScope.current, confirmedContent.current)
+          if (!next) throw new Error('Сервер не подтвердил состав курса. Черновик сохранён; откройте курс заново для проверки.')
+          confirmedContent.current = next
+          baselineStamp.current = next.stamp
+          return true
         }
-        const next = advanceConfirmedChapter(dispatch, saved, readScope.current, confirmedContent.current)
-        if (!next) throw new Error('Сервер не подтвердил состав курса. Черновик сохранён; откройте курс заново для проверки.')
-        confirmedContent.current = next
-        baselineStamp.current = next.stamp
+        if (!await submit(base)) return false
       } else {
         // Legacy/unverified reads keep their target-only CAS. Its ACK cannot
         // certify any other lesson or silently advance the whole-course source.
@@ -7763,27 +7838,20 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
       if (origin?.dbCourseId === shortId && active()) {
         try {
           const signal = AbortSignal.timeout(10000)
-          const token: ReadToken = { courseShortId: shortId, scope, requestId: ++readSequence.current }
-          const loaded = await loadCourseEditorMetadata(shortId, signal)
-          const { data, error } = await supabase.from('courses').select(heavyCourseFields)
-            .eq('short_id', shortId).abortSignal(signal).single()
+          const base = confirmedContent.current
+          const pair = await readVideoRefresh(shortId, stamp, scope, signal)
           if (!active()) return false
-          const pair = error ? null : matchedEditorRead(editorMetadataRead(token, loaded), data, token, token, readScope.current)
-          const freshStamp = stampKey(pair?.baseline.stamp)
-          const expected = stampKey(stamp)
-          if (pair && freshStamp && expected && freshStamp >= expected) {
-            const recovered = rebaseCourseAfterVideoUpdate(origin, edited, pair.fresh)
-            if (recovered) {
-              const next = { ...recovered, serverStamp: pair.baseline.stamp }
-              confirmedContent.current = pair.baseline
-              freshEditor.current = pair.fresh
-              draftSource.current = pair.fresh
-              baselineStamp.current = pair.baseline.stamp
-              latestCourse.current = next
-              reconcileCourse(current => current === rebaseSource ? next : current)
-              writeDraft(draftKey, persistedSnapshot(next, true))
-              try { trackEvent('course_save_rebased', { course: shortId, trigger: 'video_url_change' }) }
-              catch { /* Telemetry does not affect the retry. */ }
+          if (pair) {
+            let recovered = rebaseCourseAfterVideoUpdate(origin, edited, pair.fresh)
+            let copy: RecordingCopy | null = null
+            if (!recovered) {
+              copy = await confirmedRecordingCopy(base, pair.baseline, signal)
+              if (!active()) return false
+              const moved = copy && followCourseCopy(edited, copy)
+              if (moved) recovered = applyCourseDraftIntent(pair.fresh, moved, courseDraftIntent(origin, moved))
+            }
+            if (recovered && rebaseSource) {
+              const next = adoptVideoRefresh(pair, recovered, rebaseSource, copy)
               return syncCourseNow(next)
             }
           }
@@ -9357,6 +9425,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
                         смене урока, но не запускает анимацию выхода. */}
                     {lessonMode === 'recording' && (
                       <CenterRecording
+                        verifiedCopy={verifiedCopy.current}
                         trend={course.lessons.map(l => ({ id: l.id, title: l.title, current: l.id === selectedLesson.id, stats: l.transcript?.montage?.stats }))}
                         linesSlot={recordingLinesSlot}
                         subject={course.subject}

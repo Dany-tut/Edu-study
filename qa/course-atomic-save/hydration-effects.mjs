@@ -23,6 +23,7 @@ const witness={courseId:cid,courseShortId:'00e3a0efbf',ownerId:owner,courseUpdat
 const base={id:'00e3a0efbf',dbCourseId:'00e3a0efbf',title:'SHELF',subject:'qa',level:'a',status:'draft',description:'SHELF',color:'blue',bg:'white',groupIds:[],studentIds:[],lessons:[],modules:[],metadataPending:true,heavyPending:true}
 const code=`import React,{useState,useEffect,useRef,useCallback} from 'react';import{createRoot}from'react-dom/client';
 import{captureConfirmedBaseline,baselineCanDriveDelta,stampKey}from'./src/lib/courseConfirmedBaseline';
+import{rebindDraftRecordings}from'./src/lib/recordingCopy';
 import{courseContentSnapshot,courseDeltaProbeEnabled}from'./src/lib/courseContentDelta';
 import{createAuthDataChangeGuard}from'./src/lib/authDataChange';
 import{openCourseRecovery,courseDraftIntent,applyCourseDraftIntent,isAmbiguousLegacyRecovery,normalizeLegacyDraftFiles}from'./src/lib/courseDraftRecovery';

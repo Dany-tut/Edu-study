@@ -12,12 +12,12 @@ const { outputFiles } = await build({
     import {TranscriptionAction} from './src/components/teacher/LocalTranscription'
     const root=createRoot(document.querySelector('#app'))
     window.show = (source, codes, opts={}) => root.render(<TranscriptionAction owner="qa" lessonKey="lesson" source={source}
-      chapterVariants={opts.remote} existingChapters={codes} file={opts.file}
+      copiedFrom={opts.copiedFrom} chapterVariants={opts.remote} existingChapters={codes} file={opts.file}
       existing={{transcript:{source,segments:[{start:0,end:1,text:'QA'}]},timecodes:codes}}
-      onApply={async () => true}
+      onApply={async (draft,variants) => { window.writes.push({draft,variants}); return await window.respond() }}
       onApplyChapters={async value => { window.writes.push(value); return await window.respond() }}>
       {(action,rail,chapters) => {
-        window.chapters=chapters
+        window.chapters=chapters; window.rail=rail
         const visible = chapters?.codes ?? rail?.draft.timecodes ?? codes
         return <>{action}<output data-mode={chapters?.mode}>{visible.map(c=>c.label).join('|')}</output></>
       }}</TranscriptionAction>)
@@ -121,6 +121,63 @@ try {
   await waitLabel('Server chapters')
   await file('a.mp4')
   await waitLabel('File A only')
+  // A completed Drive import is a new URL for the same recording. First
+  // reproduce the pre-fix state on reload, then deliver its import receipt.
+  const drive = 'https://drive.google.com/file/d/old-drive-id'
+  const r2 = 'https://pub-7fc0bdb31ef8477cb024b613af34e1d8.r2.dev/rec/lesson.mp4'
+  const driveKey = key + '.' + JSON.stringify([drive, null]) + '.chapter-variants'
+  const slides = [{ ...chapters('Правка преподавателя')[0], originalTitle:'Исходный слайд' }]
+  const variant = { source:drive, revision:12345, active:'slides', slides, text:server }
+  await page.evaluate(({driveKey,variant}) => {
+    localStorage.clear()
+    localStorage.setItem(driveKey, JSON.stringify(variant))
+  }, {driveKey,variant})
+  await mount(r2, [])
+  assert.equal(await text(), '', 'a new URL without verified identity must not borrow chapters')
+  const deliver = () => page.evaluate(({drive,r2}) => window.show(r2, [], {copiedFrom:drive}), {drive,r2})
+  await deliver()
+  await waitLabel('Правка преподавателя')
+  assert.equal(await page.evaluate(() => window.writes.length),0)
+  await page.evaluate(() => {window.respond=async()=>false})
+  await save.click()
+  await page.getByRole('alert').filter({hasText:'Черновик'}).waitFor()
+  assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),driveKey),variant)
+  await mount(r2, [])
+  await deliver()
+  await waitLabel('Правка преподавателя')
+  await save.click()
+  await page.waitForFunction(k=>!localStorage.getItem(k),driveKey)
+  assert.deepEqual(await page.evaluate(()=>window.writes),[{...variant,source:r2}])
+  // Speech with teacher corrections, privacy, and both chapter modes. Test
+  // a live transition (without remount) as well as a fresh browser read.
+  const transcript = { source:drive, segments:[{start:0,end:1,text:'Отредактировано'}], forStudents:true }
+  await page.evaluate(({key,driveKey,variant,transcript})=>{
+    localStorage.setItem(key+'.draft',JSON.stringify({transcript,timecodes:variant.text}))
+    localStorage.setItem(driveKey,JSON.stringify(variant))
+  }, {key,driveKey,variant,transcript})
+  await mount(drive, [])
+  await waitLabel('Правка преподавателя')
+  await deliver()
+  await page.waitForFunction(url=>window.rail.draft.transcript.source===url,r2)
+  await mount(r2, [])
+  await deliver()
+  await waitLabel('Правка преподавателя')
+  await save.click()
+  await page.waitForFunction(k=>!localStorage.getItem(k+'.draft'),key)
+  const payload = await page.evaluate(()=>window.writes[0])
+  assert.deepEqual(payload.draft.transcript,{...transcript,source:r2})
+  assert.deepEqual(payload.variants,{...variant,source:r2})
+  assert.deepEqual(payload.draft.timecodes,slides)
+  // A teacher may have subsequently saved a newer set. The recovered alias
+  // must not replace those server chapters with an older abandoned draft.
+  const newer = { ...variant, source:r2, revision:variant.revision + 1, slides:chapters('Новые главы') }
+  await page.evaluate(({driveKey,variant})=>localStorage.setItem(driveKey,JSON.stringify(variant)),{driveKey,variant})
+  await mount(r2, newer.slides)
+  await page.evaluate(({drive,r2,newer})=>window.show(r2,newer.slides,{copiedFrom:drive,remote:newer}),{drive,r2,newer})
+  await page.waitForFunction(()=>document.querySelector('output')?.dataset.mode==='slides')
+  assert.equal(await text(),'Новые главы')
+  assert.equal(await save.count(),0)
+  assert.equal(await page.evaluate(()=>window.writes.length),0)
   assert.deepEqual(errors, [])
-  console.log('PASS actual React chapter hydration, legacy empty tab, explicit deletion/refusal/retry, late ACK, two recordings and reopen')
+  console.log('PASS actual React chapter hydration, legacy empty tab, explicit deletion/refusal/retry, late ACK, two recordings, Drive copy in flight/reload, slides & speech')
 } finally { await browser.close() }
