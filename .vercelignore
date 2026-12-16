@@ -8,15 +8,3 @@ supabase/*
 !supabase/functions/
 supabase/functions/*
 !supabase/functions/_shared/
-
-# Historical installers stay on the Russian mirror.
-/public/downloads/Iskra-Transcription-Mac-v1.0.10.dmg
-/public/downloads/Iskra-Transcription-Mac-v1.0.11.dmg
-/public/downloads/Iskra-Transcription-Mac-v1.0.12.dmg
-/public/downloads/Iskra-Transcription-Mac-v1.0.4.zip
-/public/downloads/Iskra-Transcription-Mac-v1.0.5.dmg
-/public/downloads/Iskra-Transcription-Mac-v1.0.5.zip
-/public/downloads/Iskra-Transcription-Mac-v1.0.6.dmg
-/public/downloads/Iskra-Transcription-Mac-v1.0.7.dmg
-/public/downloads/Iskra-Transcription-Mac-v1.0.8.dmg
-/public/downloads/Iskra-Transcription-Mac-v1.0.9.dmg
