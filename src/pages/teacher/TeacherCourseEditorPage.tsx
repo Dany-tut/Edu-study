@@ -1915,10 +1915,11 @@ function montagePlan(lesson: CELesson) {
 }
 
 export function CenterRecording({
-  lesson, verifiedCopy, onUpdate, onSaveTranscript, onSaveChapters, onSaveLink, saveUnavailable, courseKey, courseTitle, published, loading, linesSlot, trend, preview = false, subject = '', recapCourse,
+  lesson, verifiedCopy, confirmedRecording, onUpdate, onSaveTranscript, onSaveChapters, onSaveLink, saveUnavailable, courseKey, courseTitle, published, loading, linesSlot, trend, preview = false, subject = '', recapCourse,
 }: {
   lesson: CELesson
   verifiedCopy?: RecordingCopy
+  confirmedRecording?: CourseContentSnapshot['lessons'][number]
   /** Предмет курса — словарь расшифровки этого предмета. */
   subject?: string
   /** Название курса — подпись задания в виджете очереди расшифровки. */
@@ -2467,7 +2468,7 @@ export function CenterRecording({
 
   return (
     <div className="recording-workspace" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', paddingBottom: RECORDING_BLEED }}>
-      {loading || !transcription || (linkMode && !lesson.videoUrl && !localFile) ? content(null) : <TranscriptionAction copiedFrom={copiedFrom} trend={trend} subject={termsSubject(subject)} lessonTitle={lesson.title} courseTitle={courseTitle} lessonText={[lesson.description, lesson.theory, ...(lesson.timecodes ?? []).map(c => c.label)].filter(Boolean).join('\n')} owner={owner} lessonKey={JSON.stringify([courseKey,lesson.id])} source={lesson.videoUrl ?? ''} parts={transcriptionParts} file={lesson.videoUrl ? null : localFile} localFile={lesson.videoUrl ? localFile : null} published={published}
+      {loading || !transcription || (linkMode && !lesson.videoUrl && !localFile) ? content(null) : <TranscriptionAction copiedFrom={copiedFrom} confirmedRecording={confirmedRecording} trend={trend} subject={termsSubject(subject)} lessonTitle={lesson.title} courseTitle={courseTitle} lessonText={[lesson.description, lesson.theory, ...(lesson.timecodes ?? []).map(c => c.label)].filter(Boolean).join('\n')} owner={owner} lessonKey={JSON.stringify([courseKey,lesson.id])} source={lesson.videoUrl ?? ''} parts={transcriptionParts} file={lesson.videoUrl ? null : localFile} localFile={lesson.videoUrl ? localFile : null} published={published}
         existing={savedTranscript && storedTranscript ? { transcript: storedTranscript, timecodes: codes } : undefined}
         recap={recapControl} recapSignal={recapSignal}
         chapterVariants={lesson.chapterVariants} existingChapters={codes}
@@ -7133,7 +7134,8 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   const baselineStamp = useRef<string | null>(!course.metadataPending && !course.heavyPending ? course.serverStamp ?? null : null)
   // Конфликт версий: не булев флаг, а что именно разошлось — окно показывает
   // список и даёт выбрать, чью версию оставить (см. ConflictDialog).
-  const [conflict, setConflict] = useState<CourseConflict | null>(null)
+  type EditorConflict = CourseConflict & { pendingChapters?: { lessonId: string; value: ChapterVariants } }
+  const [conflict, setConflict] = useState<EditorConflict | null>(null)
   const liveConflict = useRef(conflict)
   liveConflict.current = conflict
   const reviewRead = useRef<AbortController | null>(null)
@@ -7581,7 +7583,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
     return { ...compareCourseVersions(shortId, c, data, current, t, draftSource.current ?? undefined), scope, code }
   }
 
-  async function applyReviewedConflict(review: CourseConflict): Promise<boolean | undefined> {
+  async function applyReviewedConflict(review: EditorConflict): Promise<boolean | undefined> {
     const courseKey = latestCourse.current.dbCourseId ?? latestCourse.current.id
     if (!courseKey || reviewRead.current) return
     if (!review.scope || review.scope.ownerId !== readScope.current.ownerId || review.scope.authEpoch !== readScope.current.authEpoch) {
@@ -7613,11 +7615,19 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
       // Drain previously dispatched writes before switching the live baseline.
       await saveChain.current.catch(() => undefined)
       if (!active()) return
-      const local = latestCourse.current, { baseline, fresh } = pair
+      const current = latestCourse.current, { baseline, fresh } = pair
+      // Chapter-only saves normally bypass the course state. Include the
+      // reviewed edit only on explicit acceptance, never on dialog dismissal.
+      const pending = review.pendingChapters
+      const local = pending ? { ...current, lessons: rebaseChapterLessons(current.lessons,
+        new Map([[pending.lessonId, pending.value]])) } : current
+      if (pending && !local.lessons.some(l => l.id === pending.lessonId && l.chapterVariants === pending.value)) {
+        throw guard(t('Не удалось безопасно сохранить главы. Черновик сохранён.'))
+      }
       if (stampKey(baseline.stamp) !== stampKey(review.stamp)) {
         if (stampKey(baseline.stamp)! < stampKey(review.stamp)!) throw new Error(t('Обновлённая версия курса ещё загружается. Черновик сохранён. Повторите сравнение.'))
         const next = await buildConflict(courseKey, local, baseline.stamp)
-        if (active()) setConflict(next)
+        if (active()) setConflict({ ...next, pendingChapters: pending })
         return false
       }
       const origin = draftSource.current
@@ -7631,7 +7641,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
       const bound = await rebindDraftRecordings(local, recovered, baseline,
         (id, ref, from, to) => verifyRecordingCopy(id, ref, from, to, controller.signal))
       if (!active()) return
-      if (!bound || latestCourse.current !== local) {
+      if (!bound || latestCourse.current !== current) {
         throw guard(t('Не удалось проверить все уроки курса. Черновик сохранён. Повторите сравнение.'))
       }
       if (bound.copy) verifiedCopy.current = bound.copy
@@ -7755,7 +7765,12 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
                   }
                 }
               }
-              setConflict(await buildConflict(base.courseShortId, latestCourse.current, stamp, error.code))
+              const current = latestCourse.current
+              const preview = { ...current, lessons: rebaseChapterLessons(current.lessons, new Map([[lessonId, value]])) }
+              if (!preview.lessons.some(l => l.id === lessonId && l.chapterVariants === value)) return false
+              const review = await buildConflict(base.courseShortId, preview, stamp, error.code)
+              if (!sameEditorSession() || latestCourse.current !== current) return false
+              setConflict({ ...review, pendingChapters: { lessonId, value } })
             }
             throw new Error(courseSaveReason('course', error, base.courseShortId))
           }
@@ -9426,6 +9441,10 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
                     {lessonMode === 'recording' && (
                       <CenterRecording
                         verifiedCopy={verifiedCopy.current}
+                        confirmedRecording={baselineCanDriveDelta(confirmedContent.current, {
+                          courseShortId: courseKey, baselineStamp: baselineStamp.current, scope: readScope.current,
+                        }) ? confirmedContent.current?.serialized.lessons.find(row =>
+                          row.short_id === (selectedLesson.persistedShortId ?? selectedLesson.id)) : undefined}
                         trend={course.lessons.map(l => ({ id: l.id, title: l.title, current: l.id === selectedLesson.id, stats: l.transcript?.montage?.stats }))}
                         linesSlot={recordingLinesSlot}
                         subject={course.subject}

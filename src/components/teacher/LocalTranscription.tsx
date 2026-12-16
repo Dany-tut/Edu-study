@@ -15,6 +15,7 @@ import { SlideRegionPicker, PRESET_BOXES, rememberRegion, rememberedRegion } fro
 import { reportSlideChapterIssue, slideChapterNotice, type SlideNotice, type SlideStats } from '../../lib/slideChapterCheck'
 import { hasChapterVariant, prepareSlideChapters, sentenceTitle, type ChapterVariants, type ChapterControls, type ChapterMode } from '../../lib/chapterVariants'
 import { copiedSource } from '../../lib/recordingCopy'
+import { sameValue } from '../../lib/courseContentPreservation'
 import { sameChapterProjection, transcriptionChapterState, type ChapterDraft } from '../../lib/transcriptionChapterDraft'
 import type { LessonTimecode } from '../../data/lessonContent'
 import { MODULE_DOWNLOAD_URL, appNeedsManualUpdate, useModuleState, readModule, updateModule } from '../../lib/transcriptionModuleUpdate'
@@ -313,6 +314,8 @@ const fileSignature = (file: File) => JSON.stringify([file.name, file.size, file
 type Props = { owner: string; lessonKey: string; source: string; file?: File | null
   /** Original URL of the same lesson's verified, completed Drive import. */
   copiedFrom?: string
+  /** Verified baseline for this lesson, never the optimistic editor projection. */
+  confirmedRecording?: Record<string, unknown>
   /** Склеенная запись (монтаж урока): файлы по порядку со сдвигом на общей шкале. */
   parts?: RecordingPart[]
   /** Тот же ролик с компьютера при уроке со ссылкой: модуль берёт его, а не
@@ -544,8 +547,30 @@ function TranscriptionActionState(props: ActionProps) {
     try { localStorage.setItem(draftKey, JSON.stringify({...value, fileSignature: props.file ? fileSignature(props.file) : undefined})); setLocalSaveFailed(false) }
     catch { setLocalSaveFailed(true) }
   }
+  // A reviewed conflict completes in a separate course write after onApply
+  // has returned false. Accept only that exact draft on the verified copy.
+  const pendingReview = useRef<{
+    revision: number; from: string; transcript?: LocalDraft['transcript']
+    chapters: ChapterVariants; clear: () => void
+  } | null>(null)
+  useEffect(() => {
+    const pending = pendingReview.current, row = props.confirmedRecording
+    if (!pending || !row || saving || !failed || editRevision.current !== pending.revision ||
+        !props.copiedFrom || pending.from !== props.copiedFrom || row.youtube_url !== source) return
+    const content = row.content as { transcript?: unknown } | null
+    if ((pending.transcript && !sameValue(content?.transcript, { ...pending.transcript, source })) ||
+        !sameValue(row.chapter_variants, { ...pending.chapters, source }) ||
+        !Array.isArray(row.timecodes) ||
+        !sameChapterProjection(row.timecodes, pending.chapters[pending.chapters.active] ?? [])) return
+    pendingReview.current = null
+    try { pending.clear() } catch { /* Browser storage may be unavailable. The lesson is confirmed. */ }
+    setWorking(null)
+    setEdited(null)
+    setFailed('')
+  }, [props.confirmedRecording, props.copiedFrom, source, saving, failed])
   const apply = async () => {
     if ((!working && !chapterDirty) || saving) return
+    pendingReview.current = null
     const dispatched = editRevision.current
     const storedAtDispatch = [variantsKey, ...(priorKey ? [priorKey] : []), oldVariantsKey, storageKey + '.slides-draft', storageKey, draftKey].map(key => {
       const raw = localStorage.getItem(key)
@@ -557,6 +582,11 @@ function TranscriptionActionState(props: ActionProps) {
         return [key, matches && !newer && item.fileSignature === signature ? raw : null] as const
       } catch { return [key, null] as const }
     })
+    const clearStoredDraft = () => {
+      for (const [key, value] of storedAtDispatch) {
+        if (value !== null && localStorage.getItem(key) === value) localStorage.removeItem(key)
+      }
+    }
     setSaving(true)
     try {
       const ok = working
@@ -567,13 +597,16 @@ function TranscriptionActionState(props: ActionProps) {
       const remoteRevision = props.chapterVariants?.source === props.source.trim() ? props.chapterVariants.revision : 0
       setAck({ value: variants, previous: props.existingChapters ?? props.existing?.timecodes ?? [], revision: remoteRevision })
       setEdited(null)
-      for (const [key, value] of storedAtDispatch) {
-        if (value !== null && localStorage.getItem(key) === value) localStorage.removeItem(key)
-      }
+      clearStoredDraft()
       setWorking(null)
       setFailed('')
-    } catch (error) { setFailed(error instanceof Error && error.message ? error.message : 'Сохранение не подтверждено. Черновик сохранён — повторите попытку.') }
-    finally { setSaving(false) }
+    } catch (error) {
+      if (!alive.current || editRevision.current !== dispatched) return
+      pendingReview.current = {
+        revision: dispatched, from: props.copiedFrom ?? source, transcript: working?.transcript, chapters: variants, clear: clearStoredDraft,
+      }
+      setFailed(error instanceof Error && error.message ? error.message : 'Сохранение не подтверждено. Черновик сохранён — повторите попытку.')
+    } finally { setSaving(false) }
   }
   if (!props.owner || (!props.source && !props.file && !draft && !readPending(props))) return <>{props.children(null)}</>
   // Запуск и ход расшифровки — окном поверх вкладки (концепт стр. 36, путь A).

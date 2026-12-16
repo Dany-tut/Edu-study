@@ -12,8 +12,8 @@ const { outputFiles } = await build({
     import {TranscriptionAction} from './src/components/teacher/LocalTranscription'
     const root=createRoot(document.querySelector('#app'))
     window.show = (source, codes, opts={}) => root.render(<TranscriptionAction owner="qa" lessonKey="lesson" source={source}
-      copiedFrom={opts.copiedFrom} chapterVariants={opts.remote} existingChapters={codes} file={opts.file}
-      existing={{transcript:{source,segments:[{start:0,end:1,text:'QA'}]},timecodes:codes}}
+      copiedFrom={opts.copiedFrom} confirmedRecording={opts.confirmed} chapterVariants={opts.remote} existingChapters={codes} file={opts.file}
+      existing={{transcript:opts.transcript ?? {source,segments:[{start:0,end:1,text:'QA'}]},timecodes:codes}}
       onApply={async (draft,variants) => { window.writes.push({draft,variants}); return await window.respond() }}
       onApplyChapters={async value => { window.writes.push(value); return await window.respond() }}>
       {(action,rail,chapters) => {
@@ -168,6 +168,46 @@ try {
   assert.deepEqual(payload.draft.transcript,{...transcript,source:r2})
   assert.deepEqual(payload.variants,{...variant,source:r2})
   assert.deepEqual(payload.draft.timecodes,slides)
+  // A 409 resolves the original request with false. The review then makes
+  // a separate write, so the optimistic rerender must not clear the draft.
+  const reviewed = { youtube_url:r2, content:{transcript:payload.draft.transcript},
+    chapter_variants:payload.variants, timecodes:slides }
+  const review = row => page.evaluate(({drive,r2,payload,row}) => window.show(r2,payload.draft.timecodes,{
+    copiedFrom:drive,remote:payload.variants,transcript:payload.draft.transcript,confirmed:row,
+  }),{drive,r2,payload,row})
+  for (const lateEdit of [true,false]) {
+    await page.evaluate(({key,driveKey,variant,transcript})=>{
+      localStorage.clear()
+      localStorage.setItem(key+'.draft',JSON.stringify({transcript,timecodes:variant.text}))
+      localStorage.setItem(driveKey,JSON.stringify(variant))
+    },{key,driveKey,variant,transcript})
+    await mount(drive, [])
+    await waitLabel('Правка преподавателя')
+    await page.evaluate(()=>{window.respond=async()=>false})
+    await save.press('Enter')
+    const alert = page.getByRole('alert').filter({hasText:'Черновик'})
+    await alert.waitFor()
+    await review({...reviewed,content:{}})
+    await page.waitForFunction(url=>window.rail.draft.transcript.source===url,r2)
+    await review({...reviewed,chapter_variants:{...payload.variants,text:[]}})
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
+    assert.equal(await alert.isVisible(),true)
+    assert.ok(await page.evaluate(k=>localStorage.getItem(k+'.draft'),key))
+    if (lateEdit) {
+      await page.evaluate(()=>window.rail.change({...window.rail.draft,transcript:{
+        ...window.rail.draft.transcript,segments:[{start:0,end:1,text:'Ещё одна правка'}],
+      }}))
+      await review(reviewed)
+      await page.waitForFunction(()=>window.rail.draft.transcript.segments[0].text==='Ещё одна правка')
+      assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k+'.draft')).transcript.segments[0].text,key),'Ещё одна правка')
+    } else {
+      await review(reviewed)
+      await page.getByText('Добавлено',{exact:true}).waitFor()
+      assert.equal(await alert.count(),0)
+      assert.equal(await page.evaluate(([k,v])=>!!(localStorage.getItem(k+'.draft')||localStorage.getItem(v)),[key,driveKey]),false)
+    }
+  }
+  console.log('PASS reviewed Drive copy acknowledges exact saved content, retaining later changes')
   // A teacher may have subsequently saved a newer set. The recovered alias
   // must not replace those server chapters with an older abandoned draft.
   const newer = { ...variant, source:r2, revision:variant.revision + 1, slides:chapters('Новые главы') }

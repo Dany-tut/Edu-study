@@ -72,7 +72,7 @@ async function run({full=false,missing=false,secondConflict=false,late=false}={}
     latestSnapshot:{}, draftSeq:{current:1}, unsaved:{current:false}, chapterProjection:{current:new WeakSet()},
     shortId, c:local, edited:local, rebaseSource:local, editorOwner:ownerId, courseEditorOwner:()=>ownerId,
     publicationPending:false,lessonShortIdById:{[lesson]:lesson}, saveChain:{current:Promise.resolve()},
-    singleCopyCandidate,followCourseCopy,copiedSource,baselineCanDriveDelta,enqueueChapterSave,
+    singleCopyCandidate,followCourseCopy,copiedSource,baselineCanDriveDelta,enqueueChapterSave,rebaseChapterLessons,
     rebaseCourseAfterVideoUpdate,applyCourseDraftIntent,courseDraftIntent,buildWholeWitnessChapterArgs,
     prepareConfirmedChapterDispatch,advanceConfirmedChapter,isDriveFileLink,
     readVideoRefresh:async()=>({baseline:after,fresh}),
@@ -101,6 +101,11 @@ async function run({full=false,missing=false,secondConflict=false,late=false}={}
     if(full) assert.equal(await result,false)
     else await assert.rejects(result,/conflict/)
     assert.equal(conflicts.length,1)
+    if (!full) {
+      assert.equal(conflicts[0].pendingChapters.lessonId,lesson)
+      assert.deepEqual(conflicts[0].pendingChapters.value.slides,slides)
+      assert.equal(live.current.lessons[0].chapterVariants,undefined)
+    }
     assert.equal(calls.length,full?0:secondConflict?2:1)
   } else if (late) {
     assert.equal(await result,false)
@@ -140,13 +145,14 @@ console.log('PASS Drive import: single verified 409 retry, exact chapter ACK, sp
 // With an unrelated remote change the editor must open review. After “keep
 // mine”, verify the precise URL pair before projecting the local recording.
 const reviewCode = extract('  async function applyReviewedConflict(', '  // ── Записи курса')
-for (const mode of ['valid', 'unverified', 'late', 'replaced']) {
+for (const mode of ['valid', 'unverified', 'late', 'replaced', 'chapters']) {
   const review = {scope,stamp:after.stamp}, conflict = {current:review}
+  if(mode==='chapters') review.pendingChapters={lessonId:lesson,value:chapters}
   const remote = {...fresh, description:'Remote edit'}
   if(mode==='replaced') remote.lessons=[{...remote.lessons[0],videoUrl:'https://example.org/another.mp4'}]
   let written, failed
   const env = {
-    t:s=>s,readScope:{current:scope},latestCourse:{current:withSpeech},liveConflict:conflict,reviewRead:{current:null},
+    t:s=>s,readScope:{current:scope},latestCourse:{current:mode==='chapters'?editor:withSpeech},rebaseChapterLessons,liveConflict:conflict,reviewRead:{current:null},
     saveChain:{current:Promise.resolve()},readSequence:{current:1},setApplyingReview:()=>{},heavyCourseFields:'',
     loadCourseEditorMetadata:async()=>({}),supabase:{from:()=>({select:()=>({eq:()=>({abortSignal:()=>({single:async()=>({data:{}})})})})})},
     matchedEditorRead:()=>({baseline:after,fresh:remote}),editorMetadataRead:()=>({}),stampKey:s=>s,
@@ -163,10 +169,12 @@ for (const mode of ['valid', 'unverified', 'late', 'replaced']) {
     failureDetail:{},noteSaveFailure:message=>{failed=message},
   }
   const applyReview = Function(...Object.keys(env),reviewCode+'\nreturn applyReviewedConflict')(...Object.values(env))
-  assert.equal(await applyReview(review),mode==='valid')
-  if (mode==='valid') {
+  const valid = mode==='valid' || mode==='chapters'
+  assert.equal(await applyReview(review),valid)
+  if (valid) {
     assert.equal(written.description,'Remote edit')
-    assert.deepEqual(written.lessons[0].transcript,{...speech,source:media})
+    assert.deepEqual(written.lessons[0].transcript,mode==='chapters'?undefined:{...speech,source:media})
+    assert.deepEqual(written.lessons[0].timecodes,slides)
     assert.deepEqual(written.lessons[0].chapterVariants,{...chapters,source:media})
     assert.deepEqual(env.verifiedCopy.current,copy)
   } else {
