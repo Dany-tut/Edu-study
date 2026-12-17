@@ -7359,6 +7359,14 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
     }
     return latestRunAutosave.current(c)
   }
+  const latestRetrySave = useRef(retrySave)
+  latestRetrySave.current = retrySave
+  // Сверка восстановленного черновика упала только потому, что вкладка потеряла
+  // подтверждённую версию базы (смена входа, сохранение глав старым путём).
+  // Перечитываем базу сразу, а не через 30 с с красной строкой: черновик не
+  // теряется — перечитывание переносит правки поверх свежей версии или, если
+  // это невозможно, оставляет всё как есть. Один раз до следующей удачи.
+  const immediateRecoveryTried = useRef(false)
   function scheduledSaveRecovery(draft: CourseEdData) {
     const base = confirmedContent.current
     const server = freshEditor.current
@@ -7578,6 +7586,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
 
   // Запись подтверждена базой: время — в строку статуса, счётчик сбоев — в ноль.
   function flash() {
+    immediateRecoveryTried.current = false
     setLastSavedAt(Date.now())
     setSaveFailures(0)
     setScheduledDeletionBlocked(false)
@@ -8239,6 +8248,10 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
     if (recovering.current) {
       if (!ordinaryScope || !contentBase || !ordinaryCanonical || recoveryBlocked.current) {
         recoveryReadRequired.current = true
+        if (!recoveryBlocked.current && !immediateRecoveryTried.current) {
+          immediateRecoveryTried.current = true
+          setTimeout(() => { void latestRetrySave.current() }, 0)
+        }
         return blocked('lessons', 'preservation', t('Не удалось сверить восстановленный черновик с сервером. Правки сохранены на устройстве.'))
       }
       if (!baselineCanDriveDelta(contentBase, { courseShortId: shortId, baselineStamp: baselineStamp.current, scope: readScope.current })) {
