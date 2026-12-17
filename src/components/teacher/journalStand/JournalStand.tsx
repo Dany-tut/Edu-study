@@ -402,6 +402,25 @@ function MatrixTools({ selected, set, picker, attention, toggle, pendingCount, a
 }) {
   const [filters, setFilters] = useState(false)
   const area = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null)
+  // Курс, модуль и предмет сворачиваются в «Фильтры», когда строка не влезает
+  // по факту, а не по заранее посчитанному порогу: в строку добавляются кнопки
+  // («Перенос прошлого», предмет), и пороги отставали — поле модуля уезжало
+  // за край. Ширину строки без сворачивания запоминаем, пока она развёрнута.
+  const bar = useRef<HTMLDivElement>(null)
+  const naturalWidth = useRef(0)
+  const [squeeze, setSqueeze] = useState(false)
+  useLayoutEffect(() => {
+    const el = bar.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const check = () => {
+      if (!el.hasAttribute('data-squeeze')) naturalWidth.current = el.scrollWidth
+      setSqueeze(naturalWidth.current > el.clientWidth + 1)
+    }
+    check()
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    return () => observer.disconnect()
+  })
   const id = useId()
   useEffect(() => {
     if (!filters) return
@@ -415,7 +434,7 @@ function MatrixTools({ selected, set, picker, attention, toggle, pendingCount, a
     return () => document.removeEventListener('pointerdown', outside)
   }, [filters])
   return (
-    <div className="js-toolbar teacher-table-toolbar">
+    <div className="js-toolbar teacher-table-toolbar" ref={bar} data-squeeze={squeeze || undefined}>
       <div className="cj-tabs js-tabs" role="group" aria-label="Раздел журнала">
         {views.map(([tab, Icon]) => {
           const count = tab === 'Посещаемость' ? pendingCount : 0
