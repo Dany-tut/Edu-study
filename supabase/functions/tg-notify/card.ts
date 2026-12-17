@@ -48,7 +48,7 @@ export function deepLink(appUrl: string, r: Pick<Row, "event" | "lesson_ref" | "
   return `${appUrl}/?${query}`;
 }
 
-export function buildCard(r: Row, appUrl: string, now: Date): { caption: string; image: string; buttons: Button[][] } {
+export function buildCard(r: Row, appUrl: string, _now: Date): { caption: string; image: string; buttons: Button[][] } {
   // Перенос/отмена: заголовок уведомления точнее («Занятие отменено»).
   const head = r.event === "moved" && r.title ? `🗓 ${r.title}` : (HEAD[r.event] ?? r.title);
   const lines = [`<b>${esc(typo(head))}</b>`];
@@ -59,14 +59,11 @@ export function buildCard(r: Row, appUrl: string, now: Date): { caption: string;
     : `<b>${esc(typo(head).slice(0, 60))}</b>\n${esc(typo(r.body.trim()).slice(0, 120))}`;
   const buttons: Button[][] = [[{ text: ACTION[r.event] ?? "Открыть Искру", url: deepLink(appUrl, r) }],
     [{ text: "Мои долги", callback_data: "debts:0" }]];
-  // «Напомнить в 18:00» / «Позже» — только для ДЗ и если ключ влезает в 64 байта.
   const key = r.entity_key ? `q:${r.id}` : "";
-  if ((r.event === "assigned" || r.event === "reminder") && key && new TextEncoder().encode(`r18|${key}`).length <= 64) {
-    const msk = new Date(now.getTime() + 3 * 3600_000);
-    const minutes = msk.getUTCHours() * 60 + msk.getUTCMinutes();
-    buttons.pop();
-    if (minutes < 17 * 60 + 55) buttons.push([{ text: "Напомнить в 18:00", callback_data: `r18|${key}` }]);
-    buttons.push([{ text: "Позже", callback_data: `rl|${key}` }, { text: "Мои долги", callback_data: "debts:0" }]);
+  if ((r.event === "assigned" || r.event === "reminder" || r.event === "returned")
+      && /^q:[a-f0-9-]{36}$/.test(key)) {
+    buttons.splice(1, 0, [{ text: "Нужна помощь", callback_data: `sc|help|${key}` },
+      { text: "Напомнить позже", callback_data: `sc|later|${key}` }]);
   }
   return { caption, image: IMAGE[r.event] ?? "welcome", buttons };
 }

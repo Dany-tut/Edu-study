@@ -1,6 +1,7 @@
 import { handleClassComposeCommand } from '../_shared/tgClassCompose.ts';
 import { showDebts } from '../_shared/tgDebts.ts';
 import { handleClassCallback, handleClassReply } from '../_shared/tgClassConversation.ts';
+import { handleStudentConversation } from '../_shared/tgStudentConversation.ts';
 import { tgImage } from '../_shared/tgImages.ts';
 // tg-webhook — принимает апдейты от Telegram и пишет входящие в tg_threads/tg_messages.
 // verify_jwt=false; защита — секретный токен в заголовке X-Telegram-Bot-Api-Secret-Token.
@@ -43,6 +44,24 @@ async function groupInvite(chatId: number, token: string, group: string | null) 
   const res = await tg("sendPhoto", { chat_id: chatId, photo: tgImage(img, 'welcome'), caption, parse_mode: "HTML", reply_markup: markup });
   if (!res || !res.ok) await tg("sendMessage", { chat_id: chatId, text: caption, parse_mode: "HTML", reply_markup: markup });
 }
+// Real Telegram sticker. A missing asset leaves the warm text reply in place.
+async function sendStudentSticker(chatId: number): Promise<boolean> {
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  if (!token) return false;
+  const origin = (Deno.env.get("TG_IMAGE_BASE") ?? "https://edu-study-app.vercel.app").replace(/\/$/, "");
+  try {
+    const asset = await fetch(origin + "/telegram/ogonek-heart-sticker.webp", { signal: AbortSignal.timeout(5000) });
+    if (!asset.ok || !asset.headers.get("content-type")?.startsWith("image/webp")) return false;
+    const sticker = await asset.blob();
+    if (sticker.size > 512_000) return false;
+    const data = new FormData();
+    data.set("chat_id", String(chatId));
+    data.set("disable_notification", "true");
+    data.set("sticker", sticker, "ogonek.webp");
+    const sent = await fetch(`https://api.telegram.org/bot${token}/sendSticker`, {method:"POST",body:data,signal:AbortSignal.timeout(5000)});
+    return sent.ok;
+  } catch { return false; }
+}
 const SNOOZE = /^(r18|rl)\|(.{1,60})$/;
 Deno.serve(async (req: Request) => {
   const secret = Deno.env.get("TELEGRAM_WEBHOOK_SECRET");
@@ -67,10 +86,17 @@ Deno.serve(async (req: Request) => {
       }
       return new Response('ok');
     }
+    if (String(cb.data ?? "").startsWith("sc|")) {
+      const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      if (!await handleStudentConversation(update.update_id, db, tg, sendStudentSticker, undefined, cb)) {
+        await tg("answerCallbackQuery", { callback_query_id: cb.id, text: "Кнопка устарела" });
+      }
+      return new Response("ok");
+    }
     const m = SNOOZE.exec(String(cb.data ?? ""));
     const chatId = cb.message?.chat?.id;
     let answer = "Кнопка устарела";
-    if (m && chatId) {
+    if (m && chatId > 0 && cb.message?.chat?.type === "private" && cb.from?.id === chatId) {
       const sbc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
       const { data } = await sbc.rpc("tg_snooze", { p_chat: chatId, p_entity: m[2], p_mode: m[1] === "r18" ? "18" : "later" });
       if (typeof data === "string") answer = data;
@@ -143,6 +169,7 @@ Deno.serve(async (req: Request) => {
     else await reply(chat.id, "Ссылка устарела или уже использована. Возьми новую в Искре: Профиль → Настройки → Telegram.");
     text = name ? "/start · подключил напоминания" : "/start · ссылка не подошла";
   }
+  if (update.message && !group && !start && await handleStudentConversation(update.update_id, sb, tg, sendStudentSticker, msg)) return new Response("ok");
   const now = new Date().toISOString();
   const { data: thread, error } = await sb.from("tg_threads").upsert({ chat_id: chat.id, username: chat.username ?? null, first_name: chat.first_name ?? null, last_name: chat.last_name ?? null, last_message_text: text.slice(0,200), last_message_at: now, last_in_at: now }, { onConflict: "chat_id" }).select("id").single();
   if (error || !thread) return new Response("ok");

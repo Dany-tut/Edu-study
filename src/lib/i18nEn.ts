@@ -5977,6 +5977,8 @@ export const EN: Record<string, string> = {
   "Мой день": "My day",
   "Завершить занятие?": "Finish this lesson?",
   "Домашняя работа": "Homework",
+  "Скачать скриншот": "Download screenshot",
+  "Не удалось загрузить скриншот": "Could not download screenshot",
   "К домашке": "Back to homework",
   "Материалы занятия": "Lesson materials",
   "ДЗ выдано": "Homework assigned",

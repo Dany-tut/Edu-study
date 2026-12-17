@@ -6,7 +6,7 @@ import { Send, MessageCircle, RefreshCw } from '../icons/appIcons'
 import { supabase } from '../../lib/supabase'
 import { useT } from '../../lib/i18n'
 import {
-  fetchThreads, fetchMessages, sendReply, setThreadStatus, markThreadSeen,
+  fetchThreads, fetchMessages, sendReply, downloadTgScreenshot, setThreadStatus, markThreadSeen,
   threadName, isUnread, type TgThread, type TgMessage, type TgStatus,
 } from '../../lib/tgChat'
 import { Alert } from '../Alert'
@@ -199,7 +199,17 @@ function Conversation({ thread, onBack, onStatus }: {
                 background: out ? 'var(--grad-purple)' : 'var(--color-bg-3)',
                 color: out ? '#fff' : 'var(--color-text)',
                 borderBottomRightRadius: out ? 4 : 14, borderBottomLeftRadius: out ? 14 : 4,
-              }}>{m.text}</div>
+              }}>
+                {m.lesson_context?.title && <div style={{ marginBottom: 4, fontWeight: 600 }}>{m.lesson_context.title}</div>}
+                {m.text}
+                {m.telegram_image_id && <button type="button" data-hover="layer"
+                  className="mt-2 block rounded-xl px-3 py-2 text-left underline"
+                  onClick={async () => {
+                    setErr('')
+                    if (!await downloadTgScreenshot(thread.id, m.id)) setErr(t('Не удалось загрузить скриншот'))
+                  }}
+                >{t('Скачать скриншот')}</button>}
+              </div>
               <div style={{ fontSize: 11, color: 'var(--color-text-3)', marginTop: 4, textAlign: out ? 'right' : 'left' }}>{fmtTime(m.created_at)}</div>
             </div>
           )

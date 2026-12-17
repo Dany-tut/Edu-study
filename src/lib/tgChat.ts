@@ -27,6 +27,8 @@ export interface TgMessage {
   direction: 'in' | 'out'
   text: string
   tg_message_id: number | null
+  telegram_image_id?: string | null
+  lesson_context?: { title?: string; lessonRef?: string; studentId?: string } | null
   created_at: string
 }
 
@@ -71,4 +73,20 @@ export async function setThreadStatus(threadId: string, status: TgStatus): Promi
 
 export async function markThreadSeen(threadId: string): Promise<void> {
   await supabase.from('tg_threads').update({ admin_seen_at: new Date().toISOString() }).eq('id', threadId)
+}
+
+export async function downloadTgScreenshot(threadId: string, messageId: string): Promise<boolean> {
+  const { data, response, error } = await supabase.functions.invoke('tg-reply', {
+    body: { action: 'image', thread_id: threadId, message_id: messageId },
+  })
+  if (error || !(data instanceof Blob)) return false
+  const ext = /"iskra-screenshot\.(png|jpe?g|webp)"/.exec(response?.headers.get('content-disposition') ?? '')?.[1]
+  if (!ext) return false
+  const url = URL.createObjectURL(data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'iskra-screenshot.' + ext
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return true
 }

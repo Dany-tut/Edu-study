@@ -5,6 +5,7 @@ const db = new PGlite()
 await db.exec(`
 create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth; create schema iskra_private;
+create function public.is_admin() returns boolean language sql as $$select false$$;
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
 create table students(id uuid primary key,auth_user_id uuid,name text,person_id uuid,group_id uuid,created_by uuid);
 create table student_tg_links(student_id uuid primary key references students(id),chat_id bigint,username text,first_name text,linked_at timestamptz default now(),blocked_at timestamptz);
@@ -21,6 +22,9 @@ const previous=readFileSync('supabase/migrations/20261210111138_student_tg_notif
 await db.exec(previous.slice(previous.indexOf('alter table'),previous.indexOf('-- ── 5. Расписание')))
 await db.exec(readFileSync('supabase/migrations/20261211053708_student_tg_live_card_lifecycle.sql','utf8'))
 await db.exec(readFileSync('supabase/migrations/20261211062055_tg_card_retirement_retry.sql','utf8'))
+await db.exec('create publication supabase_realtime')
+await db.exec(readFileSync('supabase/migrations/0044_tg_dialogs.sql','utf8'))
+await db.exec(readFileSync('supabase/migrations/20261217070400_student_bot_conversation.sql','utf8'))
 const one=async(sql)=>(await db.query(sql)).rows[0]
 const scalar=async(sql)=>Object.values(await one(sql))[0]
 let checks=0
@@ -101,5 +105,47 @@ for(const fn of ['tg_notify_retire_claim(integer)','tg_notify_retire_mark(uuid,i
  equal(await scalar(`select has_function_privilege('authenticated','public.${fn}','execute')`),false,'retire teacher denied')
  equal(await scalar(`select has_function_privilege('service_role','public.${fn}','execute')`),true,'retire service only')
 }
+await db.exec(`update student_tg_links set prefs='{"homework":true,"lessons":true,"reminders":true}' where student_id='${sid}'`)
+await progress('returned','synthetic-bot-test')
+const testDelivery=(await claim()).find(row=>row.lesson_ref==='synthetic-bot-test')
+assert.ok(testDelivery,'separate returned homework for test student')
+await finish(testDelivery,801)
+const testCard = await one(`select o.id,o.entity_key from tg_outbox o join tg_cards c using(student_id,entity_key)
+  where o.student_id='${sid}' and o.status='sent' and o.delivery_chat_id=11
+    and c.lesson_ref='synthetic-bot-test' limit 1`)
+assert.ok(testCard)
+const replyTarget = 'q:' + testCard.id
+let updateId = 500
+const converse = async(action, payload = {}, chat = 11, event = ++updateId) =>
+  (await db.query('select public.tg_student_conversation($1,$2,$3,$4) as result',[chat,event,action,payload])).rows[0].result
+equal((await converse('help',{target:replyTarget},33)).kind,'expired','foreign chat cannot access the card')
+equal((await converse('help',{target:replyTarget})).kind,'help','help button opens contextual support')
+equal((await converse('issue_homework')).kind,'issue_homework','topic selection retains help context')
+const details={id:999,text:'Скриншот',image:'fixture-image'}
+equal((await converse('report',details,11,600)).kind,'logged','report and attachment accepted')
+equal((await converse('report',details,11,600)).kind,'duplicate','duplicate update cannot open a second report')
+const report=await one(`select m.* from tg_messages m join tg_threads t on t.id=m.thread_id where t.chat_id=11`)
+equal(report.telegram_image_id,'fixture-image','attachment is retained for support')
+equal(report.lesson_context.studentId,sid,'correct student and lesson context')
+equal(await scalar('select count(*)::int from tg_messages'),1,'exactly one inbound message')
+equal((await converse('thanks')).kind,'thanks','thanks does not open support')
+equal((await converse('tired')).kind,'tired','tired does not pause notifications')
+await db.exec(`update student_tg_links set prefs='{"homework":true,"lessons":true,"reminders":true}' where student_id='${sid}'`)
+await db.exec(`insert into tg_outbox(student_id,event,entity_key,lesson_ref,title,body,dedupe_key,due_at)
+  select student_id,'reminder',entity_key,lesson_ref,title,body,'automatic-before',now() from tg_cards where entity_key='${testCard.entity_key}' and chat_id=11`)
+assert.match((await converse('hour',{target:replyTarget})).kind,/^Напомню .* МСК$/)
+equal(await scalar(`select iskra_private.tg_stale(o) from tg_outbox o where dedupe_key='automatic-before'`),'snoozed','no earlier automatic reminder')
+assert.match((await converse('tomorrow',{target:replyTarget})).kind,/^Напомню завтра в 18:00 МСК$/)
+equal(await scalar(`select count(*)::int from tg_outbox where student_id='${sid}' and status='queued' and dedupe_key like 'sm:%'`),1,'second time replaces pending reminder')
+equal((await converse('pause')).kind,'pause','pause works in the linked chat')
+equal(await scalar(`select prefs->>'reminders' from student_tg_links where student_id='${sid}'`),'false','only reminders paused')
+equal(await scalar(`select prefs->>'homework' from student_tg_links where student_id='${sid}'`),'true','grades still enabled')
+equal(await scalar(`select count(*)::int from tg_outbox where student_id='${sid}' and event='reminder' and status='queued'`),0,'queued reminders cancelled')
+equal((await converse('resume')).kind,'resume','pause can be reversed')
+equal(await scalar(`select prefs->>'reminders' from student_tg_links where student_id='${sid}'`),'true','reminders restored')
+equal(await converse('report',{text:'stranger'},901),null,'unlinked chat has no student actions')
+for (const role of ['anon','authenticated','service_role'])
+  equal(await scalar(`select has_function_privilege('${role}','public.tg_student_conversation(bigint,bigint,text,jsonb)','execute')`),
+    role==='service_role','student conversation RPC restricted to worker')
 console.log(`Telegram lifecycle SQL: ${checks} checks passed`)
 await db.close()

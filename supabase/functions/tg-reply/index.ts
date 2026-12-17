@@ -15,9 +15,38 @@ Deno.serve(async (req: Request) => {
   if (user?.app_metadata?.role !== "admin") return json({ error: "forbidden" }, 403);
   if (mfaPending(user, authHeader)) return json(MFA_REQUIRED, 403);
   let body: Record<string, unknown> = {}; try { body = await req.json(); } catch {}
-  const threadId = String(body.thread_id ?? ""); const text = String(body.text ?? "").trim().slice(0, 4000);
-  if (!threadId || !text) return json({ error: "bad_request" }, 400);
   const svc = createClient(url, service);
+  const threadId = String(body.thread_id ?? "");
+  if (body.action === "image") {
+    const messageId = String(body.message_id ?? "");
+    const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+    if (!uuid.test(threadId) || !uuid.test(messageId)) return json({ error: "bad_request" }, 400);
+    const { data: message } = await svc.from("tg_messages").select("telegram_image_id")
+      .eq("id", messageId).eq("thread_id", threadId).eq("direction","in").maybeSingle();
+    if (!message?.telegram_image_id) return json({ error: "image_not_found" }, 404);
+    try {
+      const response = await fetch(`https://api.telegram.org/bot${token}/getFile`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ file_id: message.telegram_image_id }), signal: AbortSignal.timeout(10000),
+      });
+      const info = await response.json();
+      const path = info.result?.file_path;
+      const format = typeof path === "string" ? /^(?:photos|documents)\/[a-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.exec(path) : null;
+      if (!response.ok || !info.ok || !format || Number(info.result?.file_size) > 5_000_000) {
+        return json({ error: "file_unavailable" }, 502);
+      }
+      const file = await fetch(`https://api.telegram.org/file/bot${token}/${path}`, {signal: AbortSignal.timeout(10000)});
+      if (!file.ok || Number(file.headers.get("content-length")) > 5_000_000) return json({ error: "file_unavailable" }, 502);
+      const bytes = await file.arrayBuffer();
+      if (!bytes.byteLength || bytes.byteLength > 5_000_000) return json({ error: "file_unavailable" }, 502);
+      return new Response(bytes, { headers: { ...CORS, "Content-Type": "application/octet-stream",
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": `attachment; filename="iskra-screenshot.${format[1].toLowerCase()}"`,
+        "Access-Control-Expose-Headers": "Content-Disposition" } });
+    } catch { return json({ error: "file_unavailable" }, 502); }
+  }
+  const text = String(body.text ?? "").trim().slice(0, 4000);
+  if (!threadId || !text) return json({ error: "bad_request" }, 400);
   const { data: thread } = await svc.from("tg_threads").select("chat_id").eq("id", threadId).single();
   if (!thread) return json({ error: "thread_not_found" }, 404);
   const tg = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: thread.chat_id, text }) });

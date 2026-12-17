@@ -8,17 +8,17 @@ const row = (o: Partial<Row>): Row => ({
   card_has_photo: null, card_state: null, sounds_today: 0, ...o,
 });
 
-Deno.test("новое ДЗ: кнопка к домашке и «Напомнить» до 17:55 по Москве", () => {
+Deno.test("новое ДЗ: открыть, попросить помощи и выбрать время", () => {
   const c = buildCard(row({}), "https://iskra-study.ru", new Date("2026-12-10T10:00:00Z"));
   assertEquals(c.image, "assigned");
   assertEquals(c.buttons[0][0].url, "https://iskra-study.ru/?open=hw-00000000-0000-0000-0000-000000000001&view=work&student=s");
-  assertEquals(c.buttons[1].map(b => b.text), ["Напомнить в 18:00"]);
+  assertEquals(c.buttons[1].map(b => b.text), ["Нужна помощь", "Напомнить позже"]);
   assert(c.caption.startsWith("<b>📚 Новое задание</b>"));
 });
 
-Deno.test("вечером «Напомнить в 18:00» не показывается", () => {
+Deno.test("вечером выбор времени остаётся доступен", () => {
   const c = buildCard(row({}), "https://x", new Date("2026-12-10T16:00:00Z"));
-  assertEquals(c.buttons[1].map(b => b.text), ["Позже", "Мои долги"]);
+  assertEquals(c.buttons[1].map(b => b.text), ["Нужна помощь", "Напомнить позже"]);
 });
 
 Deno.test("оценка: без кнопок отложить, HTML экранируется", () => {
@@ -30,6 +30,8 @@ Deno.test("оценка: без кнопок отложить, HTML экрани
 Deno.test("длинный ключ — короткий callback по UUID очереди", () => {
   const c = buildCard(row({ entity_key: "ls:" + "x".repeat(80) }), "https://x", new Date("2026-12-10T10:00:00Z"));
   assertEquals(c.buttons.length, 3);
+  assert(c.buttons[1][0].callback_data?.startsWith("sc|help|q:"));
+  assert(c.buttons[1].every(b => new TextEncoder().encode(b.callback_data).length <= 64));
 });
 
 Deno.test("перенос ведёт на главную", () => {

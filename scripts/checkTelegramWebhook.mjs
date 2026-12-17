@@ -10,15 +10,22 @@ const classBundle=await build({entryPoints:['supabase/functions/_shared/tgClassC
 vm.runInNewContext(classBundle.outputFiles[0].text,{module:classModule,exports:classModule.exports,Number,URL});
 const {handleClassCallback,handleClassReply}=classModule.exports;
 const composeModule={exports:{}};const composeBundle=await build({entryPoints:['supabase/functions/_shared/tgClassCompose.ts'],bundle:true,write:false,platform:'node',format:'cjs'});vm.runInNewContext(composeBundle.outputFiles[0].text,{module:composeModule,exports:composeModule.exports,URL});const{handleClassComposeCommand}=composeModule.exports;
+const studentModule={exports:{}};
+const studentBundle=await build({entryPoints:['supabase/functions/_shared/tgStudentConversation.ts'],bundle:true,write:false,platform:'node',format:'cjs'});
+vm.runInNewContext(studentBundle.outputFiles[0].text,{module:studentModule,exports:studentModule.exports,Number,URL});
+const {handleStudentConversation,studentIntent}=studentModule.exports;
 async function invoke(secret,header,body,claim='Анна',parent=false,stops={}){
  let handler,writes=0;const debtCalls=[]
- const rpcs=[],replies=[],logged=[],telegram=[]
+ const rpcs=[],replies=[],logged=[],telegram=[],stickers=[]
  const db={from(table){return {upsert(row){writes++;logged.push(row.last_message_text);return {select(){return {single:async()=>({data:{id:'fixture-thread'},error:null})}}}},async insert(row){writes++;logged.push(row.text);return {error:null}}}},
   async rpc(name,args){rpcs.push([name,args]);return {data:name==='tg_link_claim'?claim:(name in stops?stops[name]:name==='teacher_lesson_telegram_stop'?false:1),error:null}}}
- const fetch=async(url,init)=>{const payload=JSON.parse(init.body);replies.push(payload.text??payload.caption);telegram.push(payload);return Response.json({ok:true})}
- vm.runInNewContext(source,{Request,Response,Date,JSON,URL,fetch,handleClassComposeCommand,handleClassCallback,handleClassReply,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:n==='TG_LINK_BASE'?'https://iskra.example':'fixture'},serve:fn=>handler=fn},createClient:()=>db,tgImage:(base,name)=>base+'/telegram/cards/'+name+'.jpg?v=20261211-readable',showDebts:async(...args)=>{debtCalls.push(args.slice(2));return true},handleParentCommand:async()=>parent})
+ const fetch=async(url,init)=>{
+ if(url.endsWith('/ogonek-heart-sticker.webp')) return new Response(new Uint8Array([1,2]),{headers:{'content-type':'image/webp'}});
+ if(url.endsWith('/sendSticker')) {stickers.push(init.body.get('chat_id'));return Response.json({ok:true})}
+ const payload=JSON.parse(init.body);replies.push(payload.text??payload.caption);telegram.push(payload);return Response.json({ok:true})}
+ vm.runInNewContext(source,{Request,Response,Date,JSON,URL,fetch,AbortSignal,FormData,handleStudentConversation,handleClassComposeCommand,handleClassCallback,handleClassReply,Deno:{env:{get:n=>n==='TELEGRAM_WEBHOOK_SECRET'?secret:n==='TG_LINK_BASE'?'https://iskra.example':'fixture'},serve:fn=>handler=fn},createClient:()=>db,tgImage:(base,name)=>base+'/telegram/cards/'+name+'.jpg?v=20261211-readable',showDebts:async(...args)=>{debtCalls.push(args.slice(2));return true},handleParentCommand:async()=>parent})
  const response=await handler(new Request('https://fixture.invalid',{method:'POST',headers:{'content-type':'application/json',...(header?{'x-telegram-bot-api-secret-token':header}:{})},body:JSON.stringify(body)}))
- return {status:response.status,writes,rpcs,replies,logged,debtCalls,telegram}
+ return {status:response.status,writes,rpcs,replies,logged,debtCalls,telegram,stickers}
 }
 const pick=({status,writes})=>({status,writes})
 const msg={message:{message_id:1,text:'Synthetic fixture',chat:{id:1,first_name:'Fixture',type:'private'}}}
@@ -93,3 +100,42 @@ for(const chat of [{id:-10,type:'group'},{id:-11,type:'supergroup'},{id:-12,type
  assert.equal(r.writes,0);assert.equal(r.telegram.length,0)
 }
 console.log('Telegram Mini App entry: 10 private-only command/menu guards passed; no group publication or database write')
+
+const q='q:30000000-0000-0000-0000-000000000001'
+const realMessage=(text,extra={})=>({update_id:19,message:{...msg.message,text,from:{id:1},...extra}})
+const call=(update,result)=>invoke('configured','configured',update,'Анна',false,{tg_student_conversation:result})
+for(const [text,kind,expected,sticky] of [
+ ['Спасибо большое! 💜','thanks',/как мило/i,true],
+ ['Хорошо)','okay',/получится/,true],
+ ['Я устал','tired',/отдохнуть/,false],
+ ['отстань пожалуйста','pause',/передышку/,false],
+ ['Нужна помощь','help',/скриншот/,false],
+ ['ДЗ не открывается','logged',/Ответ придёт сюда/,false],
+ ['напомни позже','later',/Когда напомнить/,false],
+]) {
+ const r=await call(realMessage(text),{kind,target:q})
+ assert.equal(r.rpcs[0][0],'tg_student_conversation')
+ assert.equal(r.writes,0,'recognized actions do not take the legacy inbox path')
+ assert.match(r.replies[0],expected)
+ assert.deepEqual(r.stickers,sticky?['1']:[])
+}
+const photo=await call(realMessage(undefined,{photo:[{file_id:'small'},{file_id:'large'}],reply_to_message:{message_id:87}}),{kind:'logged'})
+assert.equal(photo.rpcs[0][1].p_message.image,'large')
+assert.equal(photo.rpcs[0][1].p_message.reply,87)
+assert.equal(photo.rpcs[0][1].p_action,'report')
+for(const [suffix,kind] of [['help','help'],['later','later'],['hour','Напомню сегодня в 18:00 МСК'],['tomorrow','Напомню завтра в 18:00 МСК']]){
+ const cb={update_id:20,callback_query:{id:'tap',from:{id:1},message:msg.message,data:'sc|'+suffix+'|'+q}}
+ const r=await call(cb,{kind,target:q})
+ assert.equal(r.rpcs[0][1].p_message.target,q)
+ assert.equal(r.telegram[0].callback_query_id,'tap')
+ assert.ok(r.telegram[1].text)
+}
+const foreign=await call({update_id:21,callback_query:{id:'tap',from:{id:2},message:msg.message,data:'sc|later|'+q}},{kind:'later',target:q})
+assert.equal(foreign.rpcs.length,0)
+assert.equal(foreign.telegram[0].text,'Кнопка устарела')
+assert.equal((await call(realMessage('Спасибо'),{kind:'duplicate'})).telegram.length,0)
+assert.equal(studentIntent('Спасибо, но домашка не открывается'),'report')
+assert.equal(studentIntent('не отстань'),'other')
+assert.equal(studentIntent('Хватит напоминать!'),'pause')
+assert.equal(studentIntent('Устала 😪'),'tired')
+console.log('Student bot: free text, sticker, help, screenshot, timed actions, foreign callback and retry passed')
