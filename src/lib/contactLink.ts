@@ -16,14 +16,14 @@ export function normalizeContact(raw: string): string {
   }
 
   // Telegram-ссылка → вычленяем username
-  const tme = s.match(/t\.me\/([A-Za-z0-9_]+)/i)
+  const tme = s.match(/(?:t|telegram)\.me\/@*([A-Za-z0-9_]+)/i)
   if (tme) return tme[1]
 
   // Любая другая полная ссылка — оставляем как есть
   if (/^https?:\/\//i.test(s)) return s
 
-  // @username или просто username
-  return s.replace(/^@/, '')
+  // @username или просто username — «собак» сколько угодно, пробелы внутри убираем
+  return tgName(s)
 }
 
 // Кликабельная ссылка из сохранённого значения
@@ -32,7 +32,8 @@ export function contactHref(value: string): string {
   if (!v) return ''
   if (/^https?:\/\//i.test(v)) return v
   if (/vk\.(com|ru)/i.test(v)) return `https://${v}`
-  return `https://t.me/${v}`
+  const tme = v.match(/(?:t|telegram)\.me\/@*([A-Za-z0-9_]+)/i)
+  return `https://t.me/${tme ? tme[1] : tgName(v)}`
 }
 
 // Человекочитаемая подпись
@@ -40,6 +41,14 @@ export function contactLabel(value: string): string {
   const v = (value || '').trim()
   if (!v) return ''
   if (/vk\.(com|ru)/i.test(v)) return 'VK'
+  const tme = v.match(/(?:t|telegram)\.me\/@*([A-Za-z0-9_]+)/i)
+  if (tme) return `@${tme[1]}`
   if (/^https?:\/\//i.test(v)) return v.replace(/^https?:\/\//i, '')
-  return `@${v}`
+  return `@${tgName(v)}`
+}
+
+// Ник Telegram без «собак» и пробелов: в базе встречаются «@name» и «@@name»
+// из старых записей и самостоятельного ввода — ссылку и подпись собираем сами.
+function tgName(value: string): string {
+  return value.trim().replace(/^@+/, '').replace(/\s+/g, '')
 }
