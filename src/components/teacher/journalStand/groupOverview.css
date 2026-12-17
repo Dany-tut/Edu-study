@@ -714,6 +714,9 @@
 @container (max-width:600px) {
  .jo-class-grid,.jo-bento { grid-template-columns:minmax(0,1fr); gap:36px; }
  .jo-class-grid > .jo-tile--3d,.jo-bento > .jo-tile--3d,.jo-bento > .jo-tile--3d.jo-wide { grid-column:auto; --report-object-size:128px; min-height:190px; }
+ /* Первая плитка растянута на 2 колонки правилом ≤1100 (специфичнее). В одной
+    колонке span 2 создавал неявную колонку, и плитки налезали друг на друга. */
+ .jo-class-grid > .jo-tile--3d:first-child { grid-column:auto; }
 }
 .jo-class-grid > .jo-tile--3d > :is(h3,.jo-value,.jo-detail),.jo-bento > .jo-tile--3d > :is(h3,.jo-value,.jo-detail) { align-self:stretch; text-align:left; }
 /* Keep long supporting copy readable beneath the artwork in small metric cards. */
