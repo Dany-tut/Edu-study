@@ -25,6 +25,7 @@ await db.exec(readFileSync('supabase/migrations/20261211062055_tg_card_retiremen
 await db.exec('create publication supabase_realtime')
 await db.exec(readFileSync('supabase/migrations/0044_tg_dialogs.sql','utf8'))
 await db.exec(readFileSync('supabase/migrations/20261217070400_student_bot_conversation.sql','utf8'))
+await db.exec(readFileSync('supabase/migrations/20261217071500_student_bot_worker_role.sql','utf8'))
 const one=async(sql)=>(await db.query(sql)).rows[0]
 const scalar=async(sql)=>Object.values(await one(sql))[0]
 let checks=0
@@ -116,8 +117,11 @@ const testCard = await one(`select o.id,o.entity_key from tg_outbox o join tg_ca
 assert.ok(testCard)
 const replyTarget = 'q:' + testCard.id
 let updateId = 500
-const converse = async(action, payload = {}, chat = 11, event = ++updateId) =>
-  (await db.query('select public.tg_student_conversation($1,$2,$3,$4) as result',[chat,event,action,payload])).rows[0].result
+const converse = async(action, payload = {}, chat = 11, event = ++updateId) => {
+  await db.exec('set role service_role')
+  try { return (await db.query('select public.tg_student_conversation($1,$2,$3,$4) as result',[chat,event,action,payload])).rows[0].result }
+  finally { await db.exec('reset role') }
+}
 equal((await converse('help',{target:replyTarget},33)).kind,'expired','foreign chat cannot access the card')
 equal((await converse('help',{target:replyTarget})).kind,'help','help button opens contextual support')
 equal((await converse('issue_homework')).kind,'issue_homework','topic selection retains help context')
@@ -130,6 +134,7 @@ equal(report.lesson_context.studentId,sid,'correct student and lesson context')
 equal(await scalar('select count(*)::int from tg_messages'),1,'exactly one inbound message')
 equal((await converse('thanks')).kind,'thanks','thanks does not open support')
 equal((await converse('tired')).kind,'tired','tired does not pause notifications')
+equal((await converse('later')).target,replyTarget,'plain later can resolve a card with production worker privileges')
 await db.exec(`update student_tg_links set prefs='{"homework":true,"lessons":true,"reminders":true}' where student_id='${sid}'`)
 await db.exec(`insert into tg_outbox(student_id,event,entity_key,lesson_ref,title,body,dedupe_key,due_at)
   select student_id,'reminder',entity_key,lesson_ref,title,body,'automatic-before',now() from tg_cards where entity_key='${testCard.entity_key}' and chat_id=11`)
