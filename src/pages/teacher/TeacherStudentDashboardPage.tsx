@@ -35,6 +35,8 @@ import './studentProfile.css'
 import { useScrollFades } from '../../lib/useScrollFades'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import StudentTgLink from '../../components/teacher/StudentTgLink'
+import { TestlySummaryCard } from '../../components/teacher/TestlySummary'
+import { PLATFORM } from '../../lib/platform'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function nameInitials(name: string) {
@@ -658,6 +660,8 @@ export function StudentDashboardReport({ student: initialStudent, group: assigne
         )}
 
         {workPanel}
+        {/* Сводка из Тестли (вариант A, Figma стр. 50): после работ Искры, перед KPI. */}
+        {!example && <TestlySummaryCard studentId={student.id} touch={PLATFORM !== 'pc'} narrow={!!inDrawer} />}
         {/* ── KPI summary row ───────────────────────────────────────────── */}
         <div className="student-profile-kpis" style={{
           display: 'grid', gridTemplateColumns: inDrawer ? 'repeat(auto-fit, minmax(98px, 1fr))' : workPanel ? 'repeat(3, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(98px, 1fr))', gap: inDrawer ? 6 : 12,

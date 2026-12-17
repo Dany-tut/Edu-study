@@ -11,6 +11,7 @@
 //   { action: 'disconnect' }     → { ok }
 //   { action: 'results', items: [{ testId, studentId }] } → { items }   балл учеников этого учителя (studentId — students.id)
 //   { action: 'breakdown', testId, studentId } → { questions }  разбор попытки по вопросам (для учителя ученика)
+//   { action: 'student_summary', studentId, from? } → сводка Тестли summary (works, avg, topics, lines, repeats, advice…)
 //
 // Ученик (JWT ученика) — тест из Тестли в своей домашке:
 //   { action: 'start', testId, owner? }  → { path, status }  личная ссылка /t/<id>?i=<token>
@@ -348,6 +349,27 @@ Deno.serve(async (req) => {
           if (student && !viewing) await persistResult([student.studentId], student.testId, x, student.key)
         }
         return json({ items: got.map(x => ({ ...x, studentId: asked.find(a => a.testId === x.testId && a.key === x.key)?.studentId })) })
+      }
+      case 'student_summary': {
+        // Сводка Тестли по ученику для его карточки: только чтение, цифры считает Тестли.
+        const token = await tokenOf()
+        if (!token) return json({ error: 'not_connected' }, 409)
+        const studentId = String(body.studentId ?? '')
+        if (!/^[0-9a-f-]{36}$/i.test(studentId)) return json({ error: 'bad_request' }, 400)
+        const { data: student } = await admin.from('students').select('id, auth_user_id, created_by, group_id').eq('id', studentId).maybeSingle()
+        let owns = student?.created_by === teacher
+        if (!owns && student?.group_id) {
+          const { data: g } = await admin.from('groups').select('created_by').eq('id', student.group_id).maybeSingle()
+          owns = g?.created_by === teacher
+        }
+        if (!owns) return json({ error: 'forbidden' }, 403)
+        // Ученик без аккаунта ещё не мог сдавать тесты Тестли.
+        if (!student?.auth_user_id) return json({ works: [], avg: null, checked: 0, trend: null, topics: [], lines: [], kinds: [], tagged: null, repeats: [], advice: [] })
+        const from = typeof body.from === 'string' && /^\d{4}-\d{2}-\d{2}/.test(body.from) ? body.from : undefined
+        const r = await testly({ action: 'summary', token, key: `iskra:${student.auth_user_id}`, ...(from ? { from } : {}) })
+        if (r.status === 401) return json({ error: 'revoked' }, 409)
+        if (!r.ok) return json({ error: 'testly' }, 502)
+        return json(r.data)
       }
       case 'breakdown': {
         if (viewing) return json({ error: 'view_only' }, 403)

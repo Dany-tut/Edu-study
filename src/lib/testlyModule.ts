@@ -197,3 +197,50 @@ export async function fetchStudentBreakdown(testId: string, owner?: string, atte
 export async function startTestlyRetake(testId: string, questionNs: number[], owner?: string, attemptKey?: string): Promise<{ path: string }> {
   return bridge({ action: 'retake_mistakes', testId, questionNs, ...(owner ? { owner } : {}), ...(attemptKey ? { attemptKey } : {}) })
 }
+
+/** Сводка Тестли по ученику (action summary): цифры считает Тестли тем же кодом, что на своём сайте. */
+export interface TestlySummaryWork {
+  testId: string
+  title: string
+  submittedAt: string | null
+  attempts: number
+  got: number | null
+  max: number | null
+  percent: number | null
+  pending: boolean
+  /** токен разбора /r/<token> */
+  review: string | null
+}
+export interface TestlySummaryGroup {
+  key: string
+  label: string
+  /** заданий с этой меткой; вывод — при tasks ≥ 3 */
+  tasks: number
+  full: number
+  part: number
+  got: number
+  max: number
+  tests: number
+}
+export interface TestlySummaryRepeat { prompt: string; tests: number; tries: number; misses: number; fixedLast: boolean; testId: string }
+export interface TestlySummaryAdvice { kind: string; title: string; why: string }
+export interface TestlySummary {
+  works: TestlySummaryWork[]
+  avg: number | null
+  checked: number
+  trend: { from: number; to: number } | null
+  topics: TestlySummaryGroup[]
+  lines: TestlySummaryGroup[]
+  kinds: TestlySummaryGroup[]
+  repeats: TestlySummaryRepeat[]
+  advice: TestlySummaryAdvice[]
+}
+
+/** Учитель: сводка Тестли по своему ученику (students.id), с даты from (YYYY-MM-DD) или за всё время. */
+export async function fetchTestlyStudentSummary(studentId: string, from?: string): Promise<TestlySummary> {
+  const r = await bridge<Partial<TestlySummary>>({ action: 'student_summary', studentId, ...(from ? { from } : {}) })
+  return {
+    works: r.works ?? [], avg: r.avg ?? null, checked: r.checked ?? 0, trend: r.trend ?? null,
+    topics: r.topics ?? [], lines: r.lines ?? [], kinds: r.kinds ?? [], repeats: r.repeats ?? [], advice: r.advice ?? [],
+  }
+}

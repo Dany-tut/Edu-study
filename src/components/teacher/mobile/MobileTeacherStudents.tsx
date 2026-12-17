@@ -28,6 +28,7 @@ import { PLATFORM } from '../../../lib/platform'
 import { useKeyboardInset } from '../../../lib/useKeyboardInset'
 import { tactile } from '../../../lib/feedback'
 import PinStar from '../PinStar'
+import { TestlySummaryEntry } from '../TestlySummary'
 import { usePinnedStudents, usePinDrag, splitPinned, mergeVisibleOrder } from '../../../lib/pinnedStudents'
 import { normalizeStudentSubjects, defaultStudentSubject } from '../../../lib/studentSubject'
 import type { Group, Student } from '../../../data/teacherMockData'
@@ -247,6 +248,8 @@ export function StudentSheet({ student: initialStudent, group: initialGroup, ope
               <div style={{ fontSize: 11, fontWeight: 500, color: PAIR.review.text, opacity: 0.85 }}>{t('посещ.')}</div>
             </div>
           </div>
+          {/* Сводка из Тестли (вариант B, Figma стр. 50): строка → лист со сводкой. */}
+          <TestlySummaryEntry studentId={student.id} studentName={tn(student.name)} />
           <MetricRow icon={<SubjectMark subject={group.subject} fallback={group.icon} size={18} />} label={t('Предмет')} value={group.id ? `${tc(group.subject)} · ${group.name}` : t('Пока без занятий')} />
           {student.phone && <MetricRow icon={<Phone size={16} />} label={t('Телефон')} value={student.phone} />}
           {student.telegramLink && <MetricRow icon={<Send size={16} />} label={contactLabel(student.telegramLink) === 'VK' ? 'VK' : 'Telegram'} value={contactLabel(student.telegramLink)} />}
