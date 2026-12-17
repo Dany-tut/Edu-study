@@ -1,4 +1,4 @@
-// Проверка миграции 20261217200000_lesson_formats.sql на PGlite (без прода):
+// Проверка миграции 20261217103629_lesson_formats.sql на PGlite (без прода):
 // node scripts/checkLessonFormats.mjs
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -42,7 +42,7 @@ try {
   // Пустой слот группы — как 77 слотов «Хим/Био 2027» на проде.
   await db.query(`insert into schedule_lessons(group_id,node_type,date,time_start,time_end,subject,lesson_title,status)
     values($1,'lesson','2026-12-23','18:00','19:30','Химия','5. Алканы','upcoming')`, [group])
-  const migration = readFileSync('supabase/migrations/20261217200000_lesson_formats.sql', 'utf8')
+  const migration = readFileSync('supabase/migrations/20261217103629_lesson_formats.sql', 'utf8')
   await db.exec(migration)
   await db.exec(migration) // повторный прогон не падает
   await db.exec('set role authenticated')

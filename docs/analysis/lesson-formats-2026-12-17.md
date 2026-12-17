@@ -295,7 +295,7 @@
 
 **Сделано в первом этапе** (ветка `claude/lesson-formats`):
 
-- Миграция `20261217200000_lesson_formats.sql` — только аддитивная:
+- Миграция `20261217103629_lesson_formats.sql` — только аддитивная:
   `courses.format`, `courses.stream_mode` (nullable, старые строки не заполняются),
   RPC `lesson_quick_add` (новый урок или «Собрать урок» на пустом слоте) и
   `lesson_series_add` («Расписать до…»). Проверка — `node scripts/checkLessonFormats.mjs` (PGlite).

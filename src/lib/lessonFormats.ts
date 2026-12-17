@@ -1,5 +1,5 @@
 // Форматы занятий: групповые / 1 на 1 / поток (docs/analysis/lesson-formats-2026-12-17.md).
-// Серверная часть — supabase/migrations/20261217200000_lesson_formats.sql.
+// Серверная часть — supabase/migrations/20261217103629_lesson_formats.sql.
 import { supabase } from './supabase'
 
 export type LessonFormat = 'group' | 'individual' | 'stream'
