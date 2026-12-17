@@ -34,6 +34,7 @@ import TeacherSubjectsField from '../../components/teacher/TeacherSubjectsField'
 import { Alert } from '../../components/Alert'
 import TeacherModules from '../../components/teacher/TeacherModules'
 import TeacherLoginMethods from '../../components/teacher/TeacherLoginMethods'
+import { TasklySection } from '../../components/TasklyConnect'
 import TeacherFeatureSettings from '../../components/teacher/TeacherFeatureSettings'
 import { openAdminTestData } from '../../lib/journalTasks'
 import { copyToClipboard } from '../../lib/clipboard'
@@ -583,6 +584,7 @@ export default function TeacherProfileSettingsPage({ friends, embedded, onNameSa
           </div>
           {!embedded && <TeacherFeatureSettings />}
           {!embedded && <div style={{ marginTop: 20 }}><TeacherLoginMethods /></div>}
+          {!embedded && <div style={{ marginTop: 20 }}><TasklySection role="teacher" /></div>}
         {/* Цвета предметов — сохраняются сразу по выбору, отдельно от имени:
             менять цвет и жать «Сохранить» внизу формы — лишний шаг. */}
         {!embedded && colorSubjects.length > 0 && (

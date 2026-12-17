@@ -41,6 +41,7 @@ import { Alert } from '../../Alert'
 import DesktopFriends from '../../DesktopFriends'
 import { useDesktopFriends } from '../../../lib/desktopFriends'
 import TeacherLoginMethods from '../TeacherLoginMethods'
+import { TasklyBadge, TasklySheetBody } from '../../TasklyConnect'
 import TeacherFeatureSettings from '../TeacherFeatureSettings'
 import PaymentsInbox from '../payments/PaymentsInbox'
 import { FEATURES, useFeature, useTeacherFeatures, type FeatureKey } from '../../../lib/teacherFeatures'
@@ -122,7 +123,7 @@ export default function MobileTeacherProfile({ onOpenJournal, onOpenWidgets, onO
   const { lang, setLang } = useLang()
   const [email, setEmail] = useState('')
   const [isAdmin, setIsAdmin] = useState(false)
-  const [details, setDetails] = useState<'profile' | 'schedule' | 'login' | 'theme' | 'language' | null>(null)
+  const [details, setDetails] = useState<'profile' | 'schedule' | 'login' | 'taskly' | 'theme' | 'language' | null>(null)
   const [remindersOpen, setRemindersOpen] = useState(false)
   const [savingFeature, setSavingFeature] = useState<FeatureKey | null>(null)
   const [failedFeature, setFailedFeature] = useState<FeatureKey | null>(null)
@@ -236,7 +237,7 @@ export default function MobileTeacherProfile({ onOpenJournal, onOpenWidgets, onO
   ] as const
   const moreName = nameOverride ?? m.name
   const detailTitles = {
-    profile: t('Профиль'), schedule: t('Время в расписании'), login: t('Способы входа'),
+    profile: t('Профиль'), schedule: t('Время в расписании'), login: t('Способы входа'), taskly: 'Taskly',
     theme: t('Тема оформления'), language: t('Язык'),
   }
   const availableFeatures = featuresLoaded ? FEATURES.filter(item => item.ready && item.key in featureMap) : []
@@ -322,6 +323,7 @@ export default function MobileTeacherProfile({ onOpenJournal, onOpenWidgets, onO
         <section className="teacher-more-card teacher-more-settings" aria-label={t('Аккаунт')}>
           <h2>{t('Аккаунт')}</h2>
           <MoreRow label={t('Способы входа')} icon={<LogIn size={21} />} onClick={() => setDetails('login')} />
+          <MoreRow label="Taskly" icon={<TasklyBadge size={21} />} onClick={() => setDetails('taskly')} />
           {friends.account && <MoreRow label={t('Друзья')} icon={<Users size={21} />} onClick={() => friends.setTab('contacts')} />}
         </section>
 
@@ -583,6 +585,7 @@ export default function MobileTeacherProfile({ onOpenJournal, onOpenWidgets, onO
       <DesktopFriends model={friends} bottomSheet={isIPhone} />
       <MobileSheet open={details !== null} title={details ? detailTitles[details] : undefined} softEdge onClose={() => setDetails(null)}>
         {details === 'login' && <TeacherLoginMethods sheet />}
+        {details === 'taskly' && <TasklySheetBody role="teacher" />}
         {(details === 'profile' || details === 'schedule') && <Suspense fallback={<div role="status">{t('Загрузка…')}</div>}>
           <ProfileSettings friends={friends} embedded={details} onNameSaved={setNameOverride} />
         </Suspense>}

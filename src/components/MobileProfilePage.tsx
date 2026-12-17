@@ -23,6 +23,7 @@ import { useFeedGestures } from '../store/feedGesturesStore'
 import { getStudentSession } from '../lib/studentSession'
 import MobileSheet from './MobileSheet'
 import { StudentTelegramRow } from './StudentTelegram'
+import { TasklyRow } from './TasklyConnect'
 import { useSubjectCards, subjectCardLabel } from './SubjectSwitcher'
 import { supabase } from '../lib/supabase'
 import StudentLogoutButton from './StudentLogoutButton'
@@ -540,6 +541,7 @@ export default function MobileProfilePage() {
               </motion.button>}
 
               <StudentTelegramRow rowHeight={ROW_H} />
+              <TasklyRow role="student" rowHeight={ROW_H} />
 
               <motion.button data-hover="layer"
                 whileTap={{ scale: 0.99 }}
