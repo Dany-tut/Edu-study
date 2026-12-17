@@ -1,5 +1,5 @@
 // Канал отчётов Taskly со стороны Искры. Контракт — Taskly/server/HUB.md,
-// таблицы и права — миграция 20261217210000_taskly_hub.sql. verify_jwt=false:
+// таблицы и права — миграция 20261217105750_taskly_hub.sql. verify_jwt=false:
 // у функции три входа, все POST, каждый со своей проверкой:
 //   1) крон taskly-dispatch (x-reminders-secret) — { action: 'dispatch' }: отправить очередь;
 //   2) сервер Taskly (Authorization: Bearer <ключ продукта>) — claim { code, link };
@@ -83,7 +83,8 @@ Deno.serve(async (req: Request) => {
     if (hubReady() && sameSecret(token, HUB_KEY)) return await claim(body);
 
     // 3) кабинет: права проверяют функции базы под JWT пользователя
-    if (!token || !isRole(body.role)) return json({ error: 'bad_request' }, 400);
+    if (!token || typeof body.code === 'string') return json({ error: 'unauthorized' }, 401);
+    if (!isRole(body.role)) return json({ error: 'bad_request' }, 400);
     const user = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
       global: { headers: { Authorization: authorization } }, auth: { persistSession: false },
     });

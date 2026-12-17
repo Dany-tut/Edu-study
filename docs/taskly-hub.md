@@ -39,7 +39,7 @@
 
 ## Включение в проде
 
-1. Применить миграцию `supabase/migrations/20261217210000_taskly_hub.sql` (только добавления).
+1. Применить миграцию `supabase/migrations/20261217105750_taskly_hub.sql` (только добавления).
 2. Секрет функций `TASKLY_HUB_KEY` (от 32 знаков); `REMINDERS_CRON_SECRET` уже есть.
 3. Выложить функцию `taskly` (`verify_jwt = false`, см. `supabase/config.toml`).
 4. На Railway в `HUB_SOURCES` добавить `iskra`: `claim` = `https://igsdwvwiqnozgwczzycx.supabase.co/functions/v1/taskly`, `key` = тот же ключ.

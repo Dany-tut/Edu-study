@@ -12,7 +12,7 @@ export const HUB_KEY = env('TASKLY_HUB_KEY') ?? ''
 export const hubReady = () => HUB_KEY.length >= 32
 
 export type HubRole = 'student' | 'teacher'
-/** Виды событий по ролям — те же id, что в iskra_private.taskly_types (миграция 20261217210000). */
+/** Виды событий по ролям — те же id, что в iskra_private.taskly_types (миграция 20261217105750). */
 export const HUB_TYPES: Record<HubRole, { id: string; title: string }[]> = {
   student: [
     { id: 'homework', title: 'Задания и оценки' },

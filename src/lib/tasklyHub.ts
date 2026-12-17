@@ -1,5 +1,5 @@
 // Канал отчётов Taskly в кабинете: подключение, переключатели видов событий,
-// пробное, отключение. Сервер — миграция 20261217210000_taskly_hub (taskly_my_*),
+// пробное, отключение. Сервер — миграция 20261217105750_taskly_hub (taskly_my_*),
 // ссылку https://<taskly-api>/hub/connect?src=iskra&code=<код> собирает Edge
 // Function taskly; она же сообщает серверу Taskly об отключении.
 import { useCallback, useEffect, useRef, useState } from 'react'
