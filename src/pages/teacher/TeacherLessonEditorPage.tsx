@@ -35,6 +35,8 @@ import BackCircle from '../../components/BackCircle'
 import { confirmDialog } from '../../components/ConfirmHost'
 import { Alert, AlertStack } from '../../components/Alert'
 import { btn } from '../../lib/pillStyles'
+import Switch from '../../components/Switch'
+import { quickAddLesson, addLessonSeries, isoFromDot, isoWeekdayOfDot, endOfMonthDot, type QuickAddResult } from '../../lib/lessonFormats'
 
 // ─── Style helpers ─────────────────────────────────────────────────────────────
 
@@ -584,7 +586,25 @@ type Meta = {
   date: string
   startTime: string
   endTime: string
+  /** Новый урок: для кого (docs/analysis/lesson-formats-2026-12-17.md). У
+   *  черновиков до 17.12 поля нет — считаем «1 на 1» не выбранным, см. formatOf. */
+  format?: 'group' | 'individual' | 'stream'
+  /** «Расписать до…»: повтор каждую неделю по выбранным дням до даты. */
+  repeat?: boolean
+  repeatDays?: number[]
+  repeatUntil?: string
 }
+
+/** Формат нового урока: явный, иначе по уже выбранным получателям. */
+function formatOf(meta: Meta): 'group' | 'individual' | 'stream' {
+  if (meta.format) return meta.format
+  return meta.recipients.some(r => r.kind === 'student') && !meta.recipients.some(r => r.kind === 'group') ? 'individual' : 'group'
+}
+
+const WEEKDAYS: Array<{ id: number; label: string }> = [
+  { id: 1, label: 'Пн' }, { id: 2, label: 'Вт' }, { id: 3, label: 'Ср' }, { id: 4, label: 'Чт' },
+  { id: 5, label: 'Пт' }, { id: 6, label: 'Сб' }, { id: 7, label: 'Вс' },
+]
 
 // Resolve a recipient to display props (name, sub-label, icon/initials, color)
 function resolveRecipient(r: Recipient, groups: Group[], students: Student[]) {
@@ -615,8 +635,8 @@ function resolveRecipient(r: Recipient, groups: Group[], students: Student[]) {
 // ─── Audience picker (multi group / student) ───────────────────────────────────
 
 function AudiencePicker({
-  recipients, onChange,
-}: { recipients: Recipient[]; onChange: (r: Recipient[]) => void }) {
+  recipients, onChange, only,
+}: { recipients: Recipient[]; onChange: (r: Recipient[]) => void; only?: 'group' | 'student' }) {
   const t = useT()
   const { tc, tn } = useTc()
   const { groups } = useGroups()
@@ -648,10 +668,15 @@ function AudiencePicker({
   }
 
   const q = query.trim().toLowerCase()
-  const groupMatches = groups.filter(g =>
-    !has('group', g.id) && (!q || g.name.toLowerCase().includes(q) || g.subject.toLowerCase().includes(q)))
-  const studentMatches = students.filter(s =>
+  // «Группа» — только обычные группы; «1 на 1» — только ученики, сначала те,
+  // у кого карточка 1 на 1. Без фильтра (открытое занятие) — как раньше.
+  const groupMatches = only === 'student' ? [] : groups.filter(g =>
+    !has('group', g.id) && !(only === 'group' && g.isIndividual)
+    && (!q || g.name.toLowerCase().includes(q) || g.subject.toLowerCase().includes(q)))
+  const soloGroupIds = new Set(groups.filter(g => g.isIndividual).map(g => g.id))
+  const studentMatches = only === 'group' ? [] : students.filter(s =>
     !has('student', s.id) && (!q || s.name.toLowerCase().includes(q)))
+    .sort((a, b) => only === 'student' ? Number(soloGroupIds.has(b.groupId)) - Number(soloGroupIds.has(a.groupId)) : 0)
 
   return (
     <div ref={ref}>
@@ -717,7 +742,7 @@ function AudiencePicker({
           }}
         >
           <Plus size={14} strokeWidth={2.5} />
-          <OpticalText as="iskra-button-label">{recipients.length === 0 ? t('Группа или ученик') : t('Добавить ещё')}</OpticalText>
+          <OpticalText as="iskra-button-label">{recipients.length > 0 ? t('Добавить ещё') : only === 'group' ? t('Выбрать группу') : only === 'student' ? t('Выбрать ученика') : t('Группа или ученик')}</OpticalText>
         </button>
 
         <AnimatePresence>
@@ -742,7 +767,7 @@ function AudiencePicker({
                     autoFocus
                     value={query}
                     onChange={e => setQuery(e.target.value)}
-                    placeholder={t('Поиск группы или ученика…')}
+                    placeholder={only === 'group' ? t('Поиск группы…') : only === 'student' ? t('Поиск ученика…') : t('Поиск группы или ученика…')}
                     style={{ ...inputStyle, paddingLeft: 30, paddingRight: query ? 30 : undefined }}
                   />
                   {query && (
@@ -844,8 +869,13 @@ const pickerRow: React.CSSProperties = {
   background: 'transparent', fontFamily: 'inherit', transition: 'background 0.15s',
 }
 
-function LeftPanel({ meta, onChange }: { meta: Meta; onChange: (p: Partial<Meta>) => void }) {
+function LeftPanel({ meta, onChange, isNew, onOpenStreams }: {
+  meta: Meta; onChange: (p: Partial<Meta>) => void; isNew: boolean; onOpenStreams: () => void
+}) {
   const t = useT()
+  const format = formatOf(meta)
+  const [showUntil, setShowUntil] = useState(false)
+  const untilRef = useRef<HTMLDivElement>(null)
   const [showCal, setShowCal] = useState(false)
   const [showStartTime, setShowStartTime] = useState(false)
   const [showEndTime, setShowEndTime] = useState(false)
@@ -858,12 +888,21 @@ function LeftPanel({ meta, onChange }: { meta: Meta; onChange: (p: Partial<Meta>
       if (showCal && calRef.current && !calRef.current.contains(e.target as Node)) setShowCal(false)
       if (showStartTime && startRef.current && !startRef.current.contains(e.target as Node)) setShowStartTime(false)
       if (showEndTime && endRef.current && !endRef.current.contains(e.target as Node)) setShowEndTime(false)
+      if (showUntil && untilRef.current && !untilRef.current.contains(e.target as Node)) setShowUntil(false)
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
-  }, [showCal, showStartTime, showEndTime])
+  }, [showCal, showStartTime, showEndTime, showUntil])
 
   const displayDate = meta.date || todayDotStr()
+  const repeatDays = meta.repeatDays?.length ? meta.repeatDays : [isoWeekdayOfDot(displayDate) ?? 1]
+  const repeatUntil = meta.repeatUntil || endOfMonthDot(displayDate)
+  // Смена формата убирает получателей другого вида: группа и ученик 1 на 1
+  // в одном уроке — это два разных урока в двух разных курсах.
+  function setFormat(next: 'group' | 'individual' | 'stream') {
+    const keep = next === 'group' ? 'group' : next === 'individual' ? 'student' : null
+    onChange({ format: next, recipients: keep ? meta.recipients.filter(r => r.kind === keep) : [] })
+  }
 
   return (
     <div style={{
@@ -877,10 +916,53 @@ function LeftPanel({ meta, onChange }: { meta: Meta; onChange: (p: Partial<Meta>
       display: 'flex', flexDirection: 'column', gap: 14,
       alignSelf: 'flex-start',
     }}>
+      {isNew && (
+        <div>
+          <Label>{t('Для кого')}</Label>
+          {/* Три плитки, а не сегмент: в панели 208 px подписи сегмента тонули в фейде. */}
+          <div role="radiogroup" aria-label={t('Для кого')} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+            {([['group', t('Группа')], ['individual', t('1 на 1')], ['stream', t('Поток')]] as const).map(([id, label]) => {
+              const on = format === id
+              return (
+                <button key={id} type="button" role="radio" aria-checked={on} data-hover="layer"
+                  onClick={() => setFormat(id)}
+                  style={{
+                    height: 34, padding: '0 4px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                    fontSize: 12, fontWeight: on ? 700 : 600, whiteSpace: 'nowrap',
+                    background: on ? 'var(--color-green-soft)' : 'var(--color-bg-input)',
+                    color: on ? 'var(--color-green-text)' : 'var(--color-text-3)',
+                  }}>
+                  <OpticalText as="iskra-button-label">{label}</OpticalText>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {isNew && format === 'stream' ? (
+        // Поток идёт по готовой программе, ученики приходят по ссылке или из
+        // Витрины: урок потока собирают в Конструкторе, а не по слоту здесь.
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--color-text-2)', margin: 0 }}>
+            {t('Уроки потока собираются в Конструкторе: программа готова заранее, ученики приходят по ссылке или из Витрины.')}
+          </p>
+          <button type="button" data-hover="layer" onClick={onOpenStreams}
+            style={btn('S', 'secondary', { alignSelf: 'flex-start' })}>
+            <OpticalText as="iskra-button-label">{t('Открыть потоки')}</OpticalText> <ChevronRight size={14} />
+          </button>
+        </div>
+      ) : (<>
       <AudiencePicker
         recipients={meta.recipients}
         onChange={r => onChange({ recipients: r })}
+        only={isNew ? (format === 'group' ? 'group' : 'student') : undefined}
       />
+      {isNew && format === 'individual' && (
+        <div style={{ fontSize: 11, color: 'var(--color-text-4)', marginTop: -6, lineHeight: 1.4 }}>
+          {t('Урок ляжет в папку ученика по предмету — ученик видит «Биология ЕГЭ», а не своё имя. Папки нет — создастся сама.')}
+        </div>
+      )}
 
       <div>
         <Label>{t('Название урока')}</Label>
@@ -891,19 +973,22 @@ function LeftPanel({ meta, onChange }: { meta: Meta; onChange: (p: Partial<Meta>
           style={inputStyle}
         />
         <div style={{ fontSize: 11, color: 'var(--color-text-4)', marginTop: 4, lineHeight: 1.4 }}>
-          {t('Так занятие подписано в расписании и в журнале')}
+          {isNew ? t('Можно оставить пустым — будет «Урок N» по порядку в курсе') : t('Так занятие подписано в расписании и в журнале')}
         </div>
       </div>
 
-      <div>
-        <Label>{t('Номер занятия')}</Label>
-        <input
-          value={meta.lessonNumber}
-          onChange={e => onChange({ lessonNumber: e.target.value })}
-          placeholder="35"
-          style={inputStyle}
-        />
-      </div>
+      {/* Номер нового урока считает курс — по порядку уроков. */}
+      {!isNew && (
+        <div>
+          <Label>{t('Номер занятия')}</Label>
+          <input
+            value={meta.lessonNumber}
+            onChange={e => onChange({ lessonNumber: e.target.value })}
+            placeholder="35"
+            style={inputStyle}
+          />
+        </div>
+      )}
 
       <div>
         <Label>{t('Дата')}</Label>
@@ -969,6 +1054,62 @@ function LeftPanel({ meta, onChange }: { meta: Meta; onChange: (p: Partial<Meta>
           </div>
         </div>
       </div>
+
+      {isNew && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>{t('Повторять каждую неделю')}</span>
+            <Switch checked={!!meta.repeat} onChange={v => onChange({ repeat: v })} label={t('Повторять каждую неделю')} size="S" />
+          </div>
+          {meta.repeat && (<>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
+              {WEEKDAYS.map(d => {
+                const on = repeatDays.includes(d.id)
+                return (
+                  <button key={d.id} type="button" data-hover="layer" aria-pressed={on}
+                    onClick={() => {
+                      const next = on ? repeatDays.filter(x => x !== d.id) : [...repeatDays, d.id].sort()
+                      if (next.length) onChange({ repeatDays: next })
+                    }}
+                    style={{
+                      height: 30, borderRadius: 9, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                      fontSize: 12, fontWeight: 700,
+                      background: on ? 'var(--color-green-soft)' : 'var(--color-bg-input)',
+                      color: on ? 'var(--color-green-text)' : 'var(--color-text-3)',
+                    }}>
+                    {t(d.label)}
+                  </button>
+                )
+              })}
+            </div>
+            <div>
+              <Label>{t('До')}</Label>
+              <div ref={untilRef} style={{ position: 'relative' }}>
+                <button data-hover="layer"
+                  onClick={() => setShowUntil(v => !v)}
+                  style={{ ...inputStyle, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', border: 'none', background: 'var(--color-bg-input)', paddingLeft: 12, textAlign: 'left' }}
+                >
+                  <Calendar size={14} color="#9A9AA2" style={{ flexShrink: 0 }} />
+                  <span style={{ flex: 1 }}>{repeatUntil}</span>
+                </button>
+                <AnimatePresence>
+                  {showUntil && (
+                    <CalendarPickerLesson
+                      value={repeatUntil}
+                      onChange={v => onChange({ repeatUntil: v })}
+                      onClose={() => setShowUntil(false)}
+                    />
+                  )}
+                </AnimatePresence>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--color-text-4)', marginTop: 4, lineHeight: 1.4 }}>
+                {t('Уроки появятся в курсе и в календаре. Названия и содержимое — потом, у каждого урока.')}
+              </div>
+            </div>
+          </>)}
+        </div>
+      )}
+      </>)}
     </div>
   )
 }
@@ -980,6 +1121,10 @@ export default function TeacherLessonEditorPage() {
   const { tc } = useTc()
   const setActivePage = useTeacher(s => s.setActivePage)
   const editingScheduleId = useTeacher(s => s.editingScheduleId)
+  const openLessonEditor = useTeacher(s => s.openLessonEditor)
+  // «Собрать урок» меняет строку расписания на месте — перечитываем её.
+  const [reloadKey, setReloadKey] = useState(0)
+  const [assembling, setAssembling] = useState(false)
 
   const [sourceGroupAllowed,setSourceGroupAllowed]=useState(false)
   const [source, setSource] = useState<ScheduleItem | null>(null)
@@ -1041,7 +1186,7 @@ export default function TeacherLessonEditorPage() {
         })
       })
     return () => { active = false }
-  }, [editingScheduleId])
+  }, [editingScheduleId, reloadKey])
 
   const isNew = !source
 
@@ -1201,6 +1346,7 @@ export default function TeacherLessonEditorPage() {
   const [docked, setDocked] = useState(false)
 
   const { groups } = useGroups()
+  const allStudents = useAllStudents()
 
   const openCourseEditor = useTeacher(s => s.openCourseEditor)
 
@@ -1246,6 +1392,10 @@ export default function TeacherLessonEditorPage() {
     }
     // Gate publish: needs an audience (кому/для кого) and a date + time.
     // Otherwise the teacher can still save it as a draft.
+    if (!editingScheduleId && formatOf(meta) === 'stream') {
+      setPublishErr({ tone: 'info', text: t('Уроки потока собираются в Конструкторе — откройте потоки слева.') })
+      return
+    }
     if (meta.recipients.length === 0) {
       setPublishErr({ tone: 'info', text: t('Выберите, кому назначить урок (группа или ученик) — иначе можно только сохранить черновик.') })
       return
@@ -1357,25 +1507,58 @@ export default function TeacherLessonEditorPage() {
         }
       }
     } else {
-      const studentRecipients = meta.recipients.filter(r => r.kind === 'student')
-      const rows = [
-        ...groupRecipients.map(r => ({
-          ...scheduleBase, group_id: r.id, student_id: null,
-          subject: groups.find(g => g.id === r.id)?.subject ?? '', status: 'upcoming',
-        })),
-        ...studentRecipients.map(r => ({
-          ...scheduleBase, group_id: null, student_id: r.id,
-          subject: '', status: 'upcoming',
-        })),
-      ]
-      if (rows.length > 0) {
-        const { error } = await supabase.from('schedule_lessons').insert(rows)
-        if (error) {
-          console.error('[lesson-editor] schedule insert failed', error)
-          setPublishErr({ tone: 'danger', text: t('Не удалось поставить урок в расписание — попробуйте ещё раз.') })
-          return
+      // Новый урок — сразу урок курса с содержимым, а не голая строка
+      // расписания: 1 на 1 ложится в папку ученика по предмету (создаётся
+      // сама), группа — в курс группы. Каждому получателю — свой урок.
+      const created: QuickAddResult[] = []
+      const failed: string[] = []
+      const failedRecipients: Recipient[] = []
+      let folder = ''
+      for (const r of meta.recipients) {
+        const target = r.kind === 'group' ? { group: r.id } : { student: r.id }
+        try {
+          if (meta.repeat) {
+            const days = meta.repeatDays?.length ? meta.repeatDays : [isoWeekdayOfDot(meta.date) ?? 1]
+            const series = await addLessonSeries({
+              ...target, weekdays: days, timeStart: meta.startTime, timeEnd: meta.endTime || null,
+              from: isoDate, until: isoFromDot(meta.repeatUntil || endOfMonthDot(meta.date)),
+            })
+            created.push(...series.items)
+            folder = series.course_title ?? folder
+          } else {
+            const one = await quickAddLesson({ ...target, date: isoDate, timeStart: meta.startTime, timeEnd: meta.endTime || null, title: meta.title })
+            created.push(one)
+            folder = one.course_title
+          }
+        } catch (error) {
+          console.error('[lesson-editor] lesson quick add failed', error)
+          failed.push(`${resolveRecipient(r, groups, allStudents).name}: ${t((error as Error).message)}`)
+          failedRecipients.push(r)
         }
       }
+      window.dispatchEvent(new Event('iskra:journal-changed'))
+      if (failed.length) {
+        // Повтор «Опубликовать» не должен второй раз создавать уроки тем, у кого
+        // они уже есть: в форме остаются только получатели с ошибкой.
+        if (created.length) setMeta(m => ({ ...m, recipients: failedRecipients }))
+        setPublishErr({ tone: 'danger', text: (created.length ? t('Часть уроков создана. ') : '') + failed.join(' · ') })
+        return
+      }
+      if (!current.current || revision.current !== started) return
+      clearDrafts(`${draftNs}.`)
+      setPublished(true)
+      setPublishErr({ tone: 'info', text: created.length > 1
+        ? t('Уроков создано: {n}. Открываю ближайший — наполните его.').replace('{n}', String(created.length))
+        : t('Урок добавлен в «{course}». Добавьте запись, файлы и домашку.').replace('{course}', folder) })
+      // Сразу на созданный урок: теперь у него есть содержимое (видео, файлы, ДЗ).
+      const first = created.find(c => c.schedule_id)?.schedule_id
+      if (first) {
+        editDirty.current = false
+        setTimeout(() => { if (current.current) openLessonEditor(first) }, 300)
+      } else if (!created.length) {
+        setPublishErr({ tone: 'info', text: t('Новых уроков нет: в эти дни и время уроки уже стоят.') })
+      }
+      return
     }
 
     window.dispatchEvent(new Event('iskra:journal-changed'))
@@ -1423,7 +1606,7 @@ export default function TeacherLessonEditorPage() {
             maxWidth: '44%', pointerEvents: 'none',
             fontSize: 18, fontWeight: 700, color: 'var(--color-text)', overflow: 'hidden', ...textFadeStyle, whiteSpace: 'nowrap', textAlign: 'center',
           }}>
-            {isNew ? t('Создать урок') : t('Урок')}
+            {isNew ? t('Новый урок') : t('Урок')}
             {meta.title && <span style={{ color: 'var(--color-text-3)', fontWeight: 500 }}> — {tc(meta.title)}</span>}
           </div>
 
@@ -1459,7 +1642,7 @@ export default function TeacherLessonEditorPage() {
                   fontSize: 14, fontWeight: 700, color: 'var(--color-text)', pointerEvents: 'auto',
                 }}
               >
-              <span data-text-fade="1" style={{ display: 'block', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>{tc(meta.title) || (isNew ? t('Создать урок') : t('Урок'))}</span>
+              <span data-text-fade="1" style={{ display: 'block', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>{tc(meta.title) || (isNew ? t('Новый урок') : t('Урок'))}</span>
             </div>
 
               <div style={{ flexGrow: 1, flexBasis: 0 }} />
@@ -1480,7 +1663,14 @@ export default function TeacherLessonEditorPage() {
 
           {/* Left meta panel — sticky so its fields stay visible while scrolling. */}
           <div ref={metaRef} style={{ ...metaLift, position: 'sticky', top: 20, flexShrink: 0 }}>
-            <fieldset disabled={!!editingScheduleId && (!source || (!!lessonRowId && !loaded))} style={{ border: 0, padding: 0, margin: 0 }}><LeftPanel meta={meta} onChange={updateMeta} /></fieldset>
+            <fieldset disabled={!!editingScheduleId && (!source || (!!lessonRowId && !loaded))} style={{ border: 0, padding: 0, margin: 0 }}><LeftPanel meta={meta} onChange={updateMeta} isNew={isNew}
+              onOpenStreams={() => {
+                // Урок потока здесь не создаётся — терять нечего, сторож ухода не нужен.
+                editDirty.current = false
+                clearDrafts(`${draftNs}.`)
+                try { sessionStorage.setItem('iskra.constructor.format', 'stream') } catch { /* приватный режим */ }
+                setActivePage('constructor')
+              }} /></fieldset>
           </div>
 
           {/* Center */}
@@ -1568,7 +1758,9 @@ export default function TeacherLessonEditorPage() {
                   <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text)' }}>{t('Содержимое урока')}</span>
                 </div>
                 <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--color-text-3)', margin: 0 }}>
-                  {t('Здесь заводится занятие в расписании: кому, когда и во сколько. Запись, главы, файлы и домашка живут у урока курса — их видит ученик на экране урока.')}
+                  {editingScheduleId
+                    ? t('Урок не собран: в календаре есть время, но нет урока. «Собрать урок» добавит его в курс — появятся запись, файлы и домашка.')
+                    : t('Выберите, для кого урок, дату и время и нажмите «Опубликовать» — урок появится в курсе и в календаре, а здесь откроются запись, файлы и домашка.')}
                 </p>
                 {courseTarget === null && (
                   <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--color-text-2)', margin: 0 }}>
@@ -1580,7 +1772,25 @@ export default function TeacherLessonEditorPage() {
                     {t('Для занятия найден курс. Выберите урок в курсе:')} «{tc(courseTarget.courseTitle)}»
                   </p>
                 )}
-                <button data-hover="layer"
+                {editingScheduleId && source?.id === editingScheduleId && courseTarget !== undefined && !courseTarget?.lessonShortId && (
+                  <button type="button" data-hover="layer" disabled={assembling}
+                    onClick={async () => {
+                      setAssembling(true)
+                      try {
+                        const res = await quickAddLesson({ schedule: editingScheduleId, course: courseTarget?.courseId ?? null })
+                        window.dispatchEvent(new Event('iskra:journal-changed'))
+                        setPublishErr({ tone: 'info', text: t('Урок собран в «{course}». Добавьте запись, файлы и домашку.').replace('{course}', res.course_title) })
+                        setReloadKey(k => k + 1)
+                      } catch (error) {
+                        setPublishErr({ tone: 'danger', text: t((error as Error).message) })
+                      } finally { setAssembling(false) }
+                    }}
+                    style={btn('M', 'primary', { alignSelf: 'flex-start' })}>
+                    <Plus size={14} strokeWidth={2.5} />
+                    <OpticalText as="iskra-button-label">{assembling ? t('Собираю…') : t('Собрать урок')}</OpticalText>
+                  </button>
+                )}
+                {editingScheduleId && <button data-hover="layer"
                   disabled={courseTarget === undefined && !!editingScheduleId}
                   onClick={async () => {
                     if (courseTarget) {
@@ -1597,7 +1807,7 @@ export default function TeacherLessonEditorPage() {
                   }}
                 >
                   <OpticalText as="iskra-button-label">{courseTarget?.lessonShortId ? t('Открыть урок в курсе') : courseTarget ? t('Открыть курс') : t('Открыть Конструктор')}</OpticalText> <ChevronRight size={14} />
-                </button>
+                </button>}
               </section>
             )}
 

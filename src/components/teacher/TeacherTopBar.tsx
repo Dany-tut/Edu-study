@@ -83,7 +83,7 @@ type QuickItem = QuickAction | QuickSeparator
 
 const quickActions: QuickItem[] = [
   { icon: BookOpen,      label: 'Создать курс',      sub: 'новый курс',       color: 'var(--color-green-text)', bg: 'var(--color-green-soft)', action: 'create-course' },
-  { icon: GraduationCap, label: 'Создать урок',      sub: 'занятие в расписании',       color: 'var(--color-green-text)', bg: 'var(--color-green-soft)', page: 'lesson-editor' },
+  { icon: GraduationCap, label: 'Новый урок',        sub: 'группе, 1 на 1 или потоку',     color: 'var(--color-green-text)', bg: 'var(--color-green-soft)', page: 'lesson-editor' },
   { icon: ClipboardList, label: 'Назначить домашку',   sub: 'группе / лично',   color: 'var(--color-green-text)', bg: 'var(--color-green-soft)', page: 'homework-create' },
   { icon: CheckSquare,   label: 'Добавить личную задачу', sub: 'для себя, без назначения ученикам',   color: '#4B8EF1', bg: 'rgba(75,142,241,0.13)', action: 'create-task' },
   { type: 'separator' },

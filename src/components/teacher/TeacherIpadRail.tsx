@@ -50,7 +50,7 @@ type QuickItem = QuickAction | { type: 'separator' }
 
 const quickActions: QuickItem[] = [
   { icon: BookOpen,      label: 'Создать курс',        sub: 'новый курс',          green: true, action: 'create-course' },
-  { icon: GraduationCap, label: 'Создать урок',        sub: 'занятие в расписании', green: true, page: 'lesson-editor' },
+  { icon: GraduationCap, label: 'Новый урок',          sub: 'группе, 1 на 1 или потоку', green: true, page: 'lesson-editor' },
   { icon: ClipboardList, label: 'Назначить домашку',   sub: 'группе / лично',       green: true, page: 'homework-create' },
   { icon: CheckSquare,   label: 'Добавить личную задачу', sub: 'для себя',          action: 'create-task' },
   { type: 'separator' },

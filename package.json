@@ -20,6 +20,7 @@
     "build:examples": "node scripts/buildExamples.mjs",
     "check:scenes": "node scripts/checkScenes.mjs",
     "check:i18n": "node scripts/checkI18n.mjs",
+    "check:lesson-formats": "node scripts/checkLessonFormats.mjs",
     "check:cards": "node scripts/checkCardParsing.mjs",
     "check:excel-lab": "node scripts/checkExcelLab.mjs",
     "preview": "vite preview",

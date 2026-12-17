@@ -64,6 +64,7 @@ import { getContrastColor, getCircleShadow, fillUnderWhite } from '../../lib/uti
 import { copyToClipboard } from '../../lib/clipboard'
 import { trackEvent } from '../../lib/analytics'
 import { supabase } from '../../lib/supabase'
+import { courseFormatOf, type LessonFormat } from '../../lib/lessonFormats'
 import { patchExplicitClears, withExplicitClears } from '../../lib/lessonExplicitClears'
 import { partClearPair } from '../../lib/lessonHeldFiles'
 import { subscribeTeacherDataChanges } from '../../lib/teacherDataRealtime'
@@ -336,6 +337,8 @@ export interface Course {
   /** Access assignment saved on the course (group_ids / student_ids in the DB).
    *  Distinct from enrollment (lesson_progress) — these are "кому дать доступ". */
   groupIds?: string[]; studentIds?: string[]
+  /** courses.format (group | individual | stream); у старых курсов нет — см. courseFormatOf. */
+  format?: string | null
   /** Course owned by another teacher, shared to this one — read-only here. */
   shared?: boolean
   /** ISO-время создания и последней публикации. По ним и строится порядок карточек
@@ -557,6 +560,7 @@ function dbCourseToLocal(c: any, uid?: string | null): Course {
     status: (c.status as CourseStatus) ?? 'draft', lastEdited: fmtDate(c.updated_at ?? c.created_at),
     dbCourseId: c.short_id, lessons,
     groupIds: c.group_ids ?? [], studentIds: c.student_ids ?? [],
+    format: c.format ?? null,
     shared: uid != null && c.created_by != null && c.created_by !== uid,
     createdAt: c.created_at ?? undefined, publishedAt: c.published_at ?? undefined,
     seedStamp: c.seed_stamp ?? undefined,
@@ -1366,6 +1370,23 @@ type CourseFacetProps = Omit<React.ComponentProps<typeof FacetDropdown>, 'accent
 const CourseFacetDropdown = (p: CourseFacetProps) => <FacetDropdown {...p} accent="var(--color-green-text)" />
 
 // Отбор по статусу: Все / Черновик / Опубликован.
+/** Формат курса: групповые / 1 на 1 / потоки (docs/analysis/lesson-formats-2026-12-17.md). */
+function CourseFormatFilter({ value, onChange }: { value: '' | LessonFormat; onChange: (v: '' | LessonFormat) => void }) {
+  const t = useT()
+  return (
+    <SegmentFilter<'' | LessonFormat>
+      value={value}
+      options={[
+        ['', t('Все')],
+        ['group', t('Групповые')],
+        ['individual', t('1 на 1')],
+        ['stream', t('Потоки')],
+      ]}
+      onChange={onChange}
+    />
+  )
+}
+
 function CourseStatusFilter({ value, onChange }: { value: '' | CourseStatus; onChange: (v: '' | CourseStatus) => void }) {
   const t = useT()
   return (
@@ -7744,6 +7765,35 @@ export default function TeacherConstructorPage() {
   // когда учитель заглянул в курс и вернулся.
   const [courseSort, setCourseSort] = usePersistentState<CourseSortMode>('ctor.courseSort', 'newest')
   const [courseStatus, setCourseStatus] = usePersistentState<'' | CourseStatus>('ctor.courseStatus', '')
+  const [courseFormat, setCourseFormat] = usePersistentState<'' | LessonFormat>('ctor.courseFormat', '')
+  // «Новый урок → Поток → Открыть потоки» приходит сюда с готовым фильтром.
+  useEffect(() => {
+    try {
+      const wanted = sessionStorage.getItem('iskra.constructor.format')
+      if (wanted === 'stream' || wanted === 'group' || wanted === 'individual') {
+        sessionStorage.removeItem('iskra.constructor.format')
+        setCourseFormat(wanted)
+      }
+    } catch { /* приватный режим */ }
+  }, [setCourseFormat])
+  // Курс с открытой ссылкой или карточкой Витрины — поток, даже без колонки format.
+  const [streamCourseIds, setStreamCourseIds] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    let active = true
+    void Promise.all([
+      supabase.from('course_join_links').select('courses(short_id)').is('revoked_at', null),
+      supabase.from('course_listings').select('courses(short_id)'),
+    ]).then(results => {
+      if (!active) return
+      const ids = new Set<string>()
+      // Встроенная связь приходит объектом, а в типах клиента — массивом: берём оба.
+      for (const { data } of results) for (const row of (data ?? []) as unknown as Array<{ courses: { short_id: string | null } | Array<{ short_id: string | null }> | null }>) {
+        for (const course of [row.courses ?? []].flat()) if (course.short_id) ids.add(course.short_id)
+      }
+      setStreamCourseIds(ids)
+    }, () => { /* без ссылок формат выводится по составу */ })
+    return () => { active = false }
+  }, [])
   const [courseQuery, setCourseQuery] = useState('')
   const courseNeedle = normSearch(courseQuery)
   /**
@@ -8076,6 +8126,9 @@ export default function TeacherConstructorPage() {
   const filteredCourses = useMemo(() => {
     let cs = allCourses
     if (courseStatus) cs = cs.filter(c => c.status === courseStatus)
+    if (courseFormat) cs = cs.filter(c => courseFormatOf({
+      format: c.format, groupIds: c.groupIds, studentIds: c.studentIds, hasLink: streamCourseIds.has(c.dbCourseId ?? c.id),
+    }) === courseFormat)
     cs = cs.filter(courseSubjectOk)
     if (courseLevel) cs = cs.filter(c => matchesLevel(c, courseLevel))
     if (courseStudent) cs = cs.filter(c => personsByCourse[c.id]?.has(courseStudent))
@@ -8087,7 +8140,7 @@ export default function TeacherConstructorPage() {
     // (publishedAt) поднимает курс наверх, обычная правка не двигает вообще.
     const dir = courseSort === 'newest' ? -1 : 1
     return sorted.sort((a, b) => dir * courseSortAt(a).localeCompare(courseSortAt(b)))
-  }, [allCourses, courseSort, courseStatus, courseSubjects, courseLevel, courseStudent, courseNeedle, personsByCourse])
+  }, [allCourses, courseSort, courseStatus, courseFormat, streamCourseIds, courseSubjects, courseLevel, courseStudent, courseNeedle, personsByCourse])
   const removeTask = useTaskBank(s => s.removeTask)
   const addBankTask = useTaskBank(s => s.addTask)
   const loadTasks = useTaskBank(s => s.load)
@@ -9115,6 +9168,7 @@ export default function TeacherConstructorPage() {
                     icon={<Users size={12} />}
                     onChange={setCourseStudent}
                   />
+                  <CourseFormatFilter value={courseFormat} onChange={setCourseFormat} />
                   <CourseStatusFilter value={courseStatus} onChange={setCourseStatus} />
                   <ShelfSearch value={courseQuery} onChange={setCourseQuery} style={{ marginLeft: 'auto' }} />
                   <span style={{ fontSize: 11, color: 'var(--color-text-3)' }}>

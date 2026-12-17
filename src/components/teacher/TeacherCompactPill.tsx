@@ -523,7 +523,7 @@ function QuickActionsWidget({ expanded: _expanded }: { expanded: boolean }) {
   const setActivePage = useTeacher(s => s.setActivePage)
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const actions = [
-    { icon: BookOpen,      label: t('Создать урок'), bg: 'var(--color-green-soft)', iconColor: '#2A9D5C', page: 'lesson-editor'   as const },
+    { icon: BookOpen,      label: t('Новый урок'), bg: 'var(--color-green-soft)', iconColor: '#2A9D5C', page: 'lesson-editor'   as const },
     { icon: ClipboardList, label: t('Создать ДЗ'),   bg: 'var(--color-purple-soft)', iconColor: 'var(--color-accent)', page: 'homework-create' as const },
     { icon: BarChart2,     label: t('Статистика'),   bg: 'var(--color-peach-soft)', iconColor: '#C47800', page: 'gradebook'       as const },
   ]
