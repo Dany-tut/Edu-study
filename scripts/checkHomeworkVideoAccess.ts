@@ -2,10 +2,24 @@ import { homeworkStorageKey } from '../src/lib/homeworkReset'
 import assert from 'node:assert/strict'
 import { watchRatio, withCompletion, withNativePlayed, emptyWatch, watchedSeconds } from '../src/lib/videoProgress'
 import { homeworkNeedsVideo } from '../src/lib/homeworkAccess'
+import { parseVideoSource, studentRecording } from '../src/lib/videoSource'
 import type { Lesson } from '../src/data/mockData'
 const storage = new Map<string, string>()
 Object.assign(globalThis, { localStorage: { getItem: (key: string) => storage.get(key) ?? null } })
 const lesson = { id: 'check', status: 'current', videoUrl: 'https://example.com/lesson.mp4', deliveryMode: 'recording' } as Lesson
+const slot = { recording: true, startMs: 1000 }
+const source = parseVideoSource(lesson.videoUrl)
+assert.equal(source?.kind, 'file')
+for (const videoUrl of [undefined, '', '   ']) {
+  assert.equal(homeworkNeedsVideo({ ...lesson, videoUrl }), false)
+  for (const schedule of [null, slot, { recording: false, startMs: 0 }]) {
+    assert.deepEqual(studentRecording(parseVideoSource(videoUrl), schedule, new Date(999)),
+      { videoSource: undefined, recordingOpensAt: null }, 'No player or placeholder without an attachment')
+  }
+}
+assert.deepEqual(studentRecording(source, slot, new Date(999)), { videoSource: undefined, recordingOpensAt: 1000 })
+assert.deepEqual(studentRecording(source, slot, new Date(1000)), { videoSource: source, recordingOpensAt: null })
+assert.equal(studentRecording(source, null, new Date(1001)).videoSource, source)
 assert.equal(homeworkNeedsVideo(lesson), true)
 assert.equal(homeworkNeedsVideo({ ...lesson, watch: { position: 100, duration: 100, ranges: [], completed: false, updatedAt: '' } }), true, 'Seeking is not completion')
 assert.equal(homeworkNeedsVideo({ ...lesson, watch: { position: 90, duration: 100, ranges: [[0,90]], completed: true, updatedAt: '' } }), false)

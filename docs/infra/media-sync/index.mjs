@@ -259,21 +259,56 @@ export async function probe(url) {
   return { video: v, audio: a, duration: Number(j.format?.duration) || null, format: j.format?.format_name || '' }
 }
 
-/** moov до mdat — ролик играет до полной загрузки (faststart). */
-export async function isFaststart(url) {
-  const res = await fetch(url, { headers: { Range: 'bytes=0-65535' }, redirect: 'follow', signal: AbortSignal.timeout(30000) })
-  const buf = Buffer.from(await res.arrayBuffer())
-  let off = 0
-  while (off + 8 <= buf.length) {
+// Читаем только заголовок. Последний бокс (обычно moov или trak) может быть
+// больше диапазона, запрошенного у Диска. Вложенные поля за границей не читаем.
+function* boxes(buf, start = 0, end = buf.length) {
+  for (let off = start; off + 8 <= end;) {
     let size = buf.readUInt32BE(off)
-    const type = buf.toString('latin1', off + 4, off + 8)
-    if (type === 'moov') return true
-    if (type === 'mdat') return false
-    if (size === 1 && off + 16 <= buf.length) size = Number(buf.readBigUInt64BE(off + 8))
-    if (size < 8) return false
+    const header = size === 1 ? 16 : 8
+    if (off + header > end) return
+    if (header === 16) size = Number(buf.readBigUInt64BE(off + 8))
+    if (size < header || !Number.isSafeInteger(off + size)) return
+    yield { type: buf.toString('latin1', off + 4, off + 8), start: off + header, end: Math.min(end, off + size) }
     off += size
   }
-  return false // moov дальше первых 64 КБ — значит за большим блоком, не faststart
+}
+
+// У фрагментированных MP4 тоже бывает moov в начале. С нулевой длительностью
+// в mvhd плеер Apple принимает последний загруженный фрагмент за конец урока.
+// Такой файл надо пересобрать без перекодирования дорожек.
+export function hasPlaybackIndex(buf) {
+  for (const box of boxes(buf)) {
+    if (box.type === 'mdat' || box.type === 'moof') return false
+    if (box.type !== 'moov') continue
+    let timed = false
+    for (const { type, start, end } of boxes(buf, box.start, box.end)) {
+      if (type === 'mvex') return false
+      if (type !== 'mvhd') continue
+      const version = buf[start]
+      if (version !== 0 && version !== 1) return false
+      const scale = start + (version ? 20 : 12)
+      if (scale + (version ? 12 : 8) > end || !buf.readUInt32BE(scale)) return false
+      const duration = version ? buf.readBigUInt64BE(scale + 4) : BigInt(buf.readUInt32BE(scale + 4))
+      timed = duration > 0n && duration !== (version ? 0xffffffffffffffffn : 0xffffffffn)
+    }
+    return timed
+  }
+  return false
+}
+
+export async function isFaststart(url) {
+  const res = await fetch(url, { headers: { Range: 'bytes=0-65535' }, redirect: 'follow', signal: AbortSignal.timeout(30000) })
+  if (!res.body) return false
+  // Некоторые источники игнорируют Range и отдают весь ролик.
+  const buf = Buffer.alloc(65536)
+  let n = 0
+  for await (const chunk of res.body) {
+    const bytes = chunk.subarray(0, buf.length - n)
+    buf.set(bytes, n)
+    n += bytes.length
+    if (n === buf.length) break
+  }
+  return res.ok && hasPlaybackIndex(buf.subarray(0, n))
 }
 
 /** Что нужно сделать с роликом, чтобы он играл везде: ничего / пересобрать / перекодировать. */
@@ -314,7 +349,7 @@ async function copyItem(item) {
       meta.width = info.video?.width ?? null; meta.height = info.video?.height ?? null
       audioCodec = info.audio?.codec_name || ''
       meta.source_codec = [info.video?.codec_name, info.video?.pix_fmt, info.video?.color_range].filter(Boolean).join('/')
-      plan = ext === 'webm' ? 'copy' : webSafePlan(info, /mp4|mov/.test(info.format) ? await isFaststart(url) : false)
+      plan = ext === 'webm' ? 'copy' : webSafePlan(info, /mp4|mov/.test(info.format) ? await isFaststart(url).catch(() => false) : false)
     } catch (e) { log('probe failed', item.id, e.message) }
   }
   if (plan !== 'copy') ext = 'mp4'
@@ -343,6 +378,10 @@ async function copyItem(item) {
           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-profile:v', 'high', '-color_range', 'tv',
           ...(audioCodec === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '128k']), '-movflags', '+faststart', out]
       await run('nice', ['-n', '15', FFMPEG, ...args])
+      // У удалённого потока ffprobe мог увидеть только часть фрагментов.
+      const output = await probe(out)
+      if (!output.video || !(output.duration > 0)) throw new Error('не удалось проверить собранную запись')
+      meta.duration_s = output.duration
       const size = fs.statSync(out).size
       const sign = await sb('/functions/v1/media-sync-sign', { method: 'POST', body: { secret: SECRET, key, size } })
       await putStream(sign.uploadUrl, fs.createReadStream(out), size, 'video/mp4')

@@ -40,6 +40,13 @@ export const isDriveLink = (url: string | null | undefined) => !!url && /drive\.
 export const isDriveFileLink = (url: string | null | undefined) =>
   !!url && /^https?:\/\/(?:drive|docs)\.google\.com\/(?:(?:a\/[^/]+\/)?file\/d\/[\w-]{10,}|(?:open|uc)\?(?:[^#]*&)?id=[\w-]{10,})/i.test(url.trim())
 
+/** Дата урока сама по себе не означает, что преподаватель приложил видео. */
+export function studentRecording(source: VideoSource | undefined, slot: { recording?: boolean; startMs: number | null } | null, now: Date) {
+  const opensAt = source && slot?.recording && slot.startMs != null && now.getTime() < slot.startMs
+    ? slot.startMs : null
+  return { videoSource: opensAt == null ? source : undefined, recordingOpensAt: opensAt }
+}
+
 export function parseVideoSource(raw?: string | null): VideoSource | undefined {
   const url = raw?.trim()
   if (!url) return undefined

@@ -26,6 +26,7 @@ import { extraHwLabel, hwRef } from '../lib/extraHomework'
 import { downloadLessonFile, downloadLessonFilesZip, formatFileSize, isBundlableFile, isLinkFile, type LessonFile } from '../lib/lessonFiles'
 import { useStudentData } from '../store/studentDataStore'
 import { useIsDesktop } from '../lib/useIsDesktop'
+import { studentRecording } from '../lib/videoSource'
 import type { LessonVideoHandle } from '../components/LessonVideoPlayer'
 import LessonRecordingView from '../components/LessonRecordingView'
 import { getSubject, ICON_GAP } from '../lib/subjects'
@@ -754,14 +755,12 @@ function HomeworkCard({ lessonId, homework, onOpen, title, videoRequired = false
   )
 }
 
-/** Слот плеера, пока записи нет: до «Запись доступна с» или пока живой урок
- *  ждёт ссылку от учителя. Той же рамки, что и плеер, — страница не прыгает,
- *  когда запись появится. */
-function RecordingPlaceholder({ opensAt }: { opensAt: number | null }) {
+/** Прикреплённая запись до начала доступа занимает место будущего плеера. */
+function RecordingPlaceholder({ opensAt }: { opensAt: number }) {
   const t = useT()
   const tz = useStudentTz(s => s.tz)
   const lang = useLang(s => s.lang)
-  const when = opensAt == null ? '' : new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', {
+  const when = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', {
     day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: tz,
   }).format(opensAt)
   return (
@@ -771,13 +770,13 @@ function RecordingPlaceholder({ opensAt }: { opensAt: number | null }) {
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center',
     }}>
       <span aria-hidden style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--color-bg-3)', color: 'var(--color-muted)', display: 'grid', placeItems: 'center' }}>
-        {opensAt == null ? <Clock size={22} /> : <Lock size={22} />}
+        <Lock size={22} />
       </span>
       <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.3, textWrap: 'balance' }}>
-        {opensAt == null ? t('Запись готовится') : `${t('Запись откроется')} ${when}`}
+        {`${t('Запись откроется')} ${when}`}
       </h2>
       <p style={{ margin: 0, fontSize: 13, color: 'var(--color-muted)', lineHeight: 1.4, maxWidth: 320, textWrap: 'balance' }}>
-        {opensAt == null ? t('Урок завершён. Запись появится здесь, как только учитель её добавит.') : t('Домашка откроется после просмотра 90% записи.')}
+        {t('Домашка откроется после просмотра 90% записи.')}
       </p>
     </section>
   )
@@ -961,13 +960,7 @@ export default function LessonPage() {
   const date = lessonScheduleDate(lesson, 'short')
   // «В записи»: до «Запись доступна с» скрыт сам плеер, а не только ДЗ.
   const slot = lesson.kind === 'test' ? null : getLessonScheduleState(lesson, accessNow)
-  const recordingOpensAt = slot?.recording && slot.startMs != null && accessNow.getTime() < slot.startMs ? slot.startMs : null
-  const videoSource = recordingOpensAt == null ? detail.videoSource : undefined
-  // Живой урок кончился (учитель нажал «Завершить» или прошёл конец по
-  // расписанию), а ссылки нет — запись готовится. Неделю: дальше у урока
-  // её, скорее всего, не будет вовсе.
-  const recordingPreparing = !detail.videoSource && !!slot && !slot.recording && slot.hasEnded
-    && slot.phase !== 'cancelled' && accessNow.getTime() - (slot.endMs ?? slot.startMs ?? 0) < 7 * 86_400_000
+  const { videoSource, recordingOpensAt } = studentRecording(detail.videoSource, slot, accessNow)
 
   const timecodes = detail.timecodes
   // Монтаж записи (если преподаватель его применил): что плеер пропускает и ускоряет.
@@ -1003,13 +996,13 @@ export default function LessonPage() {
   )
   // Итоговый проект сдают хардом; урок без харда — сдачей базовой домашки.
   const workSubmitted = !!workAssessment?.hardStatus || (detail.homework?.hasHardLevel === false && !!workAssessment)
-  const canSeek = !!detail.videoSource && ['file', 'youtube', 'rutube'].includes(detail.videoSource.kind)
+  const canSeek = !!videoSource && ['file', 'youtube', 'rutube'].includes(videoSource.kind)
   const seekTo = (sec: number) => { setVideoTime(sec); playerRef.current?.seekPaused(sec) }
   // Паузы разбора + монтаж записи (подрезка, вырезки): ролики не перекодированы,
   // плеер перепрыгивает вырезанное и сам переходит к следующему файлу склейки.
   const lessonEdit = editFor(lesson)
   const montagePlan = mergePlan(lesson.transcript && lesson.transcript.source === (lesson.videoUrl?.trim() || '') ? playbackPlan(lesson.transcript.montage) : undefined, lessonEdit)
-  const recordingClips = detail.videoSource?.kind === 'file' ? playerClips(lessonEdit) : undefined
+  const recordingClips = videoSource?.kind === 'file' ? playerClips(lessonEdit) : undefined
 
   // ── Подсветка главы идёт за плеером ───────────────────────────────────────
   // Активна та глава, чьё начало последним осталось позади. Ученик может
@@ -1227,7 +1220,7 @@ export default function LessonPage() {
       {/* ── Row 1: video + timecodes — only when recording exists ──
           Колонка справа появляется только у урока со своими таймкодами: пустой
           рамке с чужими главами там делать нечего, видео занимает всю ширину. */}
-      {(recordingOpensAt != null || recordingPreparing) && (
+      {recordingOpensAt != null && (
         <RecordingPlaceholder opensAt={recordingOpensAt} />
       )}
       {videoSource && (

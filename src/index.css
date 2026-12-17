@@ -390,9 +390,11 @@
 /* Upgrade all backdrop-filter surfaces in dark mode to use saturate —
    this is what turns a blurry dark box into actual tinted glass */
 /* Затемнение под окнами (blur 4px, MODAL_BACKDROP) не раздуваем до 20 px:
-   иначе в тёмной теме фон под окном превращается в кашу. */
-[data-theme="dark"] [style*="backdrop-filter"]:not([style*="blur(4px)"]),
-[data-theme="dark"] [style*="backdropFilter"]:not([style*="blur(4px)"]) {
+   иначе в тёмной теме фон под окном превращается в кашу.
+   У SoftEdge своя шкала размытия. Насыщение каждого слоя растягивает
+   цвет следующей карточки на всю ширину экрана под панелью. */
+[data-theme="dark"] [style*="backdrop-filter"]:not([style*="blur(4px)"], [data-soft-edge] > *),
+[data-theme="dark"] [style*="backdropFilter"]:not([style*="blur(4px)"], [data-soft-edge] > *) {
   -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
   backdrop-filter: blur(20px) saturate(180%) !important;
 }

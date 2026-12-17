@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, CloudOff, Menu } from './icons/appIcons'
 import ImageZoom from './ImageZoom'
+import FadeText from './FadeText'
 import Modal from './Modal'
 import { useT } from '../lib/i18n'
 import { PLATFORM, type Platform } from '../lib/platform'
@@ -17,7 +18,7 @@ import './testlyFrame.css'
 /*
  * Рамка Искры вокруг листа Тестли (концепт Figma «Искра», стр. 32).
  * Лист — раскладку и оформление учителя — рисует Тестли в iframe. Искра даёт
- * шапку («‹ Домашка · 6 из 12 · таймер», «Сохранено»), нижнюю панель, карту
+ * шапку («‹ · 6 из 12 · таймер», «Сохранено»), нижнюю панель, карту
  * заданий, проверку перед сдачей и зум картинки — и включает только то, что
  * разрешил учитель: «Назад» (allowBack), номера (showQuestionNumbers), время.
  * Телефон — экран целиком, плавающая скруглённая панель внизу; iPad — капсула
@@ -56,7 +57,9 @@ export default function TestlyFrame({ src, title, onClose, onDone, platform }: {
   const accent = state?.accent || null
   const style = { '--tf-accent': accent ?? '#7E6EE6' } as CSSProperties
 
-  const position = !live || !state ? title
+  // Убираем только служебное окончание в заголовке. Имя теста в Тестли не меняем.
+  const topic = mode === 'iphone' ? title.replace(/\s*·\s*Домашняя работа\s*$/iu, '').trim() || title : title
+  const position = !live || !state ? topic
     : feed ? `${t('Отвечено')} ${state.answered ?? 0} ${t('из')} ${state.total}`
     : state.info ? t('Текст к заданиям')
     : `${state.n ?? ''} ${t('из')} ${state.total}`
@@ -83,11 +86,14 @@ export default function TestlyFrame({ src, title, onClose, onDone, platform }: {
 
   const head = (
     <header className="testly-frame__head">
-      {mode === 'android'
+      {mode === 'iphone'
+        ? <button type="button" data-hover="link" className="testly-frame__icon" aria-label={t('К домашке')} onClick={onClose}><ChevronLeft size={22} /></button>
+        : mode === 'android'
         ? <button type="button" className="testly-frame__icon" aria-label={t('Назад')} onClick={onClose}><ArrowLeft size={24} /></button>
         : <button type="button" data-hover="link" className="testly-frame__back" onClick={onClose}><ChevronLeft size={18} />{t(mode === 'pc' ? 'К домашке' : 'Домашка')}</button>}
       <div className={`testly-frame__title${mode === 'android' ? ' is-start' : ''}`}>
-        <b>{mode === 'pc' || mode === 'ipad' ? title : position}</b>
+        <b>{mode === 'iphone' ? <FadeText lines={2} fadeMode="last-line">{position}</FadeText>
+          : mode === 'android' ? position : title}</b>
         {mode === 'pc' || mode === 'ipad' ? <span>{live ? position : t('Тест в Тестли')}</span> : savedLine}
       </div>
       <div className="testly-frame__side">
