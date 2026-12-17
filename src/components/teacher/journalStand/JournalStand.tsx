@@ -36,10 +36,11 @@ import { wallDateTimeInTz } from '../../../lib/teacherTz'
 import { useNow } from '../../../lib/useNow'
 import { performanceDiagnostics, performanceStage } from '../../../lib/platformPerformance'
 import { PLATFORM } from '../../../lib/platform'
+import { usePcNarrow, useRailShell } from '../../../lib/pcNarrow'
 import { useIpadScreenActions } from '../../../store/ipadRailActionsStore'
 import TestlyMark from '../../TestlyMark'
 import TeacherSelect from '../TeacherSelect'
-import { ArrowLeft, BookOpen, CalendarCheck, Check, ChevronRight, ClipboardList, ClipboardPaste, LayoutGrid, Play, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from '../../icons/appIcons'
+import { ArrowLeft, BookOpen, CalendarCheck, Check, ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, LayoutGrid, Play, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from '../../icons/appIcons'
 import { useScrollEdges } from './useScrollEdges'
 import { matrixRuns } from './matrixRuns'
 import { todayBoundary } from './matrixTimeline'
@@ -517,7 +518,8 @@ export function Matrix(props: MatrixProps) {
   const [workView, setWorkView] = useState<'students' | 'assignments'>('students')
   // iPad (platforms.md §1.1): «Перенос прошлого» и «Вставить» живут в капсуле
   // справа, а не в тулбаре и не на плашке — без дублей.
-  const ipad = PLATFORM === 'ipad'
+  // ПК в узком окне (lib/pcNarrow) — та же капсула справа, что на iPad.
+  const ipad = useRailShell()
   const toggleTransfer = () => { const next = !props.transfer; props.onTransfer?.(next); if (next) set({ tab: 'Посещаемость', workRef: '' }) }
   const importScope = () => props.onImport?.(entries.map(e => e.student), props.slots.flatMap(s => s.lesson?.lesson ? [s.lesson] : []))
   const showAttendanceHelp = selected.tab === 'Посещаемость' && !props.transfer
@@ -613,6 +615,25 @@ export function Matrix(props: MatrixProps) {
 
 function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate, personByRow, allSubjects, lessonPayment, testLessonPayment, renderInlineMarks, canOpenFinances = false }: MatrixProps & {attention: boolean}) {
   const { viewport, scroller: frame } = useScrollEdges()
+  // ПК в узком окне (Figma «Искра», стр. 52: журнал как в B) — период листается
+  // кнопками ‹ ›: на страницу столько дат, сколько влезает по ширине окна.
+  const pcNarrow = usePcNarrow()
+  const [pageEdges, setPageEdges] = useState({ start: true, end: false })
+  const syncPageEdges = (el: HTMLElement) => {
+    const start = el.scrollLeft <= 1, end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+    setPageEdges(prev => prev.start === start && prev.end === end ? prev : { start, end })
+  }
+  const pagePeriod = (dir: -1 | 1) => {
+    const el = frame.current
+    if (!el) return
+    const css = getComputedStyle(el)
+    const studentCol = parseFloat(css.getPropertyValue('--student-col')) || 146
+    const grid = el.querySelector<HTMLElement>('.js-grid-content')
+    const col = (grid && parseFloat(getComputedStyle(grid).getPropertyValue('--data-col'))) || parseFloat(css.getPropertyValue('--work-col')) || 145
+    const perPage = Math.max(1, Math.floor((el.clientWidth - studentCol) / col))
+    const target = Math.round((el.scrollLeft + dir * perPage * col) / col) * col
+    el.scrollTo({ left: Math.max(0, target), behavior: 'smooth' })
+  }
   const [cellMenu, setCellMenu] = useState<{ studentId: string; ref: string; anchor: HTMLButtonElement } | null>(null)
   const contextEnabled = PLATFORM === 'pc' && !!lessonPayment
   const detail = selected.workRef ?? ''
@@ -767,8 +788,13 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
   }
   return (
     <div className="js-matrix-viewport" ref={viewport} onKeyDown={e => { if (e.key === 'Escape' && entry) { e.stopPropagation(); close() } }}>
+        {pcNarrow && columnCount > 0 && <div className="js-period-pager" role="group" aria-label="Период">
+          <button type="button" className="cj-icon-button" aria-label="Раньше" title="Раньше" disabled={pageEdges.start} onClick={() => pagePeriod(-1)}><ChevronLeft size={16} /></button>
+          <button type="button" className="cj-icon-button" aria-label="Позже" title="Позже" disabled={pageEdges.end} onClick={() => pagePeriod(1)}><ChevronRight size={16} /></button>
+        </div>}
         <div className="js-matrix-scroll" ref={frame} onScroll={e => {
           position.current = { top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft }
+          if (pcNarrow) syncPageEdges(e.currentTarget)
         }}>
           <div className="js-grid-content" data-source-line={showSourceLine || undefined}
             data-pc-matrix={PLATFORM === 'pc' || undefined}

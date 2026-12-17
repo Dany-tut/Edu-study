@@ -707,3 +707,23 @@
   grid-template-rows:32px 14px 26px; height:88px;
 }
 .js-grid-content .jt-head-actions { grid-row:3; margin:0; }
+
+/* ПК в узком окне: период листается кнопками ‹ › (Figma «Искра», стр. 52, B).
+   Кнопки — в правом верхнем углу шапки таблицы, над датами. */
+.js-period-pager {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+}
+.js-period-pager .cj-icon-button {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 2px 8px rgba(21, 18, 31, .08);
+}
+.js-period-pager .cj-icon-button:disabled { opacity: .4; cursor: default; }
