@@ -9126,7 +9126,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
             pendingAutosave.current = null
             reporter.reset()
             clearDrafts(draftNs)
-            discardDurableCourseDraft(durableKey, editorOwner)
+            discardDurableCourseDraft(durableKey, editorOwner, editedAt)
             markConflictDiscarded(conflictCourseKey)
             useTeacher.getState().openCourseEditor(JSON.stringify(fresh))
             // Выбор отправляем до перезагрузки, но не дольше полутора секунд.

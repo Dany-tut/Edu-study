@@ -65,6 +65,24 @@ try {
   Date.now = now
 }
 
+// A tab opened from its session draft never read the durable copy. «Взять из
+// базы» still drops that copy when it is not newer than the tab's own edit, so a
+// reload does not raise the same conflict again; a newer copy of another tab stays.
+{
+  const realNow = Date.now
+  try {
+    Date.now = () => discardedAt + 100
+    tabA.writeDurableCourseDraft(draftKey, makeDraft('Same work, unseen by the discarding tab', discardedAt + 100, 3))
+    tabB.discardDurableCourseDraft(draftKey, 'owner', discardedAt + 50)
+    assert.equal(tabA.readDurableCourseDraft(draftKey)?.title, 'Same work, unseen by the discarding tab')
+    Date.now = () => discardedAt + 200
+    tabB.discardDurableCourseDraft(draftKey, 'owner', discardedAt + 150)
+    assert.equal(kv.has('iskra:course-draft:owner:' + draftKey), false)
+  } finally {
+    Date.now = realNow
+  }
+}
+
 const local = { ...course, lessons: course.lessons.map(lesson => lesson.id === 'A2' ? { ...lesson, title: 'Edited after pause' } : lesson) }
 const current = { ...course, lessons: [...course.lessons, { id: 'A5', title: 'Added elsewhere' }] }
 const replay = applyCourseDraftIntent(current, local, courseDraftIntent(course, local))

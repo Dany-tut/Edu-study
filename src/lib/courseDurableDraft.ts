@@ -34,16 +34,30 @@ const DISCARD_PREFIX = 'iskra:course-draft-discarded:'
 const TAB_OPENED_AT = Date.now()
 const discardKeyFor = (owner: string, courseKey: string) => `${DISCARD_PREFIX}${owner}:${courseKey}`
 
+function notNewerThan(raw: string, editedAt: number | undefined): boolean {
+  if (typeof editedAt !== 'number' || !Number.isFinite(editedAt)) return false
+  try {
+    const saved = JSON.parse(raw) as StoredDraft<VersionedDraft> | null
+    const at = saved?.draft?.editorRecovery?.editedAt ?? saved?.savedAt
+    return typeof at === 'number' && at <= editedAt
+  } catch { return true /* A malformed snapshot has no recovery value. */ }
+}
+
 function discardedAt(owner: string, courseKey: string): number {
   try { return Number(localStorage.getItem(discardKeyFor(owner, courseKey))) || 0 } catch { return 0 }
 }
 
-export function discardDurableCourseDraft(courseKey: string, owner = signedInUserId()) {
+/** `upToEditedAt` — правка, до которой вкладка отказывается от черновика
+ *  («Взять из базы»). Копию, которую вкладка не читала (открылась из черновика
+ *  сессии), удаляем, если она не новее этой правки: это та же работа, и иначе
+ *  после перезагрузки она поднималась снова с тем же окном сверки. Более новая
+ *  копия другой вкладки остаётся. */
+export function discardDurableCourseDraft(courseKey: string, owner = signedInUserId(), upToEditedAt?: number) {
   if (!owner) return
   try {
     const key = keyFor(owner, courseKey)
     const current = localStorage.getItem(key)
-    if (current !== null && current !== snapshotsSeen.get(key)) return
+    if (current !== null && current !== snapshotsSeen.get(key) && !notNewerThan(current, upToEditedAt)) return
     localStorage.setItem(discardKeyFor(owner, courseKey), String(Date.now()))
     localStorage.removeItem(key)
     snapshotsSeen.delete(key)
