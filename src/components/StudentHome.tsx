@@ -28,6 +28,7 @@ import { deckOwner, dueCount } from '../data/reviewDeck'
 import { useStudentTz } from '../lib/studentTz'
 import { wallDateTimeInTz } from '../lib/teacherTz'
 import { useIsDesktop } from '../lib/useIsDesktop'
+import { usePcNarrow, useWidthTier } from '../lib/pcNarrow'
 import { useT, useLang, tc } from '../lib/i18n'
 import { setPersonalHalloween, useSeason, variantsFor } from '../lib/season'
 import './studentHome.css'
@@ -57,6 +58,10 @@ export default function StudentHome({ assignments }: { assignments?: ReactNode }
   const streak = useStudentData(s=>s.stats.streak)
   useStreakStickers(streak)
   const iphone = PLATFORM === 'iphone'
+  // ПК в узком окне: разделы и профиль — в капсуле справа (MobileBottomNav),
+  // виджетов в полосе 1 / 2 / 3 по ширине окна (Figma «Искра», стр. 52).
+  const pcNarrow = usePcNarrow(), tier = useWidthTier()
+  const widgetColumns = desktop ? undefined : pcNarrow ? (tier === 'lg' ? 3 : tier === 'md' ? 2 : 1) : 1
   const nativeChrome = iphone && GLASS && !desktop
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const notificationAnchor = useRef<HTMLSpanElement>(null)
@@ -123,11 +128,11 @@ export default function StudentHome({ assignments }: { assignments?: ReactNode }
       onOpen={error?reload:next?()=>open(next):review?()=>dashboard.setActivePage('trainer'):()=>setScope({filter:'review'})}
     />},
   ]
-  return <div className="live-student-home" data-testid="live-student-home" data-ny-hero={newYear&&season.on('hero')?'':undefined}>
+  return <div className="live-student-home" data-testid="live-student-home" data-pc-rail={pcNarrow||undefined} data-ny-hero={newYear&&season.on('hero')?'':undefined}>
     <SeasonBackdrop/><div className="lh-season-decor" aria-hidden><SeasonHero portalDecor={false}/></div><SeasonCornerPumpkin/>
     <header className="lh-header">
       {desktop ? <Sidebar/> : <>
-        {nativeChrome ? <span aria-hidden/> : iphone
+        {nativeChrome || pcNarrow ? <span aria-hidden/> : iphone
           ? <GlassIconButton icon={<User size={18}/>} ariaLabel={t('Профиль')} onClick={openProfile}/>
           : <button data-hover="layer" type="button" className="lh-profile" aria-label={t('Профиль')} onClick={openProfile}><User size={18}/></button>}
         <strong>{t('Главная')}</strong>
@@ -141,7 +146,7 @@ export default function StudentHome({ assignments }: { assignments?: ReactNode }
     </header>
     <main className="lh-content">
       <section className="lh-schedule" aria-label={t('Расписание')}><ScheduleCarousel swipe={iphone}/></section>
-      <section className="lh-widgets" aria-label={t('Задолженности и ближайшая работа')}><WidgetCarousel swipeOnly={iphone && !desktop} columnsOverride={desktop ? undefined : 1} leadingWidgets={workCards}/><SeasonCat/></section>
+      <section className="lh-widgets" aria-label={t('Задолженности и ближайшая работа')}><WidgetCarousel swipeOnly={iphone && !desktop} columnsOverride={widgetColumns} leadingWidgets={workCards}/><SeasonCat/></section>
       <section className="lh-course" aria-label={t('Трек курса')} style={{zIndex:trackPopoverOpen?60:5}}><CourseTrack homeWorks={ready?entries:[]} today={today} onOpenDebts={(course,module)=>setScope({filter:'overdue',course,module})}/></section>
     </main>
     {!desktop&&<MobileBottomNav/>}

@@ -18,6 +18,9 @@ import { useIsDesktop } from '../lib/useIsDesktop'
 import { GLASS } from '../lib/nativeGlass'
 import { PLATFORM } from '../lib/platform'
 import MobileStudentGlassTabs from './MobileStudentGlassTabs'
+import CountBadge from './CountBadge'
+import { usePcNarrow, useWidthTier } from '../lib/pcNarrow'
+import './teacher/teacherIpadRail.css'
 
 // Shared ease/duration for the collapse so the dock shrinks and the labels
 // fade as one synchronized motion.
@@ -65,6 +68,10 @@ export default function MobileBottomNav() {
   // back up when the keyboard dismisses.
   const kbOpen = useKeyboardOpen()
   const isDesktop = useIsDesktop()
+  // ПК в узком окне (Split View, Figma «Искра», стр. 52, вариант C): разделы —
+  // в капсуле справа, как у учителя, а не в нижнем доке телефона.
+  const pcNarrow = usePcNarrow()
+  const tier = useWidthTier()
   // Отступ снизу — константа, а не живой env(): см. lib/mobileTokens.ts.
 
   // Badge: count lessons with status that implies pending homework (current / returned)
@@ -111,6 +118,24 @@ export default function MobileBottomNav() {
   // обрезается по короткому вьюпорту холодного запуска PWA — lib/dockLayer.ts.
   const layer = useDockLayer()
   if (isDesktop) return null
+  if (pcNarrow) return createPortal(
+    <div className="tir-rail" data-shell="pc" data-student="" data-tier={tier}>
+      <div className="tir-capsule" role="toolbar" aria-orientation="vertical" aria-label={t('Разделы')}>
+        {items.map(item => {
+          const isActive = active === item.id
+          const badge = item.id === 'homeworkList' ? hwBadge : item.id === 'trainer' ? feedBadge : 0
+          return (
+            <button key={item.id} type="button" className="tir-cell" data-nav="" data-tip={t(item.label)}
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={badge > 0 ? `${t(item.label)}, ${badge}` : t(item.label)}
+              onClick={() => handleClick(item.id)}>
+              <TaskliIcon name={item.icon as TaskliIconName} size={22} strokeWidth={isActive ? 2.1 : 1.8} tone={isActive ? 'accent' : 'neutral'} />
+              {badge > 0 && <CountBadge count={badge} tone={item.id === 'trainer' ? 'accent' : 'danger'} ring="var(--color-bg)" className="tir-badge" />}
+            </button>
+          )
+        })}
+      </div>
+    </div>, document.body)
   // В приложении на iPhone навигацию рисует система (UITabBar со стеклом).
   // Только iPhone: на iPad своя капсула справа (чат «iPad версия»), на Android —
   // свои таблетки; там веб-док ниже остаётся как есть.

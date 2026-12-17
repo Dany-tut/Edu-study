@@ -263,3 +263,11 @@
   -webkit-backdrop-filter: none;
   border: 1px solid var(--color-border);
 }
+
+/* Ученик на ПК в узком окне: капсула разделов — из MobileBottomNav. Экраны
+   ученика собраны по-разному (главная, дневник, урок), поэтому место под
+   капсулу оставляем у всего приложения, а не у каждого экрана. */
+body:has(> .tir-rail[data-shell="pc"][data-student]) #root {
+  padding-right: var(--pc-rail-room);
+  box-sizing: border-box;
+}
