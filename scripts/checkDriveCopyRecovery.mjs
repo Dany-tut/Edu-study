@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
-import { recordingCopy, copiedSource, followCourseCopy, rebindDraftRecordings, singleCopyCandidate } from '../src/lib/recordingCopy.ts'
+import { recordingCopy, recordingRemux, copiedSource, followCourseCopy, rebindDraftRecordings, singleCopyCandidate } from '../src/lib/recordingCopy.ts'
 import { baselineCanDriveDelta } from '../src/lib/courseConfirmedBaseline.ts'
 import { buildWholeWitnessChapterArgs } from '../src/lib/courseChapterWriteArgs.ts'
 import { advanceConfirmedChapter, prepareConfirmedChapterDispatch } from '../src/lib/courseChapterConfirmed.ts'
@@ -198,3 +198,55 @@ assert.equal(await rebindDraftRecordings(opened.course,merged,after,async()=>nul
 assert.equal(await rebindDraftRecordings(opened.course,merged,after,async()=>({...copy,lesson:'other'})),null)
 assert.equal(stored.lessons[0].transcript.source,drive)
 console.log('PASS reloaded course draft retains recognition and corrections, unknown recording remains recoverable')
+
+// The previous and corrected MP4 contain the same audio/video packets.
+const corrected=media.replace('copy.mp4','indexed.mp4')
+const proof={kind:'single',status:'applied',media_url:corrected,
+  media_meta:{remux_equivalence:{from:media,to:corrected,sha256:'a'.repeat(64)}}}
+const repaired=recordingRemux(proof,lesson,media,corrected)
+assert.deepEqual(repaired,{lesson,from:media,to:corrected})
+assert.equal(recordingRemux({...proof,status:'copying'},lesson,media,corrected),null)
+assert.equal(recordingRemux({...proof,media_meta:{}},lesson,media,corrected),null)
+assert.equal(recordingRemux(proof,lesson,media,corrected+'-different'),null)
+
+const staleR2={...editor,lessons:[{id:lesson,videoUrl:media,transcript:{...speech,source:media},
+  chapterVariants:{...chapters,source:media},timecodes:slides}]}
+const freshR2={...fresh,lessons:[{id:lesson,videoUrl:corrected,title:'Server title'}]}
+const draftIntent=courseDraftIntent({...editor,lessons:[{id:lesson,videoUrl:media}]},staleR2)
+const withIntent=applyCourseDraftIntent(freshR2,staleR2,draftIntent)
+const verified=await rebindDraftRecordings(staleR2,withIntent,snapshot(2,corrected),async()=>repaired)
+assert.equal(verified.course.lessons[0].transcript.source,corrected)
+assert.equal(verified.course.lessons[0].chapterVariants.source,corrected)
+assert.equal(verified.course.lessons[0].timecodes[0].label,'Corrected')
+assert.equal(verified.course.lessons[0].title,'Server title')
+assert.equal(await rebindDraftRecordings(staleR2,withIntent,snapshot(2,corrected),async()=>null),null)
+
+const retryCode=extract('  async function refreshBlockedDraft(', '  async function confirmedRecordingCopy(')
+async function retryRecovery({late=false,pairReady=true,proofReady=true}={}) {
+  const local={...staleR2,lessons:[{...staleR2.lessons[0],title:'Typed after the failure'}]}
+  const latestCourse={current:local},retryingRecovery={current:null},recoveryBlocked={current:true},
+    recoveryReadRequired={current:true}
+  let adopted=null
+  const env={retryingRecovery,recoveryBlocked,recoveryReadRequired,latestCourse,draftSeq:{current:3},
+    readScope:{current:scope},recoveryStart:{current:staleR2},liveConflict:{current:null},
+    courseEditorOwner:()=>ownerId,editorOwner:ownerId,saveChain:{current:Promise.resolve()},
+    readVideoRefresh:async()=>pairReady?{fresh:freshR2,baseline:snapshot(2,corrected)}:null,
+    draftSource:{current:null},recoveryIntent:draftIntent,courseDraftIntent,applyCourseDraftIntent,rebindDraftRecordings,
+    verifyRecordingCopy:async()=>{if(late)latestCourse.current={...local,title:'Typed during verification'};return proofReady?repaired:null},
+    adoptVideoRefresh:(_pair,c)=>adopted=c,
+  }
+  const retry=Function(...Object.keys(env),retryCode+'\nreturn refreshBlockedDraft')(...Object.values(env))
+  const result=await retry(local,shortId)
+  if(late||!pairReady||!proofReady){assert.equal(result,null);assert.equal(adopted,null);assert.equal(recoveryBlocked.current,true)}
+  else{
+    assert.equal(adopted.lessons[0].title,'Typed after the failure')
+    assert.equal(adopted.lessons[0].transcript.source,corrected)
+    assert.equal(adopted.lessons[0].chapterVariants.source,corrected)
+    assert.equal(recoveryReadRequired.current,false)
+  }
+}
+await retryRecovery()
+await retryRecovery({late:true})
+await retryRecovery({pairReady:false})
+await retryRecovery({proofReady:false})
+console.log('PASS re-read after preservation stop; lossless remux carries chapters and transcript; missing proof and late edits stay local')

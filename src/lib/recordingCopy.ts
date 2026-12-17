@@ -2,10 +2,13 @@ import type { CourseEdData } from '../pages/teacher/TeacherCourseEditorPage'
 import type { CourseContentSnapshot } from './courseContentDelta'
 import { stampKey, type ConfirmedBaseline } from './courseConfirmedBaseline'
 import { sameValue } from './courseContentPreservation'
+import type { LessonEdit } from './lessonEdit'
 import type { RecordingItem } from './recordingImports'
 import { isDriveFileLink, r2CachedUrl } from './videoSource'
 
 export type RecordingCopy = { lesson: string; from: string; to: string }
+export const canRebindRecording = (from: string, to: string) => from !== to
+  && (isDriveFileLink(from) || !!r2CachedUrl(from)) && !!r2CachedUrl(to)
 type CopyRow = Pick<RecordingItem, 'kind' | 'status' | 'lesson_short_id' | 'expected_old_url' | 'media_url'>
 
 /** Only a completed single-file import proves that the two URLs are one recording.
@@ -17,6 +20,17 @@ export function recordingCopy(row: CopyRow | null, lesson: string | undefined, u
   return { lesson, from, to }
 }
 
+/** A manually verified, lossless remux can also replace one R2 URL with another.
+ * The receipt is attached to the applied import by the media maintainer. */
+export function recordingRemux(row: { kind: string; status: string; media_url: string | null; media_meta: unknown },
+  lesson: string, from: string, to: string): RecordingCopy | null {
+  const proof = (row.media_meta as { remux_equivalence?: { from?: unknown; to?: unknown; sha256?: unknown } } | null)?.remux_equivalence
+  if (row.kind !== 'single' || row.status !== 'applied' || row.media_url !== to
+    || !r2CachedUrl(from) || !canRebindRecording(from, to) || proof?.from !== from || proof.to !== to
+    || typeof proof.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(proof.sha256)) return null
+  return { lesson, from, to }
+}
+
 export function copiedSource<T extends { source: string }>(value: T, from: string | undefined, to: string): T {
   return from && value?.source === from ? { ...value, source: to } : value
 }
@@ -24,13 +38,16 @@ export function copiedSource<T extends { source: string }>(value: T, from: strin
 /** Keep the local changes, including unsaved fixes to slide titles. The caller
  * has already verified the server snapshot and both import endpoints. */
 export function followRecordingCopy<T extends {
-  videoUrl?: string; transcript?: { source: string }; chapterVariants?: { source: string }
+  videoUrl?: string; transcript?: { source: string }; chapterVariants?: { source: string }; edit?: LessonEdit
 }>(lesson: T, copy: RecordingCopy): T {
   return {
     ...lesson,
     videoUrl: copy.to,
     ...(lesson.transcript ? { transcript: copiedSource(lesson.transcript, copy.from, copy.to) } : {}),
     ...(lesson.chapterVariants ? { chapterVariants: copiedSource(lesson.chapterVariants, copy.from, copy.to) } : {}),
+    ...(lesson.edit?.clips[0]?.url === copy.from ? { edit: {
+      ...lesson.edit, clips: [{ ...lesson.edit.clips[0], url: copy.to }, ...lesson.edit.clips.slice(1)],
+    } } : {}),
   }
 }
 
@@ -52,7 +69,7 @@ export function singleCopyCandidate(before: Baseline, after: Baseline) {
   const next = after.serialized.lessons.find(l => l.id === id)
   const from = old?.youtube_url, to = next?.youtube_url
   if (!old || !next || old.short_id !== shortId || next.short_id !== shortId
-    || typeof from !== 'string' || typeof to !== 'string' || !isDriveFileLink(from) || !r2CachedUrl(to)) return null
+    || typeof from !== 'string' || typeof to !== 'string' || !canRebindRecording(from, to)) return null
   const normalized = before.serialized.lessons.map(row => row.id !== id ? row : {
     ...row, youtube_url: to, ...(row.chapter_variants ? {
       chapter_variants: copiedSource(row.chapter_variants as { source: string }, from, to),
@@ -81,12 +98,12 @@ export async function rebindDraftRecordings(
   let copy: RecordingCopy | undefined
   for (const item of local.lessons) {
     const from = item.videoUrl
-    if (!from || (item.transcript?.source !== from && item.chapterVariants?.source !== from)) continue
+    if (!from || (item.transcript?.source !== from && item.chapterVariants?.source !== from && item.edit?.clips[0]?.url !== from)) continue
     const ref = item.persistedShortId ?? item.id
     const target = course.lessons.find(l => (l.persistedShortId ?? l.id) === ref)
-    if (!target || target.videoUrl === from || (target.transcript?.source !== from && target.chapterVariants?.source !== from)) continue
+    if (!target || target.videoUrl === from || (target.transcript?.source !== from && target.chapterVariants?.source !== from && target.edit?.clips[0]?.url !== from)) continue
     const id = baseline.lessons.find(l => l.shortId === ref)?.id
-    if (!id || !target.videoUrl || !isDriveFileLink(from) || !r2CachedUrl(target.videoUrl)) return null
+    if (!id || !target.videoUrl || !canRebindRecording(from, target.videoUrl)) return null
     const proof = await verify(id, ref, from, target.videoUrl)
     if (!proof || proof.lesson !== ref || proof.from !== from || proof.to !== target.videoUrl) return null
     const moved = followCourseCopy(course, proof)

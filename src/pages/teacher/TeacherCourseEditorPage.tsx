@@ -25,7 +25,7 @@ import './teacherCourseEditorLayout.css'
 import { writingFocusLayout } from '../../components/teacher/konspektRich/writingFocusLayout'
 import { LessonRecordingCloud, ModuleRecordingsButton } from '../../components/teacher/ModuleRecordings'
 import { copiedSource, followCourseCopy, rebindDraftRecordings, recordingCopy, singleCopyCandidate, type RecordingCopy } from '../../lib/recordingCopy'
-import { useCourseRecordings, useLessonDriveCopy, verifyRecordingCopy, type RecordingItem } from '../../lib/recordingImports'
+import { useCourseRecordings, useLessonDriveCopy, useLessonRemuxCopy, verifyRecordingCopy, type RecordingItem } from '../../lib/recordingImports'
 import { isModelRef, modelRefLabel } from '../../lib/models3d/registry'
 import Model3DThumb from '../../components/Model3DThumb'
 import Model3DPicker from '../../components/teacher/Model3DPicker'
@@ -1951,10 +1951,11 @@ export function CenterRecording({
   // Собираются по СОХРАНЁННОЙ расшифровке: её читает функция lesson-recap.
   const recapOn = useRecapAvailable()
   const driveCopy = useLessonDriveCopy(lesson.persistedShortId, lesson.videoUrl)
+  const remuxCopy = useLessonRemuxCopy(lesson.persistedShortId, lesson.videoUrl)
   // A Save may observe completion before the next polling tick. Keep the
   // same transcription component mounted while the URL changes in React.
   const copy = verifiedCopy && verifiedCopy.lesson === (lesson.persistedShortId ?? lesson.id) && verifiedCopy.to === lesson.videoUrl
-    ? verifiedCopy : recordingCopy(driveCopy, lesson.persistedShortId, lesson.videoUrl)
+    ? verifiedCopy : recordingCopy(driveCopy, lesson.persistedShortId, lesson.videoUrl) ?? remuxCopy
   const copiedFrom = copy?.to === lesson.videoUrl ? copy?.from : undefined
   const storedTranscript = lesson.transcript && copiedSource(lesson.transcript, copiedFrom, lesson.videoUrl?.trim() ?? '')
   const savedTranscript = !!storedTranscript?.segments.length && storedTranscript.source === (lesson.videoUrl?.trim() || '')
@@ -2041,6 +2042,8 @@ export function CenterRecording({
   // ── Монтаж записи: шаг перед разбором (концепт стр. 34, вариант A) ────────
   // Склейка, подрезка и вырезки — правило плеера в lessons.content.edit.
   const savedEdit = editFor(lesson)
+  const playbackClips = playerClips(savedEdit)?.map((clip, index) =>
+    index === 0 && copy && clip.url === copy.from ? { ...clip, url: copy.to } : clip)
   const [probed, setProbed] = useState(0)
   useEffect(() => {
     // Длина записи нужна шкале до запуска плеера: метаданные файла, без скачивания.
@@ -2169,7 +2172,7 @@ export function CenterRecording({
       recordingKey={lesson.id} source={source} title={tc(lesson.title)}
       badge={getSubject(subject) ? <><SubjectMark subject={subject} size={14} />{ICON_GAP}{t(getSubject(subject)!.name)}</> : undefined}
       timecodes={chapters?.codes ?? rail?.draft.timecodes ?? codes} montage={montagePlan(lesson)}
-      clips={source.kind === 'file' && !localFile ? playerClips(editFor(lesson)) : undefined} />
+      clips={source.kind === 'file' && !localFile ? playbackClips : undefined} />
       : <p role="status">{t('Запись урока пока недоступна')}</p>}
   </ScrollFade>
   // Во вкладке с карточками инструменты расшифровки живут в карточке «Разбор»,
@@ -2314,7 +2317,7 @@ export function CenterRecording({
             {source ? (
               <>
                 <LessonVideoPlayer
-                  key={JSON.stringify([lesson.videoUrl, localUrl])}
+                  key={JSON.stringify([playbackUrl, localUrl])}
                   ref={playerRef}
                   source={source}
                   title={tc(lesson.title)}
@@ -2322,7 +2325,7 @@ export function CenterRecording({
                   initialWatch={startWatch}
                   onPersist={() => {}}
                   onTime={(s, d) => { setAt(s); setTotal(d) }}
-                  clips={canGlue ? playerClips(savedEdit) : undefined}
+                  clips={canGlue ? playbackClips : undefined}
                 />
                 {/* У Диска нет внешнего API: если файл не расшарен, его страница
                     /preview сама покажет «Нет доступа» внутри iframe, и перехватить
@@ -2394,7 +2397,7 @@ export function CenterRecording({
             <div className="rmc-window-top">
               <LessonVideoPlayer key={'montage' + JSON.stringify([lesson.videoUrl, localUrl])} ref={montagePlayer} source={source} title={tc(lesson.title)}
                 timecodes={[]} initialWatch={startWatch} onPersist={() => {}} onTime={s => setMontageAt(s)}
-                clips={canGlue ? playerClips(savedEdit) : undefined} montage={asStudent ? montagePlan(lesson) : undefined} />
+                clips={canGlue ? playbackClips : undefined} montage={asStudent ? montagePlan(lesson) : undefined} />
               <RecordingClipsCard edit={edit} busy={clipBusy} menu={clipMenu} onMenu={open => { setClipMenu(open); setClipError('') }}
                 error={clipError || (clipsChanged && lesson.transcript ? 'Записи изменились после разбора — запустите расшифровку заново, чтобы текст и паузы легли на новую шкалу.' : !canGlue ? 'Подрезать и вырезать можно и здесь. Склеить несколько записей — когда основная запись лежит файлом (R2 или .mp4).' : '')}
                 onMove={(from, to) => updateEdit(moveClip(edit, from, to))} onRemove={index => updateEdit(removeClip(edit, index))}
@@ -6687,6 +6690,10 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   const draftSource = useRef<CourseEdData | null>(null)
   const freshEditor = useRef<CourseEdData | null>(null)
   const recoveryBlocked = useRef(false)
+  const recoveryReadRequired = useRef(false)
+  const retryingRecovery = useRef<AbortController | null>(null)
+  useEffect(() => () => retryingRecovery.current?.abort(), [])
+  const recoveryStart = useRef<CourseEdData | null>(null)
   const recovering = useRef(!!course.dbCourseId && (recoveredDraft || !needsHeavyFill))
   const metadataRead = useRef<EditorMetadataRead | null>(null)
   const verifiedCopy = useRef<RecordingCopy | undefined>(undefined)
@@ -6809,6 +6816,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
         } else if (fresh) restored = normalizeLegacyDraftFiles(local, confirmedContent.current?.serialized.rawLessons)
         else restored = local
         recoveryBlocked.current = !fresh || !restored
+        if (recoveryBlocked.current && !recoveryStart.current) recoveryStart.current = local
         restored ??= local
         if (pair) {
           try {
@@ -7309,10 +7317,21 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   // старого замыкания (см. latestSync выше: старая затирала уровни доступа).
   const latestRunAutosave = useRef(runAutosave)
   latestRunAutosave.current = runAutosave
-  function retrySave() {
-    const c = latestCourse.current
+  async function retrySave() {
+    let c = latestCourse.current
     if (c.heavyPending || publicationPending) return
     if (!c.dbCourseId && !c.title.trim()) return
+    if (recoveryReadRequired.current && c.dbCourseId) {
+      if (retryingRecovery.current) return
+      const recovered = await refreshBlockedDraft(c, c.dbCourseId)
+      if (!recovered) {
+        if (latestCourse.current === c && courseEditorOwner() === editorOwner && !liveConflict.current) {
+          setSaveFailures(n => n + 1)
+        }
+        return
+      }
+      c = recovered
+    }
     return latestRunAutosave.current(c)
   }
   function scheduledSaveRecovery(draft: CourseEdData) {
@@ -7690,14 +7709,55 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   function rebaseChapters(c: CourseEdData): CourseEdData {
     return {...c, lessons:rebaseChapterLessons(c.lessons, confirmedChapters.current)}
   }
-  async function readVideoRefresh(shortId: string, stamp: string, scope: Scope, signal: AbortSignal) {
+  async function readVideoRefresh(shortId: string, stamp: string | undefined, scope: Scope, signal: AbortSignal) {
     const token: ReadToken = { courseShortId: shortId, scope, requestId: ++readSequence.current }
     const loaded = await loadCourseEditorMetadata(shortId, signal)
     const { data, error } = await supabase.from('courses').select(heavyCourseFields)
       .eq('short_id', shortId).abortSignal(signal).single()
     const pair = error ? null : matchedEditorRead(editorMetadataRead(token, loaded), data, token, token, readScope.current)
     const freshStamp = stampKey(pair?.baseline.stamp), expected = stampKey(stamp)
-    return pair && freshStamp && expected && freshStamp >= expected ? pair : null
+    return pair && freshStamp && (stamp == null || (expected && freshStamp >= expected)) ? pair : null
+  }
+  // Retrying a preservation stop needs two new reads. Resending the previous
+  // draft to the save path would only hit the same guard again.
+  async function refreshBlockedDraft(draft: CourseEdData, shortId: string) {
+    if (retryingRecovery.current) return null
+    const controller = new AbortController()
+    retryingRecovery.current = controller
+    const scope = { ...readScope.current }, revision = draftSeq.current
+    const active = () => !controller.signal.aborted && latestCourse.current === draft && draftSeq.current === revision
+      && readScope.current.authEpoch === scope.authEpoch && readScope.current.ownerId === scope.ownerId
+      && courseEditorOwner() === editorOwner && !liveConflict.current
+    try {
+      await saveChain.current.catch(() => undefined)
+      if (!active()) return null
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
+      const pair = await readVideoRefresh(shortId, draft.serverStamp, scope, signal)
+      if (!pair || !active()) return null
+      const initial = recoveryStart.current ?? draft
+      const origin = draftSource.current
+      let local = origin
+        ? applyCourseDraftIntent(pair.fresh, draft, courseDraftIntent(origin, draft))
+        : recoveryIntent ? applyCourseDraftIntent(pair.fresh, initial, recoveryIntent)
+          : normalizeLegacyDraftFiles(draft, pair.baseline.serialized.rawLessons)
+      if (!origin && recoveryIntent && local && initial !== draft) {
+        local = applyCourseDraftIntent(local, draft, courseDraftIntent(initial, draft))
+      }
+      if (!local || (!origin && !recoveryIntent
+        && isAmbiguousLegacyRecovery(pair.baseline, draft.serverStamp, courseContentSnapshot(local, pair.baseline.lessons)))) return null
+      const rebound = await rebindDraftRecordings(draft, local, pair.baseline,
+        (id, ref, from, to) => verifyRecordingCopy(id, ref, from, to, signal))
+      if (!rebound || !active()) return null
+      recoveryBlocked.current = false
+      recoveryReadRequired.current = false
+      recoveryStart.current = null
+      return adoptVideoRefresh(pair, rebound.course, draft, rebound.copy)
+    } catch {
+      // The editable state and durable draft stay in place on a failed reread.
+      return null
+    } finally {
+      if (retryingRecovery.current === controller) retryingRecovery.current = null
+    }
   }
   async function confirmedRecordingCopy(base: ConfirmedBaseline<CourseContentSnapshot> | null,
     after: ConfirmedBaseline<CourseContentSnapshot>, signal: AbortSignal) {
@@ -7748,7 +7808,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
           if (error || !saved) {
             if ((error?.code === 'PT409' || error?.code === '40001') && error.message?.startsWith('ISKRA_COURSE_CONFLICT:')) {
               const stamp = error.message.slice('ISKRA_COURSE_CONFLICT:'.length)
-              if (snapshot === base && isDriveFileLink(value.source)) {
+              if (snapshot === base && (isDriveFileLink(value.source) || parseVideoSource(value.source)?.kind === 'file')) {
                 // The import may have completed between the last poll and Save.
                 // Retry this same chapter RPC once, still against a whole-course witness.
                 const local = latestCourse.current
@@ -8138,7 +8198,8 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
       explicitClear ? query.setHeader(EXPLICIT_CLEAR_HEADER, explicitClear) : query
     if (recovering.current) {
       if (!ordinaryScope || !contentBase || !ordinaryCanonical || recoveryBlocked.current) {
-        return blocked('lessons', 'preservation', t('Не удалось проверить все уроки восстановленного черновика. Правки сохранены на устройстве. Откройте курс заново.'))
+        recoveryReadRequired.current = true
+        return blocked('lessons', 'preservation', t('Не удалось сверить восстановленный черновик с сервером. Правки сохранены на устройстве.'))
       }
       if (!baselineCanDriveDelta(contentBase, { courseShortId: shortId, baselineStamp: baselineStamp.current, scope: readScope.current })) {
         // A previously committed draft can survive a dropped ACK. An identical
@@ -8908,7 +8969,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
           saveFailures > 0 && !conflict && {
             id: 'save-err', tone: 'danger', title: `${t('Не сохранено')}:`,
             text: <>{`${saveFailReason.current ?? ''} ${shouldAutoRetry(saveFailures, online, scheduledDeletionBlocked)
-              ? t('Правки целы в этой вкладке — повторю сам через 30 с.')
+              ? recoveryReadRequired.current ? t('Через 30 с повторно сверю уроки с сервером.') : t('Правки целы в этой вкладке — повторю сам через 30 с.')
               : t('Правки целы в этой вкладке.')}`}{scheduledRecovery && (
                 <div style={{ marginTop: 6 }}>
                   {t('При сохранении вернутся уроки из базы')}{' · '}
@@ -9341,6 +9402,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
                       const isOpened = openLessonShortIds.has(lessonShortIdById[selectedLesson.id])
                       return (
                         <motion.button data-hover="layer"
+                          className={PLATFORM === 'pc' && hasEditorAlerts && !writingFocus ? 'ce-lesson-open-aligned' : undefined}
                           whileHover={{ scale: 1.03 }}
                           whileTap={{ scale: 0.95 }}
                           onClick={() => openLessonForStudents(selectedLesson.id)}

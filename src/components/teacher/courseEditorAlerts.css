@@ -43,3 +43,10 @@
   line-height: 1.2;
   text-wrap: balance;
 }
+
+/* The PC lesson rail starts at the top of the centre's body. The alert row
+   has 10px of top padding, which belongs to the alert rather than its neighbour. */
+.ce-lesson-open-aligned {
+  align-self: flex-start;
+  margin-top: -10px;
+}

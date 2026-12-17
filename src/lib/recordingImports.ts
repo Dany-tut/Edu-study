@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { isDriveFileLink, r2CachedUrl } from './videoSource'
-import { recordingCopy } from './recordingCopy'
+import { canRebindRecording, recordingCopy, recordingRemux } from './recordingCopy'
 
 const MEDIA_SYNC = 'https://api.iskra-study.ru/media-sync'
 
@@ -195,10 +195,38 @@ export function useLessonDriveCopy(lessonShortId: string | undefined, source: st
   return item.expected_old_url === url || item.media_url === url ? item : null
 }
 
+/** Preview the current server file only when the old draft URL and the new
+ * file are proven to be two containers of the same recording. No save. */
+export function useLessonRemuxCopy(shortId: string | undefined, url: string | undefined) {
+  const [result, setResult] = useState<ReturnType<typeof recordingRemux>>(null)
+  useEffect(() => {
+    if (!shortId || !url || !r2CachedUrl(url)) return
+    const controller = new AbortController()
+    void (async () => {
+      const { data, error } = await supabase.from('recording_import_items')
+        .select('kind,status,media_url,media_meta,lessons!inner(short_id,youtube_url)')
+        .eq('kind', 'single').eq('status', 'applied').eq('lessons.short_id', shortId)
+        .eq('media_meta->remux_equivalence->>from', url)
+        .abortSignal(controller.signal).maybeSingle()
+      if (controller.signal.aborted) return
+      const lesson = data?.lessons as unknown as { youtube_url?: string } | null | undefined
+      const to = lesson?.youtube_url
+      setResult(!error && data && to ? recordingRemux(data, shortId, url, to) : null)
+    })().catch(() => { if (!controller.signal.aborted) setResult(null) })
+    return () => controller.abort()
+  }, [shortId, url])
+  return result?.lesson === shortId && result?.from === url ? result : null
+}
+
 export async function verifyRecordingCopy(id: string, shortId: string, from: string, to: string, signal: AbortSignal) {
-  const { data, error } = await supabase.from('recording_import_items')
-    .select('kind,status,expected_old_url,media_url')
-    .eq('lesson_id', id).eq('kind', 'single').eq('status', 'applied')
-    .eq('expected_old_url', from).eq('media_url', to).abortSignal(signal).maybeSingle()
-  return !error && data ? recordingCopy({ ...data, lesson_short_id: shortId }, shortId, to) : null
+  if (!canRebindRecording(from, to)) return null
+  const drive = isDriveFileLink(from)
+  const query = supabase.from('recording_import_items')
+    .select('kind,status,expected_old_url,media_url,media_meta')
+    .eq('lesson_id', id).eq('kind', 'single').eq('status', 'applied').eq('media_url', to)
+  const { data, error } = await (drive ? query.eq('expected_old_url', from)
+    : query.eq('media_meta->remux_equivalence->>from', from)).abortSignal(signal).maybeSingle()
+  if (error || !data) return null
+  return drive ? recordingCopy({ ...data, lesson_short_id: shortId }, shortId, to)
+    : recordingRemux(data, shortId, from, to)
 }
