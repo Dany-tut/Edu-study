@@ -137,7 +137,7 @@ import ConflictDialog from '../../components/teacher/ConflictDialog'
 // Lazy declarations follow the React import (also in the development module graph).
 const KonspektRichEditor = lazy(() => import('../../components/teacher/konspektRich/KonspektRichEditor'))
 const AddIndividualStudentModal = lazy(() => import('./TeacherGroupsPage').then(m => ({ default: m.AddIndividualStudentModal })))
-import { compareCourseVersions, type CourseConflict } from '../../lib/courseConflictComparison'
+import { compareCourseVersions, isQuietConflict, type CourseConflict } from '../../lib/courseConflictComparison'
 import {
   paragraphsToTheory, appendTheoryImage, removeTheoryImage, orderedTheoryImages,
   cutTheoryAtFigures, joinTheoryAtFigures, setFigureCaption, moveTheoryFigure,
@@ -7142,8 +7142,22 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   const baselineStamp = useRef<string | null>(!course.metadataPending && !course.heavyPending ? course.serverStamp ?? null : null)
   // Конфликт версий: не булев флаг, а что именно разошлось — окно показывает
   // список и даёт выбрать, чью версию оставить (см. ConflictDialog).
-  type EditorConflict = CourseConflict & { pendingChapters?: { lessonId: string; value: ChapterVariants } }
-  const [conflict, setConflict] = useState<EditorConflict | null>(null)
+  type EditorConflict = CourseConflict & { pendingChapters?: { lessonId: string; value: ChapterVariants }; auto?: boolean }
+  const [conflict, setConflictState] = useState<EditorConflict | null>(null)
+  // Сверка без единого различия (версия в базе сдвинулась фоном — перенос
+  // записи, импорт, служебная запись) — не вопрос к учителю: правки вкладки
+  // применяем поверх свежей версии сами, тем же путём, что «Оставить моё»
+  // (только намерение вкладки, остальное — из базы). Один раз на версию базы;
+  // повтор или неудача — обычное окно / ошибка сохранения.
+  const autoConflictStamps = useRef(new Set<string>())
+  const setConflict = useCallback((next: EditorConflict | null) => {
+    if (next && next.knownIntent && isQuietConflict(next) && !autoConflictStamps.current.has(next.stamp)) {
+      autoConflictStamps.current.add(next.stamp)
+      setConflictState({ ...next, auto: true })
+      return
+    }
+    setConflictState(next)
+  }, [])
   const liveConflict = useRef(conflict)
   liveConflict.current = conflict
   const reviewRead = useRef<AbortController | null>(null)
@@ -7154,7 +7168,18 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   const conflictShownAt = useRef(0)
   const conflictCourseKey = course.dbCourseId ?? course.id
   useEffect(() => {
-    if (!conflict) return
+    if (!conflict?.auto) return
+    trackEvent('course_conflict_auto', { course: conflictCourseKey, tab_source: tabSource, ...conflictSummary(conflict) })
+    const review = conflict
+    void applyReviewedConflict(review).finally(() => {
+      // Не применилось и окно всё ещё наше — отдаём решение учителю.
+      // Функциональная форма: видит уже поставленный null/новую сверку.
+      setConflictState(current => current === review ? { ...review, auto: false } : current)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conflict])
+  useEffect(() => {
+    if (!conflict || conflict.auto) return
     conflictShownAt.current = Date.now()
     const summary = conflictSummary(conflict)
     const repeatAgo = conflictDiscardedAgo(conflictCourseKey)
@@ -7167,7 +7192,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
     }
     // Один раз на появление окна; сам объект сверки меняется при пересборке.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!conflict])
+  }, [!!conflict && !conflict.auto])
   function conflictChoiceMeta(choice: 'database' | 'mine' | 'close') {
     return { course: conflictCourseKey, choice, tab_source: tabSource,
       open_ms: conflictShownAt.current ? Date.now() - conflictShownAt.current : null }
@@ -7844,9 +7869,24 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
       } else {
         // Legacy/unverified reads keep their target-only CAS. Its ACK cannot
         // certify any other lesson or silently advance the whole-course source.
-        await saveLessonChapters(shortId, value, target.timecodes ?? [], target.chapterVariants)
+        const before = baselineStamp.current
+        const written = await saveLessonChapters(shortId, value, target.timecodes ?? [], target.chapterVariants)
         if (!sameEditorSession()) return false
         confirmedContent.current = null
+        // Своя запись глав сдвигает отпечаток курса. Без этого следующее
+        // сохранение принимало её за чужую правку и показывало окно сверки.
+        // Отпечаток принимаем, только если остальное в курсе не менялось с
+        // известной нам версии — иначе сверка нужна по-настоящему.
+        const courseRef = latestCourse.current.dbCourseId
+        if (courseRef && before && written) {
+          const { data: row } = await supabase.from('courses').select('updated_at, lessons(short_id, updated_at)')
+            .eq('short_id', courseRef).maybeSingle()
+          const others = row ? [row.updated_at as string, ...((row.lessons ?? []) as Array<{ short_id: string; updated_at: string }>)
+            .filter(l => l.short_id !== shortId).map(l => l.updated_at)] : []
+          const othersKey = stampKey(courseSnapshotStamp(others[0], others.slice(1)))
+          if (sameEditorSession() && row && othersKey && othersKey <= stampKey(before)! && baselineStamp.current === before
+            && stampKey(written)! > stampKey(before)!) baselineStamp.current = written
+        }
       }
       confirmedChapters.current.set(lessonId, value)
       setCourse(c => {
@@ -9102,7 +9142,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
       </motion.div>
 
       {/* ── Сверка с готовым курсом ── */}
-      {conflict && (
+      {conflict && !conflict.auto && (
         <ConflictDialog
           info={conflict}
           report={reportAction}

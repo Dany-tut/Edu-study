@@ -95,3 +95,10 @@ export function compareCourseVersions(shortId: string, local: CourseEdData, serv
   }
   return result
 }
+
+/** Сверка, в которой учителю нечего выбирать: ни одно сравниваемое поле курса
+ *  и уроков не разошлось, состав и названия совпадают. */
+export function isQuietConflict(c: CourseConflict): boolean {
+  return !c.titleChange && !c.statusChange && !c.audienceChanged && !c.added.length && !c.renamed.length
+    && !c.localNew.length && !c.courseFields.length && !c.lessonFields.length
+}
