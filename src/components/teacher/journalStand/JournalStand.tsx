@@ -36,7 +36,7 @@ import { wallDateTimeInTz } from '../../../lib/teacherTz'
 import { useNow } from '../../../lib/useNow'
 import { performanceDiagnostics, performanceStage } from '../../../lib/platformPerformance'
 import { PLATFORM } from '../../../lib/platform'
-import { usePcNarrow, useRailShell } from '../../../lib/pcNarrow'
+import { usePcNarrow, useRailShell, useWidthTier, type WidthTier } from '../../../lib/pcNarrow'
 import { useIpadScreenActions } from '../../../store/ipadRailActionsStore'
 import TestlyMark from '../../TestlyMark'
 import TeacherSelect from '../TeacherSelect'
@@ -620,14 +620,53 @@ export function Matrix(props: MatrixProps) {
   </section>
 }
 
+// ПК в узком окне (Figma «Искра», стр. 52, блок 6): дат на страницу —
+// < 440: 1, 440–759: 3, 760–899: 4–5, 900–1023: 6–7. Внутри диапазона — столько,
+// чтобы колонка была не уже PC_DATE_MIN. Полные имена — только с 900 px.
+const PC_DATES: Partial<Record<WidthTier, { dates: [number, number]; student: number }>> = {
+  xs: { dates: [1, 1], student: 112 },
+  sm: { dates: [3, 3], student: 112 },
+  md: { dates: [4, 5], student: 140 },
+  lg: { dates: [6, 7], student: 168 },
+}
+const PC_DATE_MIN = 96
+function pcDateLayout(tier: WidthTier, width: number) {
+  const step = PC_DATES[tier]
+  if (!step || width <= 0) return null
+  const [min, max] = step.dates
+  const dates = Math.max(min, Math.min(max, Math.floor((width - step.student) / PC_DATE_MIN)))
+  return { dates, student: step.student, column: Math.max(56, Math.floor((width - step.student) / dates)) }
+}
+/** «Анна Соколова» → «А. Соколова»; «Иванов Иван Иванович» → «Иванов И. И.». */
+function initialsSurname(name: string) {
+  const parts = name.trim().split(/\s+/)
+  if (parts.length === 2) return `${parts[0][0]}. ${parts[1]}`
+  if (parts.length === 3) return `${parts[0]} ${parts[1][0]}. ${parts[2][0]}.`
+  return name
+}
+
 function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate, personByRow, allSubjects, lessonPayment, testLessonPayment, renderInlineMarks, canOpenFinances = false, onMarkAll }: MatrixProps & {attention: boolean; onMarkAll?: (run: (() => void) | null) => void}) {
   const { viewport, scroller: frame } = useScrollEdges()
   // ПК в узком окне (Figma «Искра», стр. 52: журнал как в B) — период листается
-  // кнопками ‹ ›: на страницу столько дат, сколько влезает по ширине окна.
+  // кнопками ‹ ›, дат на страницу — по ступени ширины (PC_DATES).
   const pcNarrow = usePcNarrow()
+  const tier = useWidthTier()
+  const [frameWidth, setFrameWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = frame.current
+    if (!pcNarrow || !el) return
+    const measure = () => setFrameWidth(el.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [pcNarrow, frame])
+  const dateLayout = pcNarrow ? pcDateLayout(tier, frameWidth) : null
+  const shortNames = !!dateLayout && tier !== 'lg'
+  const displayName = (name: string) => shortNames ? initialsSurname(name) : name
   const [pageEdges, setPageEdges] = useState({ start: true, end: false })
   const syncPageEdges = (el: HTMLElement) => {
-    const start = el.scrollLeft <= 1, end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+    const start = el.scrollLeft <= 2, end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
     setPageEdges(prev => prev.start === start && prev.end === end ? prev : { start, end })
   }
   const pagePeriod = (dir: -1 | 1) => {
@@ -705,7 +744,14 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     return (sources.size || PLATFORM === 'pc') ? [{ col, displayDate, source: sources.size === 1 ? [...sources][0] : null, hasHomework }] : []
   }).sort((a, b) => (a.displayDate ?? '9999').localeCompare(b.displayDate ?? '9999')), [slots, byStudent, withWork])
   const columnPositions = useMemo(() => new Map(columns.map((c, i) => [c.col.ref, i])), [columns])
-  const window = useColumnWindow(frame, columns.length, position)
+  const window = useColumnWindow(frame, columns.length, position, dateLayout ? dateLayout.column * 100 + dateLayout.student : 0)
+  // Новая ширина колонки — страница снова начинается с целой даты.
+  useLayoutEffect(() => {
+    const el = frame.current
+    if (!el || !dateLayout) return
+    el.scrollLeft = Math.round(el.scrollLeft / dateLayout.column) * dateLayout.column
+    syncPageEdges(el)
+  }, [dateLayout?.column, dateLayout?.student])
   const mountedColumns = useMemo(() => columns.slice(window.start, window.end), [columns, window.start, window.end])
   const before = columnSpacers(window.start), after = columnSpacers(columns.length - window.end)
   const rows = useMemo(() => new Map(entries.map(({ student }) => [student.id,
@@ -774,6 +820,10 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     onMarkAll(markAllRef ? () => () => runMarkAll.current() : null)
     return () => onMarkAll(null)
   }, [onMarkAll, markAllRef])
+  const pager = pcNarrow && columnCount > 0 ? <div className="js-period-pager" role="group" aria-label="Период">
+    <button type="button" className="cj-icon-button" aria-label="Раньше" title="Раньше" disabled={pageEdges.start} onClick={() => pagePeriod(-1)}><ChevronLeft size={14} /></button>
+    <button type="button" className="cj-icon-button" aria-label="Позже" title="Позже" disabled={pageEdges.end} onClick={() => pagePeriod(1)}><ChevronRight size={14} /></button>
+  </div> : null
   const jumpToToday = () => {
     if (todayEdge !== null) window.reveal(Math.min(todayEdge, columns.length - 1), 'center')
   }
@@ -814,11 +864,9 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     set({ student: '', workRef: '' })
   }
   return (
-    <div className="js-matrix-viewport" ref={viewport} onKeyDown={e => { if (e.key === 'Escape' && entry) { e.stopPropagation(); close() } }}>
-        {pcNarrow && columnCount > 0 && <div className="js-period-pager" role="group" aria-label="Период">
-          <button type="button" className="cj-icon-button" aria-label="Раньше" title="Раньше" disabled={pageEdges.start} onClick={() => pagePeriod(-1)}><ChevronLeft size={16} /></button>
-          <button type="button" className="cj-icon-button" aria-label="Позже" title="Позже" disabled={pageEdges.end} onClick={() => pagePeriod(1)}><ChevronRight size={16} /></button>
-        </div>}
+    <div className="js-matrix-viewport" ref={viewport} data-pc-dates={dateLayout?.dates} data-pc-names={shortNames ? (tier === 'md' ? 'short' : 'initials') : undefined}
+      style={dateLayout ? { '--student-col': dateLayout.student + 'px', '--work-col': dateLayout.column + 'px' } as CSSProperties : undefined}
+      onKeyDown={e => { if (e.key === 'Escape' && entry) { e.stopPropagation(); close() } }}>
         <div className="js-matrix-scroll" ref={frame} onScroll={e => {
           position.current = { top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft }
           if (pcNarrow) syncPageEdges(e.currentTarget)
@@ -836,9 +884,15 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
               {columnSpacers(columnCount).map((span, i) => <col key={i} className="js-data-col" span={span} />)}
             </colgroup>
             <thead><tr>
-              <th scope="col" aria-colindex={1}><div className="js-head-slots"><span className="js-col-student">Ученик <small>{visible.length}</small></span>
+              <th scope="col" aria-colindex={1}>{pager ? <div className="js-head-slots" data-pager="">
+                {/* Узкий ПК: в углу «Сегодня» и ‹ › — кнопки не закрывают заголовки дат. */}
+                {!withWork && todayEdge !== null
+                  ? <button className="js-next-link" type="button" onClick={jumpToToday} title={shortDate(today)}><OpticalText as="iskra-button-label">Сегодня</OpticalText> <ChevronRight size={11}/></button>
+                  : <span className="js-col-student">Ученик <small>{visible.length}</small></span>}
+                {pager}
+              </div> : <div className="js-head-slots"><span className="js-col-student">Ученик <small>{visible.length}</small></span>
                 {!withWork && todayEdge !== null && <button className="js-next-link" type="button" onClick={jumpToToday} title={shortDate(today)}><OpticalText as="iskra-button-label">Сегодня</OpticalText> <ChevronRight size={11}/></button>}
-              </div></th>
+              </div>}</th>
               {before.map((span, i) => <th key={"before-" + i} aria-hidden="true" className="js-grid-gutter" colSpan={span} />)}
               {mountedColumns.map(({ col, displayDate, source, hasHomework }, i) => (
                 <th scope="col" aria-colindex={window.start + i + 2} key={col.ref} title={[col.title, shortDate(displayDate), withWork && hasHomework ? source || 'Разные источники' : '', withWork && col.due ? 'Срок: ' + shortDate(col.due) : ''].filter(Boolean).join(' · ')} data-today-edge={todayEdge === window.start + i ? 'before' : todayEdge === columns.length && window.start + i === columns.length - 1 ? 'after' : undefined}>
@@ -876,12 +930,12 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
                   {personByRow?.get(student.id) ? <StudentPersonHint person={personByRow.get(student.id)!} enabled={!!allSubjects && personByRow.get(student.id)!.directions.length > 0}>
                   <button type="button" className="js-name" title={student.name} aria-label={student.name}
                     aria-pressed={entry?.student.id === student.id} onClick={() => set({ student: student.id, workRef: '' })}>
-                    <span className="cj-avatar" aria-hidden>{monogram(student.name)}</span><span><OpticalText as="iskra-button-label">{student.name}</OpticalText></span>
+                    <span className="cj-avatar" aria-hidden>{monogram(student.name)}</span><span><OpticalText as="iskra-button-label">{displayName(student.name)}</OpticalText></span>
                   </button>
                   </StudentPersonHint> : <>
                   <button type="button" className="js-name" title={student.name} aria-label={student.name}
                     aria-pressed={entry?.student.id === student.id} onClick={() => set({ student: student.id, workRef: '' })}>
-                    <span className="cj-avatar" aria-hidden>{monogram(student.name)}</span><span><OpticalText as="iskra-button-label">{student.name}</OpticalText></span>
+                    <span className="cj-avatar" aria-hidden>{monogram(student.name)}</span><span><OpticalText as="iskra-button-label">{displayName(student.name)}</OpticalText></span>
                   </button>
                   </>}
                   {transfer && !withWork && onOpenAttendance && rowCells(student.id).length > 0 && <TransferMenu label={'Строка · ' + student.name}

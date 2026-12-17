@@ -717,20 +717,20 @@
 
 /* ПК в узком окне: период листается кнопками ‹ › (Figma «Искра», стр. 52, B).
    Кнопки — в правом верхнем углу шапки таблицы, над датами. */
-.js-period-pager {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  z-index: 6;
-  display: flex;
-  gap: 6px;
-}
+.js-period-pager { grid-row: 2; display: flex; gap: 4px; }
 .js-period-pager .cj-icon-button {
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  box-shadow: 0 2px 8px rgba(21, 18, 31, .08);
+  width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 999px;
+  background: var(--color-bg-card); border: 1px solid var(--color-border);
 }
 .js-period-pager .cj-icon-button:disabled { opacity: .4; cursor: default; }
+.js-grid-content .js-head-slots[data-pager] { row-gap: 4px; }
+.js-grid-content .js-head-slots[data-pager] > :first-child { grid-row: 1; }
+
+/* ПК в узком окне: даты страницами (LessonMatrix → PC_DATES). Хвост для
+   центрирования последней колонки не нужен — листают целыми страницами. */
+.js-matrix-viewport[data-pc-dates] .js-center-tail { display: none; }
+/* «А. Соколова» — в одну строку; до 760 px без аватара, иначе имя не влезает. */
+.js-matrix-viewport[data-pc-names] .js-name > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: clip; overflow-wrap: normal; --iskra-text-fade-lines: 1; }
+.js-matrix-viewport[data-pc-names='initials'] .js-name .cj-avatar { display: none; }
+.js-matrix-viewport[data-pc-dates] .js-grid-content[data-pc-matrix] tbody th:first-child { padding-inline-start: 6px; }
+.js-matrix-viewport[data-pc-dates] .js-grid-content[data-pc-matrix] thead th:first-child { padding-inline: 13px 6px; }

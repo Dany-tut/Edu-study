@@ -27,7 +27,9 @@ export type WidthTier = 'xs' | 'sm' | 'md' | 'lg' | 'desk'
  *  (HarmonyOS без «Android» и т. п.) детектится как 'pc', но точного указателя
  *  у него нет — он остаётся в мобильном приложении, как раньше. */
 export const IS_PC = PLATFORM === 'pc'
-  && (typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches)
+  && (typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches
+    // DEV-ONLY: ?pc=1 в превью — панель уже 768 px эмулирует тач, проверку указателя пропускаем.
+    || (!!import.meta.env?.DEV && /[?&]pc=1(?:&|$)/.test(window.location.search)))
 
 /** ПК, окно уже 1024: десктопные экраны + капсула справа вместо топбара. */
 export function usePcNarrow(): boolean {

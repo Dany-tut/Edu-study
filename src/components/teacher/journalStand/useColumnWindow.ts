@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { columnWindow } from './columnWindow'
 
-export function useColumnWindow(scroller: RefObject<HTMLDivElement | null>, count: number, position: RefObject<{ left: number; top: number }>) {
+/** layoutKey — смена геометрии колонок без смены размера прокрутки (узкий ПК: даты по ступеням). */
+export function useColumnWindow(scroller: RefObject<HTMLDivElement | null>, count: number, position: RefObject<{ left: number; top: number }>, layoutKey = 0) {
   const [range, setRange] = useState(() => columnWindow(count, position.current.left, 1280, 145))
   const metrics = useRef({ column: 156, frozen: 176 })
   useLayoutEffect(() => {
@@ -24,7 +25,7 @@ export function useColumnWindow(scroller: RefObject<HTMLDivElement | null>, coun
     resize.observe(el)
     el.addEventListener('scroll', schedule, { passive: true })
     return () => { cancelAnimationFrame(raf); resize.disconnect(); el.removeEventListener('scroll', schedule) }
-  }, [count, scroller, position])
+  }, [count, scroller, position, layoutKey])
   const reveal = useCallback((index: number, align: 'nearest' | 'center' = 'nearest') => {
     const el = scroller.current
     if (!el || index < 0 || index >= count) return
