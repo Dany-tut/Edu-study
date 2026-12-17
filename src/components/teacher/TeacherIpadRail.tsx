@@ -25,6 +25,7 @@ import { trackNow } from '../../lib/analytics'
 import { usePersistentState, clearDrafts } from '../../lib/useDraft'
 import CreateTaskModal from './CreateTaskModal'
 import FeedbackModal from '../FeedbackModal'
+import { IS_PC, useWidthTier } from '../../lib/pcNarrow'
 import './teacherIpadRail.css'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -35,6 +36,9 @@ import './teacherIpadRail.css'
 //   экран   — 0–3 действия текущего раздела (заполняется в Фазе 1b);
 //   главное — отдельный круг «+» под капсулой, ближе всех к пальцу.
 // Поповеры открываются ВЛЕВО. Версия выбирается по PLATFORM==='ipad', не по ширине.
+// ПК в узком окне (<1024, lib/pcNarrow) получает ту же капсулу в своём стиле:
+// компактнее, без стекла, подпись — подсказкой при наведении (data-tip), а на
+// самой узкой ступени (xs) остальные разделы раскрываются по наведению.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const navItems: { id: TeacherPage; label: string; icon: LucideIcon }[] = [
@@ -64,6 +68,7 @@ export default function TeacherIpadRail() {
   const t = useT()
   const reduce = useReducedMotion()
   const [pop, setPop] = useState<PopId>(null)
+  const tier = useWidthTier()
 
   const activePage = useTeacher(s => s.activePage)
   const screenActions = useIpadRailActions(s => s.actions)
@@ -197,17 +202,21 @@ export default function TeacherIpadRail() {
 
   return (
     <>
-      <div className="tir-rail" ref={railRef}>
+      <div className="tir-rail" ref={railRef} data-shell={IS_PC ? 'pc' : 'ipad'} data-tier={IS_PC ? tier : undefined}>
         <div className="tir-capsule" role="toolbar" aria-orientation="vertical" aria-label={t('Разделы')}>
           {/* ОБЩЕЕ — разделы приложения */}
           {visibleNav.map(item => {
+            // Редакторы курса, урока и карточек живут внутри Конструктора.
             const isActive = activePage === item.id
+              || (item.id === 'constructor' && (activePage === 'course-editor' || activePage === 'cards-editor'))
             const badge = item.id === 'gradebook' ? pendingJournalCount : 0
             return (
               <button
                 key={item.id}
                 type="button"
                 className="tir-cell"
+                data-nav=""
+                data-tip={t(item.label)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={badge > 0 ? `${t(item.label)}, ${badge}` : t(item.label)}
                 onClick={() => {
@@ -233,6 +242,8 @@ export default function TeacherIpadRail() {
             aria-expanded={pop === 'profile'}
             aria-pressed={pop === 'profile'}
             aria-label={t('Профиль')}
+            data-nav=""
+            data-tip={t('Профиль')}
             onClick={() => setPop(p => (p === 'profile' ? null : 'profile'))}
           >
             <span className="tir-avatar" style={{ background: 'var(--grad-purple)', color: '#fff' }}>
@@ -249,6 +260,7 @@ export default function TeacherIpadRail() {
               key={a.id}
               type="button"
               className="tir-cell"
+              data-tip={t(a.label)}
               aria-label={t(a.label)}
               aria-pressed={a.pressed === undefined ? undefined : a.pressed}
               disabled={a.disabled}
@@ -264,6 +276,7 @@ export default function TeacherIpadRail() {
         <button
           type="button"
           className="tir-primary"
+          data-tip={t('Действия')}
           aria-haspopup="menu"
           aria-expanded={pop === 'primary'}
           aria-label={t('Действия')}

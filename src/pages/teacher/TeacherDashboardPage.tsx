@@ -38,6 +38,7 @@ const DeskCanvas = lazy(() => retryImport(() => import('../../components/teacher
 const WidgetSizeReview = lazy(() => retryImport(() => import('../../components/teacher/widgetReview/WidgetSizeReview')))
 const WidgetLibraryModal = lazy(() => retryImport(() => import('../../components/teacher/WidgetLibraryModal')))
 import { useIsDesktop } from '../../lib/useIsDesktop'
+import { usePcNarrow } from '../../lib/pcNarrow'
 import { useTeacher, HASH_TO_PAGE, PAGE_TO_HASH } from '../../store/teacherStore'
 import { useDeskStore } from '../../store/deskStore'
 import { type LayoutItem, useDeskLayouts } from '../../lib/useDeskLayouts'
@@ -73,9 +74,15 @@ export default function TeacherDashboardPage({ standContent, pendingAttendanceCo
   // iPad: всё управление в капсуле справа (docs/platforms.md §1.1), не в топбаре.
   // Версия по PLATFORM, не по ширине: айпад в ландшафте получает десктоп-контент.
   const isIpad = PLATFORM === 'ipad'
+  // ПК в узком окне (lib/pcNarrow): остаётся десктопом — те же экраны, а разделы
+  // и действия уезжают в капсулу справа, как на iPad. Мобильное приложение и
+  // режим «инструмента без шапки» — только для телефонов и планшетов.
+  const pcNarrow = usePcNarrow()
+  const deskLayout = isDesktop || pcNarrow
+  const railShell = isIpad || pcNarrow
   const friends = useDesktopFriends(isDesktop)
   // Deep links to tools without a separate mobile screen still open that tool.
-  const mobileTool = !isDesktop && ['constructor', 'course-editor', 'lesson-editor', 'cards-editor', 'finances', 'payment', 'admin', 'storage'].includes(activePage)
+  const mobileTool = !isDesktop && !pcNarrow && ['constructor', 'course-editor', 'lesson-editor', 'cards-editor', 'finances', 'payment', 'admin', 'storage'].includes(activePage)
   const mobileAdmin = mobileTool && PLATFORM === 'iphone' && activePage === 'admin'
   const editMode = useDeskStore(s => s.editMode)
   const showWidgetLibrary = useDeskStore(s => s.showWidgetLibrary)
@@ -194,8 +201,8 @@ export default function TeacherDashboardPage({ standContent, pendingAttendanceCo
     {/* iPad (§1.1): одна капсула справа — общая оболочка в ОБЕИХ ориентациях.
         Висит fixed поверх контента (ландшафт — десктоп-ветка, портрет —
         MobileTeacherApp), заменяя и десктопный топбар, и нижнюю навигацию айфона. */}
-    {isIpad && <TeacherIpadRail />}
-    {(isDesktop || mobileTool) && <div inert={showWidgetLibrary} className="dashboard-root teacher-dashboard-root" data-platform-shell={isIpad ? 'ipad' : undefined} style={{ display: 'flex', position: 'relative', paddingRight: isIpad ? 'calc(env(safe-area-inset-right, 0px) + 112px)' : undefined }}>
+    {railShell && <TeacherIpadRail />}
+    {(deskLayout || mobileTool) && <div inert={showWidgetLibrary} className="dashboard-root teacher-dashboard-root" data-platform-shell={isIpad ? 'ipad' : pcNarrow ? 'pc-rail' : undefined} style={{ display: 'flex', position: 'relative', paddingRight: isIpad ? 'calc(env(safe-area-inset-right, 0px) + 112px)' : pcNarrow ? 'var(--pc-rail-room)' : undefined }}>
       {/* Progressive blur+fade strip behind the floating topbar — masks content
           scrolling up through the gaps around the pills. */}
       {!editMode && <div aria-hidden className="edge-progressive-blur--top" />}
@@ -215,7 +222,7 @@ export default function TeacherDashboardPage({ standContent, pendingAttendanceCo
       {/* Topbar row — 3-col grid: empty | topbar (always centered) | widget.
           iPad (§1.1): топбара нет — разделы и действия живут в капсуле справа
           (TeacherIpadRail), которая висит fixed у правого края в обеих ориентациях. */}
-      {isIpad || mobileAdmin ? null : mobileTool ? <div style={{ position: 'absolute', top: 'max(12px, env(safe-area-inset-top))', left: 16, zIndex: 90 }}>
+      {isIpad || pcNarrow || mobileAdmin ? null : mobileTool ? <div style={{ position: 'absolute', top: 'max(12px, env(safe-area-inset-top))', left: 16, zIndex: 90 }}>
         <button className="cj-button" style={{ minHeight: 44 }} onClick={() => setActivePage('home')}><OpticalText as="iskra-button-label">{t('На главную')}</OpticalText></button>
       </div> : <div className="topbar-row" style={{ visibility: editMode ? 'hidden' : 'visible' }}>
         {/* Left spacer */}
@@ -265,7 +272,7 @@ export default function TeacherDashboardPage({ standContent, pendingAttendanceCo
         // Clip only at the viewport so content can scroll behind the header.
         style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
       >
-        <Suspense fallback={activePage === 'constructor' && isDesktop ? <ConstructorLoadingState /> : <div role="status" style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--color-text-3)' }}>{t('Загрузка…')}</div>} >
+        <Suspense fallback={activePage === 'constructor' && deskLayout ? <ConstructorLoadingState /> : <div role="status" style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--color-text-3)' }}>{t('Загрузка…')}</div>} >
         {activePage === 'home' && (
           <div onWheel={handleDeskWheel} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
             <DeskCanvas
@@ -277,17 +284,17 @@ export default function TeacherDashboardPage({ standContent, pendingAttendanceCo
             />
           </div>
         )}
-        {activePage === 'groups'          && (standContent ? isDesktop && standContent : <TeacherGroupsPage />)}
-        {activePage === 'homework'        && (standContent ? isDesktop && standContent : <TeacherHomeworkPage />)}
+        {activePage === 'groups'          && (standContent ? deskLayout && standContent : <TeacherGroupsPage />)}
+        {activePage === 'homework'        && (standContent ? deskLayout && standContent : <TeacherHomeworkPage />)}
         {activePage === 'homework-create' && <TeacherHomeworkCreatePage />}
         {activePage === 'homework-review' && <TeacherHomeworkReviewPage />}
         {activePage === 'hard-review'     && <TeacherHardReviewPage />}
         {activePage === 'lesson-editor'   && <TeacherLessonEditorPage key={scheduleEntry ?? 'new'} />}
-        {activePage === 'gradebook'       && (standContent ? isDesktop && standContent : <TeacherGradebookPage />)}
+        {activePage === 'gradebook'       && (standContent ? deskLayout && standContent : <TeacherGradebookPage />)}
         {activePage === 'constructor'     && <TeacherConstructorPage />}
         {activePage === 'course-editor'   && <TeacherCourseEditorPage key={courseEditorEntry} />}
         {activePage === 'cards-editor'    && <TeacherCardSetEditorPage />}
-        {activePage === 'student'         && (standContent ? isDesktop && standContent : <TeacherStudentDashboardPage />)}
+        {activePage === 'student'         && (standContent ? deskLayout && standContent : <TeacherStudentDashboardPage />)}
         {activePage === 'storage' && accessLoaded && isAdministrator && <TeacherStoragePage />}
         {activePage === 'admin' && accessLoaded && isAdministrator && <TeacherAdminPage onBack={mobileAdmin ? () => setActivePage('profile-settings') : undefined} />}
         {activePage === 'profile-settings' && <TeacherProfileSettingsPage friends={friends} />}
@@ -301,7 +308,7 @@ export default function TeacherDashboardPage({ standContent, pendingAttendanceCo
     </div>}
 
     {/* Mobile teacher app — fully separate layout, mounted only below lg. */}
-    <Suspense fallback={<div role="status" style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--color-text-3)' }}>{t('Загрузка…')}</div>}>{!isDesktop && !mobileTool && (activePage !== 'home' && standContent ? <div className="journal-stand-mobile"><nav aria-label={t('Кабинет преподавателя')}>{(['home', 'gradebook', 'groups'] as const).filter(p => canPage(p)).map(p => <button key={p} className="cj-button" aria-pressed={p === activePage} onClick={() => setActivePage(p)}><OpticalText as="iskra-button-label">{t(p === 'gradebook' ? 'Журнал' : p === 'home' ? 'Главная' : 'Группы')}</OpticalText></button>)}</nav>{standContent}</div> : <MobileTeacherApp widgetsReady={!desksLoading && accessLoaded} />)}</Suspense>
+    <Suspense fallback={<div role="status" style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--color-text-3)' }}>{t('Загрузка…')}</div>}>{!deskLayout && !mobileTool && (activePage !== 'home' && standContent ? <div className="journal-stand-mobile"><nav aria-label={t('Кабинет преподавателя')}>{(['home', 'gradebook', 'groups'] as const).filter(p => canPage(p)).map(p => <button key={p} className="cj-button" aria-pressed={p === activePage} onClick={() => setActivePage(p)}><OpticalText as="iskra-button-label">{t(p === 'gradebook' ? 'Журнал' : p === 'home' ? 'Главная' : 'Группы')}</OpticalText></button>)}</nav>{standContent}</div> : <MobileTeacherApp widgetsReady={!desksLoading && accessLoaded} />)}</Suspense>
     </>
   )
 }

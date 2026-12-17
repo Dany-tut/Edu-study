@@ -194,6 +194,8 @@ import Modal from '../../components/Modal'
 import { useIpadScreenActions } from '../../store/ipadRailActionsStore'
 import { PLATFORM } from '../../lib/platform'
 import { Clapperboard, Plus as PlusIcon, Scissors } from '../../components/icons/appIcons'
+import { List as ListIcon, SlidersHorizontal, ChevronRight as NextIcon } from '../../components/icons/appIcons'
+import { IS_PC, usePcNarrow, useWidthTier } from '../../lib/pcNarrow'
 import { playbackPlan, type LessonStatsSummary } from '../../lib/lessonMontage'
 import { lessonNumberShift } from '../../lib/lessonNumber'
 
@@ -487,6 +489,7 @@ function GlassCard({ children, style, className, ...dragHandlers }: {
   className?: string
   'data-task-type'?: string
   'data-task-id'?: string
+  'data-narrow-drawer'?: boolean
   style?: React.CSSProperties
 } & Pick<React.HTMLAttributes<HTMLDivElement>, 'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'className'>) {
   return (
@@ -2984,7 +2987,8 @@ export function CenterLesson({
   onClearHeldFiles?: () => void
 }) {
   const t = useT()
-  const isDesktop = useIsDesktop()
+  // ПК в узком окне — те же поля, что на десктопе, без «телефонной» формы по центру.
+  const isDesktop = useIsDesktop() || IS_PC
   const refWorkbook = useRef<HTMLInputElement>(null)
   const refNotebook = useRef<HTMLInputElement>(null)
   const refMaterial = useRef<HTMLInputElement>(null)
@@ -5075,7 +5079,7 @@ function CenterHomework({
   hwTab: string
 }) {
   const t = useT()
-  const isDesktop = useIsDesktop()
+  const isDesktop = useIsDesktop() || IS_PC
   const slot = hwSlot(lesson, hwTab)
   const tasks = slot.tasks
   // Пустая основная домашка у урока предметного курса: задания живут в коде
@@ -7498,6 +7502,41 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   const railVariant: 'meta' | 'lesson' | 'test' =
     !selectedLesson ? 'meta' : selectedLesson.kind === 'test' ? 'test' : 'lesson'
 
+  // ── ПК в узком окне (lib/pcNarrow; Figma «Искра», стр. 52, вариант C) ──
+  // Центр не делит окно с двумя колонками по 248 и 288: левая рельса всегда
+  // уходит в шторку из капсулы справа, список уроков — колонкой с 760 px и
+  // шторкой уже. Сами панели те же (их состояние и ref-слоты не пересоздаются),
+  // меняется только то, где они лежат.
+  const pcNarrow = usePcNarrow()
+  const widthTier = useWidthTier()
+  const listAsDrawer = pcNarrow && (widthTier === 'xs' || widthTier === 'sm')
+  const listColW = !pcNarrow ? 288 : widthTier === 'lg' ? 280 : 228
+  const [narrowPanel, setNarrowPanel] = useState<'left' | 'list' | null>(null)
+  useEffect(() => { if (!pcNarrow) setNarrowPanel(null) }, [pcNarrow])
+  useEffect(() => { if (!listAsDrawer) setNarrowPanel(p => (p === 'list' ? null : p)) }, [listAsDrawer])
+  useEffect(() => {
+    if (!narrowPanel) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setNarrowPanel(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [narrowPanel])
+  const leftPanelLabel = railVariant === 'meta' ? 'О курсе'
+    : railVariant === 'test' ? 'Задания теста'
+    : lessonMode === 'lesson' ? 'Формат и дата'
+    : lessonMode === 'homework' ? 'Задания ДЗ'
+    : lessonMode === 'students' ? 'Кому открыт'
+    : 'Главы записи'
+  const lessonIndex = selectedLesson ? course.lessons.findIndex(l => l.id === selectedLesson.id) : -1
+  const nextLesson = lessonIndex >= 0 ? course.lessons[lessonIndex + 1] ?? null : null
+  useIpadScreenActions(pcNarrow ? [
+    ...(listAsDrawer ? [{ id: 'lessons', icon: ListIcon, label: 'Уроки', pressed: narrowPanel === 'list',
+      onClick: () => setNarrowPanel(p => (p === 'list' ? null : 'list')) }] : []),
+    { id: 'left-panel', icon: SlidersHorizontal, label: leftPanelLabel, pressed: narrowPanel === 'left',
+      onClick: () => setNarrowPanel(p => (p === 'left' ? null : 'left')) },
+    ...(nextLesson ? [{ id: 'next-lesson', icon: NextIcon, label: 'Следующий урок',
+      onClick: () => { setNarrowPanel(null); setSelectedLessonId(nextLesson.id) } }] : []),
+  ] : null)
+
   // Файлы урока, убранные только в редакторе (lib/lessonHeldFiles).
   const [heldTick, setHeldTick] = useState(0)
   function heldFilesFor(lesson: CELesson) {
@@ -7576,6 +7615,8 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
   // в уроке. Сбрасываем только при выходе из урока (id === '').
   function handleSelectLesson(id: string) {
     setSelectedLessonId(id)
+    // Шторка «Уроки» в узком окне закрывается выбором — урок сразу виден.
+    if (id) setNarrowPanel(p => (p === 'list' ? null : p))
     if (!id) setLessonMode('lesson')
   }
 
@@ -9080,7 +9121,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
         ref={headRef}
         // Та же строка 40 px на той же высоте, что вкладки Конструктора.
         // Верхний padding и высота по тексту кнопок сдвигали её при входе в курс.
-        style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '0 24px 14px' }}
+        style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: pcNarrow ? '0 16px 12px' : '0 24px 14px', flexWrap: pcNarrow && widthTier === 'xs' ? 'wrap' : undefined, rowGap: 8 }}
       >
         <div ref={headLeftRef} style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <BackCircle onClick={handleBack} label="Назад" />
@@ -9140,8 +9181,9 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
           {course.dbCourseId && (
             <motion.button data-hover="layer" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.96 }} onClick={openHandout}
               title={t('Скопировать курс для другой группы со своим стартом дат')}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, height: 40, boxSizing: 'border-box', padding: '0 16px', borderRadius: 999, border: '1px solid var(--color-border-soft)', background: 'rgba(var(--glass-rgb), 0.96)', boxShadow: 'var(--shadow-2)', color: 'var(--color-text-2)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-              <Copy size={14} strokeWidth={2} /> <OpticalText as="iskra-button-label">{t('Выдать группе')}</OpticalText>
+              aria-label={t('Выдать группе')}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, height: 40, boxSizing: 'border-box', padding: pcNarrow ? '0 13px' : '0 16px', borderRadius: 999, border: '1px solid var(--color-border-soft)', background: 'rgba(var(--glass-rgb), 0.96)', boxShadow: 'var(--shadow-2)', color: 'var(--color-text-2)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              <Copy size={14} strokeWidth={2} />{!pcNarrow && <> <OpticalText as="iskra-button-label">{t('Выдать группе')}</OpticalText></>}
             </motion.button>
           )}
           <DraftPublishToggle
@@ -9150,7 +9192,8 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
             onDraft={handleUnpublish}
             saving={saving}
             // Ширина = карточка «Уроки» под ним (288): край в край с колонкой.
-            style={{ width: 288 }} />
+            // В узком окне список не под ним (слева или шторкой) — по тексту.
+            style={pcNarrow ? undefined : { width: 288 }} />
         </div>
       </motion.div>
 
@@ -9302,7 +9345,8 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
 
       {/* ── 3-column body — ровно по высоте окна (flex:1 + minHeight:0), чтобы
              колонки не могли вытянуть страницу и остались независимыми ── */}
-      <div className="ce-course-body" style={{ display: 'flex', gap: 14, padding: '4px 20px 24px', flex: 1, minHeight: 0 }}>
+      <div className="ce-course-body" style={{ display: 'flex', gap: 14, padding: pcNarrow ? '4px 16px 16px' : '4px 20px 24px', flex: 1, minHeight: 0, position: 'relative' }}>
+        {pcNarrow && narrowPanel && <div aria-hidden className="ce-narrow-scrim" onClick={() => setNarrowPanel(null)} />}
 
         {/* LEFT rail — одна колонка постоянной ширины RAIL_BOX, внутри которой
             меняется карточка: мета курса, панели урока или панель теста.
@@ -9322,7 +9366,12 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
           initial={railFx.current ? { opacity: 0 } : false}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          style={{ ...railWrapSt, width: RAIL_BOX, display: railVariant === 'lesson' && lessonMode === 'recording' && recordingView === 'preview' ? 'none' : undefined }}
+          style={pcNarrow
+            ? { ...railWrapSt, width: RAIL_BOX, display: narrowPanel === 'left' ? undefined : 'none' }
+            : { ...railWrapSt, width: RAIL_BOX, display: railVariant === 'lesson' && lessonMode === 'recording' && recordingView === 'preview' ? 'none' : undefined }}
+          data-narrow-drawer={pcNarrow || undefined}
+          role={pcNarrow ? 'dialog' : undefined}
+          aria-label={pcNarrow ? t(leftPanelLabel) : undefined}
         >
           {railVariant === 'meta' && (
             /* Hugs its content, same 248 width as the lesson rail. */
@@ -9490,7 +9539,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
                       const active = lessonMode === m.id
                       return (
                         <button data-hover="layer" key={m.id} onClick={() => setLessonMode(m.id)} onMouseDown={e => e.preventDefault()} style={{
-                          position: 'relative', flex: 1, padding: '8px 10px', borderRadius: 9,
+                          position: 'relative', flex: 1, minWidth: 0, padding: pcNarrow && widthTier === 'xs' ? '8px 6px' : '8px 10px', borderRadius: 9,
                           border: 'none', cursor: 'pointer', background: 'transparent',
                           color: active ? 'var(--color-green-text)' : 'var(--color-text)',
                           fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
@@ -9509,7 +9558,7 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
                           )}
                           {m.id === 'recording' && active && selectedLesson.videoUrl
                             ? <RecordingViewSplit view={recordingView} hasMontage={!!montagePlan(selectedLesson)} onView={setRecordingView} label={t(m.label)} />
-                            : <span style={{ position: 'relative', zIndex: 1 }}>{t(m.label)}</span>}
+                            : <span style={{ position: 'relative', zIndex: 1, ...(pcNarrow ? { display: 'block', overflow: 'hidden', whiteSpace: 'nowrap', ...textFadeStyle } : {}) }}>{t(m.label)}</span>}
                         </button>
                       )
                     })}
@@ -9614,7 +9663,8 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
 
         {/* RIGHT: always lesson list — во всю высоту тела, как рельса слева:
             низ всех колонок на одной линии, а не там, где кончился список. */}
-        <GlassCard className="ce-course-right" style={{ width: 288, flexShrink: 0, maxHeight: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <GlassCard className="ce-course-right" data-narrow-drawer={listAsDrawer || undefined}
+          style={{ width: listAsDrawer ? 300 : listColW, flexShrink: 0, maxHeight: '100%', display: listAsDrawer && narrowPanel !== 'list' ? 'none' : 'flex', flexDirection: 'column', overflow: 'hidden', order: pcNarrow && !listAsDrawer ? -1 : undefined }}>
           <RightPanelLessons
             key={course.id}
             course={course} setCourse={setCourse}

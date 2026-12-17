@@ -179,3 +179,87 @@
 .tir-pop-head { padding: 6px 8px 8px; }
 .tir-pop-head h3 { margin: 0; font-size: 16px; font-weight: 800; color: var(--color-text); }
 .tir-pop-head p { margin: 2px 0 0; font-size: 12px; color: var(--color-text-3); }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   ПК в узком окне (<1024, lib/pcNarrow; Figma «Искра», стр. 52, вариант C).
+   Та же капсула, но для мыши: компактная (ячейка 48), без стекла — карточка с
+   хайрлайном, активная ячейка не вытягивается, подпись — подсказкой слева при
+   наведении. Место под капсулу у контента — --pc-rail-room.
+   ───────────────────────────────────────────────────────────────────────────── */
+:root { --pc-rail-room: 84px; }
+
+.tir-rail[data-shell="pc"] {
+  right: 12px;
+  transform: translateY(-46%);
+  gap: 10px;
+}
+.tir-rail[data-shell="pc"] .tir-capsule {
+  width: 56px;
+  padding: 4px;
+  border-radius: 28px;
+  background: var(--color-bg-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--color-border);
+  box-shadow: 0 6px 22px rgba(21, 18, 31, .08);
+}
+[data-theme="dark"] .tir-rail[data-shell="pc"] .tir-capsule {
+  background: var(--color-bg-2);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .35);
+}
+.tir-rail[data-shell="pc"] .tir-cell {
+  width: 48px;
+  min-height: 48px;
+  border-radius: 24px;
+}
+.tir-rail[data-shell="pc"] .tir-cell[aria-current="page"],
+.tir-rail[data-shell="pc"] .tir-cell[aria-pressed="true"] { min-height: 48px; }
+.tir-rail[data-shell="pc"] .tir-cell svg { width: 20px; height: 20px; }
+.tir-rail[data-shell="pc"] .tir-cell-label { display: none !important; }
+.tir-rail[data-shell="pc"] .tir-cell:not([aria-current="page"]):not([aria-pressed="true"]):hover { background: var(--color-bg-5); }
+.tir-rail[data-shell="pc"] .tir-badge { top: 3px; right: 3px; }
+.tir-rail[data-shell="pc"] .tir-avatar { width: 30px; height: 30px; }
+.tir-rail[data-shell="pc"] .tir-divider { margin: 4px 12px; }
+.tir-rail[data-shell="pc"] .tir-primary {
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  box-shadow: 0 6px 16px rgba(var(--accent-rgb), .35);
+}
+
+/* Подсказка при наведении — слева от капсулы, тёмная таблетка. */
+.tir-rail[data-shell="pc"] [data-tip] { position: relative; }
+.tir-rail[data-shell="pc"] [data-tip]:hover::after,
+.tir-rail[data-shell="pc"] [data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  right: calc(100% + 14px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+}
+.tir-rail[data-shell="pc"] [aria-expanded="true"]::after { display: none; }
+
+/* Самая узкая ступень (<440): видны только текущий раздел и действия экрана;
+   остальные разделы раскрываются, пока курсор над капсулой или фокус внутри. */
+.tir-rail[data-shell="pc"][data-tier="xs"] .tir-cell[data-nav]:not([aria-current="page"]):not([aria-expanded="true"]) { display: none; }
+.tir-rail[data-shell="pc"][data-tier="xs"] .tir-capsule:hover .tir-cell[data-nav],
+.tir-rail[data-shell="pc"][data-tier="xs"] .tir-capsule:focus-within .tir-cell[data-nav] { display: flex; }
+
+/* Поповер на ПК: непрозрачная карточка, слева от компактной капсулы. */
+[data-platform="pc"] .tir-popover {
+  right: 80px;
+  background: var(--color-bg-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--color-border);
+}

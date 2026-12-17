@@ -584,6 +584,10 @@ html:has(.teacher-dashboard-root) { scrollbar-gutter: auto; }
   --teacher-header-space: 100px;
   padding-top: var(--teacher-header-space);
 }
+/* ПК в узком окне (lib/pcNarrow): шапки нет — разделы в капсуле справа,
+   поэтому место под неё сверху не держим. */
+.teacher-dashboard-root[data-platform-shell="pc-rail"] { --teacher-header-space: 28px; }
+.teacher-dashboard-root[data-platform-shell="pc-rail"] > .edge-progressive-blur--top { display: none; }
 
 /* Главная: расписание, виджеты и трек — по центру высоты окна. Сверху вниз
    они прижимались к шапке, и после того как курс и модули сжались в одну

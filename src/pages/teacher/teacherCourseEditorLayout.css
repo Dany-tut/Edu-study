@@ -21,3 +21,34 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ПК в узком окне (lib/pcNarrow; Figma «Искра», стр. 52, вариант C):
+   боковые панели — шторки у правого края тела, слева от капсулы. */
+.ce-narrow-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(10, 8, 20, .14);
+}
+[data-theme="dark"] .ce-narrow-scrim { background: rgba(0, 0, 0, .35); }
+.ce-course-left[data-narrow-drawer] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -8px;
+  z-index: 6;
+  margin: 0 !important;
+}
+.ce-course-right[data-narrow-drawer] {
+  position: absolute;
+  top: 4px;
+  bottom: 16px;
+  right: 16px;
+  z-index: 6;
+  background: var(--color-bg-card) !important;
+  box-shadow: 0 12px 40px rgba(21, 18, 31, .2) !important;
+}
+/* Узкое окно ПК: плитки файлов урока тоже перестраиваются по ширине колонки. */
+.teacher-dashboard-root[data-platform-shell="pc-rail"] .ce-content-column .ce-lesson-fields {
+  container-type: inline-size;
+}

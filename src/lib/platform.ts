@@ -27,6 +27,9 @@ function detect(): Platform {
   if (import.meta.env?.DEV && typeof location !== 'undefined' && /[?&]ipad=1(?:&|$)/.test(location.search)) return 'ipad'
   // DEV-ONLY: ?iphone=1 — то же для версии iPhone (снимки концептов в превью).
   if (import.meta.env?.DEV && typeof location !== 'undefined' && /[?&]iphone=1(?:&|$)/.test(location.search)) return 'iphone'
+  // DEV-ONLY: ?pc=1 — версия ПК в узком окне превью (панель превью уже 768 px
+  // подменяет UA на Android, а проверять надо ПК на 320–760 px).
+  if (import.meta.env?.DEV && typeof location !== 'undefined' && /[?&]pc=1(?:&|$)/.test(location.search)) return 'pc'
   if (typeof navigator === 'undefined') return 'pc'
   const ua = navigator.userAgent
   if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ipad'
