@@ -47,3 +47,22 @@ Deno.test("classify: 403 — заблокирован, 429 — повтор", ()
   const r = classify(429, "Too Many Requests", 7);
   assertEquals(r.ok === false && r.retryAfter, 7);
 });
+
+Deno.test("сообщение учителя из Тестли: разбор в Искре и «Прочитано»", () => {
+  const id = "40000000-0000-0000-0000-000000000004";
+  const c = buildCard(row({ event: "teacher", title: "✅ ДЗ № 1 · Алканы", body: "16 из 20 · 80%\n\n«Посмотри ошибки»\n— Даня",
+    link: { page: "home", lessonRef: "hw-00000000-0000-0000-0000-000000000001", testlyMessageId: id, kind: "result" } }), "https://iskra-study.ru", new Date());
+  assertEquals(c.image, "graded");
+  assert(c.caption.startsWith("<b>✅") && c.caption.includes("Алканы</b>"));
+  assertEquals(c.buttons[0][0].text, "Открыть разбор");
+  assertEquals(c.buttons[0][0].url, "https://iskra-study.ru/?open=hw-00000000-0000-0000-0000-000000000001&view=work&student=s");
+  assertEquals(c.buttons[1][0].callback_data, `tl|rd|${id}`);
+  assertEquals(c.buttons[2][0].callback_data, "debts:0");
+});
+
+Deno.test("прогресс от учителя: на главную, обложка итога", () => {
+  const c = buildCard(row({ event: "teacher", lesson_ref: null, title: "📈 Твой прогресс", body: "5 работ",
+    link: { page: "home", testlyMessageId: "40000000-0000-0000-0000-000000000004", kind: "progress" } }), "https://x", new Date());
+  assertEquals(c.image, "digest");
+  assertEquals(c.buttons[0][0], { text: "Открыть Искру", url: "https://x/?open=home" });
+});

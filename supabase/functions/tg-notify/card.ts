@@ -48,6 +48,14 @@ export function deepLink(appUrl: string, r: Pick<Row, "event" | "lesson_ref" | "
   return `${appUrl}/?${query}`;
 }
 
+/** Сообщение учителя из Тестли (event teacher): заголовок и текст собирает Тестли, кнопки — Искра. */
+const TEACHER_ACTION: Record<string, string> = { result: "Открыть разбор", question: "Открыть задание", progress: "Открыть Искру" };
+const TESTLY_MSG = /^[0-9a-f-]{36}$/i;
+/** «👍 Прочитано» → учитель в Тестли видит, что ученик прочитал; после нажатия кнопка исчезает. */
+export function testlyReadButton(id: string): Button {
+  return { text: "👍 Прочитано", callback_data: `tl|rd|${id}` };
+}
+
 export function buildCard(r: Row, appUrl: string, _now: Date): { caption: string; image: string; buttons: Button[][] } {
   // Перенос/отмена: заголовок уведомления точнее («Занятие отменено»).
   const head = r.event === "moved" && r.title ? `🗓 ${r.title}` : (HEAD[r.event] ?? r.title);
@@ -57,6 +65,14 @@ export function buildCard(r: Row, appUrl: string, _now: Date): { caption: string
   // Truncate before escaping, otherwise an HTML entity can be cut in half.
   const caption = lines.join("\n").length <= 1024 ? lines.join("\n")
     : `<b>${esc(typo(head).slice(0, 60))}</b>\n${esc(typo(r.body.trim()).slice(0, 120))}`;
+  if (r.event === "teacher") {
+    const kind = String(r.link?.kind ?? "result");
+    const id = String(r.link?.testlyMessageId ?? "");
+    const buttons: Button[][] = [[{ text: TEACHER_ACTION[kind] ?? "Открыть Искру", url: deepLink(appUrl, r) }]];
+    if (TESTLY_MSG.test(id)) buttons.push([testlyReadButton(id)]);
+    buttons.push([{ text: "Мои долги", callback_data: "debts:0" }]);
+    return { caption, image: kind === "progress" ? "digest" : "graded", buttons };
+  }
   const buttons: Button[][] = [[{ text: ACTION[r.event] ?? "Открыть Искру", url: deepLink(appUrl, r) }],
     [{ text: "Мои долги", callback_data: "debts:0" }]];
   const key = r.entity_key ? `q:${r.id}` : "";

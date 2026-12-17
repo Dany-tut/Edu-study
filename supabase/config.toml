@@ -72,6 +72,10 @@ verify_jwt = false
 # Крон tg-notify-dispatch (pg_net) зовёт без JWT; защита — x-reminders-secret.
 verify_jwt = false
 
+[functions.testly-tg]
+# Зовёт сервер Тестли (функция telegram) без JWT; защита — x-iskra-secret (TESTLY_ISKRA_SECRET).
+verify_jwt = false
+
 [functions.taskly]
 # Три входа без JWT Supabase: крон taskly-dispatch (x-reminders-secret), сервер
 # Taskly (ключ продукта TASKLY_HUB_KEY) и кабинет (JWT проверяют функции базы).

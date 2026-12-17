@@ -3,6 +3,7 @@ import { showDebts } from '../_shared/tgDebts.ts';
 import { handleClassCallback, handleClassReply } from '../_shared/tgClassConversation.ts';
 import { handleStudentConversation } from '../_shared/tgStudentConversation.ts';
 import { tgImage } from '../_shared/tgImages.ts';
+import { handleTestlyCallback, isTestlyCallback } from '../_shared/tgTestly.ts';
 // tg-webhook — принимает апдейты от Telegram и пишет входящие в tg_threads/tg_messages.
 // verify_jwt=false; защита — секретный токен в заголовке X-Telegram-Bot-Api-Secret-Token.
 //
@@ -70,6 +71,12 @@ Deno.serve(async (req: Request) => {
   // Кнопки карточек: «Напомнить в 18:00» / «Позже» (tg-notify).
   const cb = update.callback_query;
   if (cb) {
+    // «👍 Прочитано» в сообщении учителя из Тестли.
+    if (isTestlyCallback(cb.data)) {
+      const db = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      await handleTestlyCallback(cb,db,tg);
+      return new Response('ok');
+    }
     if (String(cb.data ?? '').startsWith('cq|')) {
       const db = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
       await handleClassCallback(cb,db,tg);
