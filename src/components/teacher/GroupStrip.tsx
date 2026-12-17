@@ -11,6 +11,8 @@ import { useStudents } from '../../lib/useGroups'
 import { mergeIndividuals, type PersonGroup } from '../../lib/personGroups'
 import { t, useT, tc, tn } from '../../lib/i18n'
 import { useScrollEdges } from './journalStand/useScrollEdges'
+import { usePcNarrow } from '../../lib/pcNarrow'
+import TeacherSelect from './TeacherSelect'
 
 export type TabConfig = {
   tabs: { id: string; label: string }[]
@@ -436,13 +438,25 @@ function CompactRosterStrip({ tabs, groups, selected, select, add, trailing }: {
   select: (id: string | null) => void; add?: (id: string) => void
   trailing?: React.ReactNode
 }) {
-  const { viewport, scroller } = useScrollEdges()
+  // ПК в узком окне (Figma «Искра», стр. 52, журнал как в B): лента таблеток
+  // не помещается — группа выбирается из списка, «+» остаётся у выбранной.
+  const pcNarrow = usePcNarrow()
+  // Аргумент — ключ перезапуска: лента возвращается при расширении окна.
+  const { viewport, scroller } = useScrollEdges(pcNarrow)
+  const current = groups.find(g => g.id === selected)
   return (
     <div className="js-compact-rail">
       <TabPanel compact config={tabs} />
       {/* Без групп чип стоит сразу у вкладок, с группами — в конце ленты. */}
       {!groups.length && trailing}
-      <div className="js-group-viewport" ref={viewport}>
+      {pcNarrow && groups.length > 0 ? <div className="js-group-picker" data-current={current ? '' : undefined}>
+        <TeacherSelect value={selected ?? ''} clearable={false} placeholder="Выберите группу"
+          options={groups.map(g => ({ value: g.id, label: g.name + ' · ' + g.studentCount }))}
+          onChange={id => { if (id) select(id) }}
+          triggerStyle={{ height: 42, borderRadius: 13, padding: '0 12px', fontSize: 13, fontWeight: 650, background: 'transparent' }} />
+        {add && current && <button type="button" className="js-group-add" title={'Добавить ученика в группу: ' + current.name}
+          aria-label={'Добавить ученика в группу: ' + current.name} onClick={() => add(current.id)}><Plus size={15} /></button>}
+      </div> : <div className="js-group-viewport" ref={viewport}>
         <div className="js-group-scroll" ref={scroller}>
           <div className="js-group-track">
             {groups.map(g => (
@@ -457,7 +471,7 @@ function CompactRosterStrip({ tabs, groups, selected, select, add, trailing }: {
             ))}
           </div>
         </div>
-      </div>
+      </div>}
       {groups.length > 0 && trailing}
     </div>
   )

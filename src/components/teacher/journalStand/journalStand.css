@@ -58,6 +58,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) { .js-group-add { transition: none; } }
+/* ПК в узком окне: группа из списка (GroupStrip → CompactRosterStrip). */
+.js-group-picker { min-width: 0; flex: 1 1 auto; max-width: 340px; display: flex; align-items: center; padding: 3px;
+  border-radius: 16px; background: var(--color-bg-card); border: 1px solid var(--color-border-soft); }
+.js-group-picker[data-current] { background: var(--color-purple-soft); border-color: color-mix(in srgb, var(--color-accent) 36%, transparent); }
+.js-group-picker > :first-child { flex: 1; min-width: 0; }
+.js-group-picker > .js-group-add { width: 25px; margin: 0 4px 0 2px; visibility: visible; opacity: 1; pointer-events: auto; flex: none; }
+
 @media (hover: hover) and (pointer: fine) {
   .js-group-select:hover, .js-group-add:hover { background: var(--color-bg-3); color: var(--color-text); }
 }

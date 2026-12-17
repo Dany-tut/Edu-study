@@ -40,7 +40,7 @@ import { usePcNarrow, useRailShell } from '../../../lib/pcNarrow'
 import { useIpadScreenActions } from '../../../store/ipadRailActionsStore'
 import TestlyMark from '../../TestlyMark'
 import TeacherSelect from '../TeacherSelect'
-import { ArrowLeft, BookOpen, CalendarCheck, Check, ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, LayoutGrid, Play, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from '../../icons/appIcons'
+import { ArrowLeft, BookOpen, CalendarCheck, Check, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, LayoutGrid, Play, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from '../../icons/appIcons'
 import { useScrollEdges } from './useScrollEdges'
 import { matrixRuns } from './matrixRuns'
 import { todayBoundary } from './matrixTimeline'
@@ -520,11 +520,18 @@ export function Matrix(props: MatrixProps) {
   // справа, а не в тулбаре и не на плашке — без дублей.
   // ПК в узком окне (lib/pcNarrow) — та же капсула справа, что на iPad.
   const ipad = useRailShell()
+  const pcNarrow = usePcNarrow()
   const toggleTransfer = () => { const next = !props.transfer; props.onTransfer?.(next); if (next) set({ tab: 'Посещаемость', workRef: '' }) }
   const importScope = () => props.onImport?.(entries.map(e => e.student), props.slots.flatMap(s => s.lesson?.lesson ? [s.lesson] : []))
   const showAttendanceHelp = selected.tab === 'Посещаемость' && !props.transfer
   const openAttendanceHelp = () => setAttendanceHelpOpen(true)
+  // «Отметить всех «Был»» — главное действие узкого окна ПК (стр. 52, B):
+  // LessonMatrix сообщает последний прошедший урок, кнопка открывает его
+  // отметки с «Был» у всех — сохраняет преподаватель в окне отметок.
+  const [markAll, setMarkAll] = useState<(() => void) | null>(null)
   useIpadScreenActions(!ipad ? null : [
+    ...(markAll && selected.tab === 'Посещаемость' && !props.transfer
+      ? [{ id: 'journal-mark-all', icon: CheckCheck, label: 'Отметить всех «Был»', onClick: () => markAll() }] : []),
     ...(props.onTransfer && selected.tab !== 'Обзор' ? [
       { id: 'journal-transfer', icon: RotateCcw, label: 'Перенос прошлого', pressed: !!props.transfer, onClick: toggleTransfer },
       ...(props.transfer && props.onImport ? [{ id: 'journal-paste', icon: ClipboardPaste, label: 'Вставить из таблицы', onClick: importScope }] : []),
@@ -604,7 +611,7 @@ export function Matrix(props: MatrixProps) {
       selected.tab === 'Работы' && workView === 'assignments' && props.onOpenAssignment && props.onOpenWork
         ? <HomeworkList key={[selected.course, selected.module, groupLabel].join(':')} entries={entries} slots={props.slots} search={selected.search} attention={attention}
           onStudent={props.onOpenWork} onAssignment={props.onOpenAssignment}/>
-        : <LessonMatrix {...props} attention={attention}/>}
+        : <LessonMatrix {...props} attention={attention} onMarkAll={pcNarrow ? setMarkAll : undefined}/>}
     {drawerOpen && <StudentReportDrawer student={entry.student} group={groups.find(g => g.id === entry.student.groupId)}
       host={reportHost!} onPrint={() => printStudentCard(entry.student.name)} onClose={closeDrawer}>
       {renderReport(entry.student, <ProfileWorks collapsibleHistory list={entry.works} today={today} scope={picker}
@@ -613,7 +620,7 @@ export function Matrix(props: MatrixProps) {
   </section>
 }
 
-function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate, personByRow, allSubjects, lessonPayment, testLessonPayment, renderInlineMarks, canOpenFinances = false }: MatrixProps & {attention: boolean}) {
+function LessonMatrix({ entries, slots, selected, set, today, position, attention, onOpenWork, onOpenAssignment, onOpenAttendance, transfer, onSetDate, personByRow, allSubjects, lessonPayment, testLessonPayment, renderInlineMarks, canOpenFinances = false, onMarkAll }: MatrixProps & {attention: boolean; onMarkAll?: (run: (() => void) | null) => void}) {
   const { viewport, scroller: frame } = useScrollEdges()
   // ПК в узком окне (Figma «Искра», стр. 52: журнал как в B) — период листается
   // кнопками ‹ ›: на страницу столько дат, сколько влезает по ширине окна.
@@ -747,6 +754,26 @@ function LessonMatrix({ entries, slots, selected, set, today, position, attentio
     if (cell.bottom > bottom) wrap.scrollTop += cell.bottom - bottom + 6
     else if (cell.top < box.top + head) wrap.scrollTop += cell.top - box.top - head - 6
   }, [detail, selected.student, work?.slot.ref, frame, viewport, window.start, window.end])
+  // Цель «Отметить всех «Был»»: последний урок не позже сегодня, лучше — ещё без отметок.
+  const markAllRef = (() => {
+    if (!onMarkAll || withWork || transfer) return null
+    let fallback: string | null = null
+    for (let i = columns.length - 1; i >= 0; i--) {
+      const { col, displayDate } = columns[i]
+      if (!displayDate || displayDate > today || !attendanceColumns.has(col.ref)) continue
+      if (pendingByColumn.get(col.ref)) return col.ref
+      fallback ??= col.ref
+    }
+    return fallback
+  })()
+  const runMarkAll = useRef<() => void>(() => {})
+  runMarkAll.current = () => { const cells = markAllRef && attendanceColumns.get(markAllRef); if (cells) onOpenAttendance?.(cells, 'present') }
+  useEffect(() => {
+    if (!onMarkAll) return
+    // setState-обёртка: функцию кладём через апдейтер, иначе React её вызовет.
+    onMarkAll(markAllRef ? () => () => runMarkAll.current() : null)
+    return () => onMarkAll(null)
+  }, [onMarkAll, markAllRef])
   const jumpToToday = () => {
     if (todayEdge !== null) window.reveal(Math.min(todayEdge, columns.length - 1), 'center')
   }
