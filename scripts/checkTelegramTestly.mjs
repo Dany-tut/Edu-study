@@ -30,6 +30,7 @@ await db.exec(`create table auth.users(id uuid primary key,email text);
 alter table lesson_progress add column attachments jsonb, add column updated_at timestamptz default now();
 create or replace function iskra_private.reminders_teacher_of(p uuid) returns uuid language sql as $$select created_by from students where id=p$$;`)
 await db.exec(readFileSync('supabase/migrations/20261217150000_testly_teacher_tg_message.sql','utf8'))
+await db.exec(readFileSync('supabase/migrations/20261217213000_testly_tg_student_any_card.sql','utf8'))
 const one=async(sql,p)=>(await db.query(sql,p)).rows[0]
 const scalar=async(sql,p)=>Object.values(await one(sql,p))[0]
 let checks=0
@@ -44,7 +45,8 @@ insert into lesson_progress(student_id,lesson_ref,status,score,attachments) valu
 const send=(m,kind='result',email='teacher@x.ru')=>scalar(`select tg_testly_message($1,$2,'z2e73sgdb8',$3,$4,'✅ ДЗ № 1','16 из 20')`,[auth,email,m,kind])
 equal((await send(msg)).state,'unlinked','not linked: message waits')
 equal(await scalar(`select tg_testly_state($1,'teacher@x.ru')`,[auth]),{student:true,linked:false,blocked:false},'state: not linked')
-equal(await scalar(`select tg_testly_state($1,'nobody@x.ru')`,[auth]),{student:false,linked:false,blocked:false},'foreign teacher sees no student')
+equal(await scalar(`select tg_testly_state($1,'nobody@x.ru')`,[auth]),{student:true,linked:false,blocked:false},'other teacher email: still an Iskra student')
+equal(await scalar(`select tg_testly_state('30000000-0000-0000-0000-000000000009','teacher@x.ru')`),{student:false,linked:false,blocked:false},'unknown account is not an Iskra student')
 const inv=await scalar(`select tg_testly_invite($1,'teacher@x.ru')`,[auth])
 equal(/^[0-9a-f]{32}$/.test(inv.code),true,'invite code')
 equal(await scalar(`select self and student_id='${sid}' and created_by='${teacher}' from tg_link_codes where code=$1`,[inv.code]),true,'self code for the teacher card')
