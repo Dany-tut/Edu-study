@@ -93,7 +93,7 @@ jobs:
         run: npm run release:check
 
       # Быстрый гейт (решение Дани 20.11.2026): блокируют только типы,
-      # защита релизов, ключи в клиенте, отпечаток модуля и сборка.
+      # переводы, защита релизов, ключи в клиенте, отпечаток модуля и сборка.
       # Сторожа интерфейса и браузерные тесты из гейта убраны — их можно
       # гонять локально (npm run check:ui и т.д.).
       - name: Типы (tsc --noEmit)
@@ -101,6 +101,14 @@ jobs:
         id: types
         continue-on-error: true
         run: npx tsc --noEmit
+
+      # Переводы вернули в гейт 23.12.2026 (решение Дани): строки без перевода
+      # проходили сюда зелёными, а «Лента» на том же стороже падала с 17.12 —
+      # её release:check строже. Несколько секунд, для любой области изменений.
+      - name: Переводы интерфейса (check:i18n)
+        id: i18n
+        continue-on-error: true
+        run: npm run check:i18n
 
       # Отпечаток модуля расшифровки: без него преподы получают сломанное
       # самообновление. Секунда, поэтому остаётся в быстром гейте.
@@ -135,6 +143,7 @@ jobs:
             fi
           }
           check "типы"                  "${{ steps.types.outcome }}"
+          check "переводы"              "${{ steps.i18n.outcome }}"
           check "сборка"                "${{ steps.build.outcome }}"
           exit $fail
 
@@ -142,4 +151,7 @@ jobs:
         if: steps.scope.outputs.scope == 'chapter-ui' && !cancelled()
         env:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
-        run: test "$BUILD_OUTCOME" = success
+          I18N_OUTCOME: ${{ steps.i18n.outcome }}
+        run: |
+          echo "сборка: $BUILD_OUTCOME, переводы: $I18N_OUTCOME"
+          test "$BUILD_OUTCOME" = success && test "$I18N_OUTCOME" = success
