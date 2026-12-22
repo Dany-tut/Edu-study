@@ -7483,6 +7483,14 @@ function CourseEditor({ editorOwner }: { editorOwner: string | null }) {
     try {
       for (const ref of refs) await openRef(ref)
       setOpenLessonShortIds(prev => new Set(prev).add(lessonShortId))
+      // Урок «В записи»: ученикам в бот и в колокольчик — «Урок открыт». Шлёт только
+      // это явное нажатие (триггер на lesson_progress разослал бы всё при публикации
+      // курса). Сервер сам проверяет, чьи это ученики, и не повторяет уведомление.
+      // Сбой не мешает открытию урока.
+      if (el?.deliveryMode === 'recording' && targetStudentIds.length > 0) {
+        void Promise.resolve(supabase.rpc('lesson_open_notify', { p_lesson_ref: lessonShortId, p_student_ids: targetStudentIds }))
+          .then(({ error }) => { if (error) console.error('[lesson_open_notify] failed', error) }, () => {})
+      }
     } catch (error) {
       console.error('[openLessonForStudents] failed', error)
       setPublishErr(t('Не удалось открыть урок ученикам — проверьте интернет и попробуйте ещё раз.'))
