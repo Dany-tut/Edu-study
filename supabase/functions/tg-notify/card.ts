@@ -23,7 +23,7 @@ const HEAD: Record<string, string> = {
 };
 const IMAGE: Record<string, string> = {
   assigned: "assigned", reminder: "reminder", graded: "graded", returned: "returned", submitted: "submitted",
-  lesson: "lesson", moved: "moved", test: "welcome", nudge: "lesson",
+  lesson: "lesson", moved: "moved", test: "welcome", nudge: "lesson", lessons_open: "lessons-open",
 };
 const ACTION: Record<string, string> = {
   assigned: "Открыть ДЗ", reminder: "Открыть ДЗ", graded: "Открыть разбор",
