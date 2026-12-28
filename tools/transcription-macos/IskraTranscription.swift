@@ -1441,19 +1441,19 @@ private struct PermissionSteps: SwiftUI.View {
                     Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
                         .frame(width: 26, height: 26).background(.quaternary, in: Circle())
                 }.buttonStyle(.plain).accessibilityLabel(ru ? "Закрыть" : "Close")
-            }.padding(.horizontal, 16).padding(.vertical, 13)
-            Divider()
+            }.padding(.leading, 18).padding(.trailing, 13).padding(.top, 13).padding(.bottom, 5)
             VStack(spacing: 3) {
                 ForEach(steps.indices, id: \.self) { index in
                     VStack(alignment: .leading, spacing: 10) {
                         Button { active = index } label: {
-                            HStack(alignment: .top, spacing: 10) {
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(String(index + 1)).font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(active == index ? Color.white : Color.secondary)
                                     .frame(width: 24, height: 24)
+                                    .alignmentGuide(.firstTextBaseline) { _ in 12 + NSFont.systemFont(ofSize: 14).capHeight / 2 }
                                     .background(active == index ? Color.blue : Color.secondary.opacity(0.13), in: Circle())
                                 Text(verbatim: readable(steps[index])).font(.system(size: 14)).lineSpacing(1)
-                                    .fixedSize(horizontal: false, vertical: true).padding(.top, 3)
+                                    .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }.contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityAddTraits(active == index ? .isSelected : [])
@@ -1463,20 +1463,26 @@ private struct PermissionSteps: SwiftUI.View {
                                 Text(verbatim: file.deletingPathExtension().lastPathComponent).font(.system(size: 13, weight: .medium))
                             }.frame(maxWidth: .infinity).padding(8)
                                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-                                .onDrag { NSItemProvider(object: file as NSURL) }
+                                .contentShape(Rectangle()).onDrag { NSItemProvider(object: file as NSURL) }
                                 .padding(.leading, 34)
                         }
-                    }.padding(10).animation(.easeOut(duration: 0.15), value: active).background(active == index ? Color.blue.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 12))
+                    }.padding(10).animation(.easeOut(duration: 0.15), value: active).background(active == index ? Color.blue.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 18))
                 }
             }.padding(8)
-            Divider()
             HStack {
-                Button(ru ? "Назад" : "Back") { active -= 1 }.disabled(active == 0)
+                Button { active -= 1 } label: {
+                    Text(ru ? "Назад" : "Back").padding(.horizontal, 14).frame(minWidth: 84, minHeight: 38)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
+                }.buttonStyle(.plain).disabled(active == 0)
                 Spacer()
-                Button(active == steps.count - 1 ? (ru ? "Закрыть" : "Close") : (ru ? "Далее" : "Next")) {
+                Button {
                     if active == steps.count - 1 { close() } else { active += 1 }
-                }.buttonStyle(.borderedProminent)
-            }.padding(.horizontal, 18).padding(.vertical, 12)
-        }.frame(width: 304).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+                } label: {
+                    Text(active == steps.count - 1 ? (ru ? "Закрыть" : "Close") : (ru ? "Далее" : "Next"))
+                        .padding(.horizontal, 14).frame(minWidth: 84, minHeight: 38)
+                        .foregroundStyle(.white).background(Color.accentColor, in: RoundedRectangle(cornerRadius: 16))
+                }.buttonStyle(.plain)
+            }.font(.system(size: 13, weight: .medium)).padding(10)
+        }.frame(width: 304).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26))
     }
 }
