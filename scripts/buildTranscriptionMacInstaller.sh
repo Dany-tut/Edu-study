@@ -44,14 +44,17 @@ done
 iconutil -c icns "$ICONSET" -o "$APP_CONTENTS/Resources/iskra.icns"
 rm -rf "$ICONSET" "$BADGED"
 export MACOSX_DEPLOYMENT_TARGET=13.0
-swiftc -O -framework AppKit -framework CoreServices -framework ServiceManagement -framework UserNotifications \
+swiftc -target arm64-apple-macosx13.0 -O -framework AppKit -framework CoreServices -framework ServiceManagement -framework UserNotifications \
   -o "$APP_CONTENTS/MacOS/IskraTranscription" "$ROOT/tools/transcription-macos/IskraTranscription.swift"
 
 # OCR слайдов (Apple Vision, русский + английский) собирается здесь, в CI, и
 # вшивается в .app: у учителя swiftc не нужен. Модуль берёт путь из
 # ISKRA_FRAME_TEXT и проверяет протокол через --version.
-swiftc -O -o "$APP_CONTENTS/MacOS/IskraFrameText" "$ROOT/tools/local-transcription/frame_text.swift"
-if [[ "$("$APP_CONTENTS/MacOS/IskraFrameText" --version </dev/null)" != "iskra-frame-text 2" ]]; then
+swiftc -target arm64-apple-macosx13.0 -O -o "$APP_CONTENTS/MacOS/IskraFrameText" "$ROOT/tools/local-transcription/frame_text.swift"
+lipo "$APP_CONTENTS/MacOS/IskraTranscription" -verify_arch arm64
+lipo "$APP_CONTENTS/MacOS/IskraFrameText" -verify_arch arm64
+swiftc -O -o "$BUILD/IskraFrameText-host" "$ROOT/tools/local-transcription/frame_text.swift"
+if [[ "$("$BUILD/IskraFrameText-host" --version </dev/null)" != "iskra-frame-text 2" ]]; then
   echo "IskraFrameText собран, но не отвечает протоколом 2." >&2
   exit 1
 fi
