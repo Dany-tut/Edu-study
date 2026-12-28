@@ -53,8 +53,12 @@ swiftc -target arm64-apple-macosx13.0 -O -framework AppKit -framework CoreServic
 swiftc -target arm64-apple-macosx13.0 -O -o "$APP_CONTENTS/MacOS/IskraFrameText" "$ROOT/tools/local-transcription/frame_text.swift"
 lipo "$APP_CONTENTS/MacOS/IskraTranscription" -verify_arch arm64
 lipo "$APP_CONTENTS/MacOS/IskraFrameText" -verify_arch arm64
-swiftc -O -o "$BUILD/IskraFrameText-host" "$ROOT/tools/local-transcription/frame_text.swift"
-if [[ "$("$BUILD/IskraFrameText-host" --version </dev/null)" != "iskra-frame-text 2" ]]; then
+OCR_TEST="$APP_CONTENTS/MacOS/IskraFrameText"
+if [[ "$(uname -m)" != arm64 ]]; then
+  OCR_TEST="$BUILD/IskraFrameText-host"
+  swiftc -O -o "$OCR_TEST" "$ROOT/tools/local-transcription/frame_text.swift"
+fi
+if [[ "$("$OCR_TEST" --version </dev/null)" != "iskra-frame-text 2" ]]; then
   echo "IskraFrameText собран, но не отвечает протоколом 2." >&2
   exit 1
 fi
